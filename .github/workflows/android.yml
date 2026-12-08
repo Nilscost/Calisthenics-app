@@ -65,6 +65,8 @@ jobs:
         run: WEB_SMOKE_OUT="$RUNNER_TEMP/web-smoke" node tools/browser-tests/web-smoke-test.cjs
       - name: PWA test (manifest, icons, offline clip with ranges, two-build update)
         run: WEB_PWA_OUT="$RUNNER_TEMP/web-pwa" node tools/browser-tests/web-pwa-test.cjs
+      - name: Add-to-Home-Screen hint (iPhone, Android, desktop, installed)
+        run: node tools/browser-tests/install-hint-test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -26,7 +26,7 @@ object Goals {
         listOf(ObjectiveType.BODY_PART, ObjectiveType.SKILL) + if (presetsExist) listOf(ObjectiveType.ROUTINE) else emptyList()
 
     val all = listOf(
-        Goal("general", "General strength", "Balanced full-body work; no skill target.", focus = setOf(StrengthFocus.FULL_BODY)),
+        Goal("general", "General strength", "Balanced full-body work. 9 exercises are recommended to train the whole body.", focus = setOf(StrengthFocus.FULL_BODY)),
         Goal("hspu", "Handstand push-up", "Pike push-up to a freestanding handstand push-up.", "pike-pushup", "hspu-free", supports = listOf("plank", "dip-support-hold")),
         Goal("muscle-up", "Pull-up to muscle-up", "Band-assisted pull-up to bar muscle-up.", "pullup-band-assisted", "muscle-up-bar", supports = listOf("dip-support-hold", "hollow-hold")),
         Goal("pistol", "Pistol squat", "Bulgarian split squat to pistol squat.", "split-squat-bulgarian", "squat-pistol", supports = listOf("rdl-bodyweight", "calf-raise")),

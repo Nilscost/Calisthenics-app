@@ -68,7 +68,7 @@ fun ObjectivePicker(
         ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
             OutlinedTextField(
                 value = shownName, onValueChange = {}, readOnly = true, singleLine = true,
-                supportingText = { Text(if (type == ObjectiveType.ROUTINE) programChoice?.summary ?: savedChoice?.let { stringResource(if (it.credit != null) Res.string.routine_summary_ready else Res.string.routine_summary, it.routine.slots.size, stringResource(formatName(it.format))) }.orEmpty() else goal.description, maxLines = 1) },
+                supportingText = { Text(if (type == ObjectiveType.ROUTINE) programChoice?.summary ?: savedChoice?.let { stringResource(if (it.credit != null) Res.string.routine_summary_ready else Res.string.routine_summary, it.routine.slots.size, stringResource(formatName(it.format))) }.orEmpty() else goal.description, maxLines = 2) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth().semantics { contentDescription = fieldDescription }.testTag("goal_field"),
             )
