@@ -189,18 +189,20 @@ class HistorySettingsTest {
 
     @Test fun settingsHasEverySectionTheSpecAsks() {
         showSettings()
-        for (tag in listOf("settings_profiles", "set_rounds_value", "set_reps", "set_between_rest", "set_voice", "set_app_volume", "settings_redo", "theme_system", "settings_backup")) rule.onNodeWithTag(tag).performScrollTo().assertExists()
+        // 9.6 D11: duplicate Workout defaults (rounds/Reps-Timed/between sets) removed from Settings; audio stays
+        for (tag in listOf("settings_profiles", "set_voice", "set_app_volume", "settings_redo", "theme_system", "settings_backup")) rule.onNodeWithTag(tag).performScrollTo().assertExists()
+        for (tag in listOf("set_rounds_value", "set_reps", "set_between_rest")) rule.onNodeWithTag(tag).assertDoesNotExist()
         for (tag in listOf("settings_privacy", "settings_licenses", "settings_about")) rule.onNodeWithTag(tag).performScrollTo().assertExists()
     }
 
     @Test fun workoutDefaultsAreSavedForTheTrainTab() {
+        // 9.6 D11: duplicate workout defaults live on Train (including Reps/Timed next to rounds), not Settings
         showSettings()
-        rule.onNodeWithTag("set_rounds_plus").performScrollTo().performClick()
-        rule.onNodeWithTag("set_timed").performScrollTo().performClick()
-        rule.onNodeWithTag("set_between_rest").performScrollTo().performClick()
-        rule.waitForIdle()
-        val t = TrainSettingsStore.load(ctx)
-        assertEquals(5, t.rounds); assertTrue(t.timed); assertFalse(t.stretchOn)
+        rule.onNodeWithTag("set_rounds_plus").assertDoesNotExist()
+        rule.onNodeWithTag("set_timed").assertDoesNotExist()
+        rule.onNodeWithTag("set_between_rest").assertDoesNotExist()
+        rule.onNodeWithTag("set_voice").performScrollTo().assertExists()
+        rule.onNodeWithTag("set_app_volume").performScrollTo().assertExists()
     }
 
     @Test fun voiceCuesCanBeSwitchedOff() {

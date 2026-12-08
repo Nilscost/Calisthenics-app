@@ -747,6 +747,8 @@ class PreviewScreenTest {
     // R7-T10 (O1, D12): under a range rule the stepper steps through the exercises of the chain and the numbers stay the range
     @Test fun underARepRangeTheStepperMovesToTheNextExerciseOfTheChainAndKeepsTheRange() {
         show(); rule.waitForIdle()
+        rule.onNodeWithTag("rule_picker").assertDoesNotExist()   // 9.6 D11: collapsed by default under Workout settings
+        rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_REP_RANGE").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_range_note").assertExists()
         val nameBefore = rule.onNodeWithTag("exercise_name_push").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.let { (it as List<*>).first().toString() }
@@ -766,6 +768,7 @@ class PreviewScreenTest {
     // ---- V21: the progression rule picker
     @Test fun theRuleDefaultsToAppLevelsAndRepRangeShowsRangesAndThreeSets() {
         show(); rule.waitForIdle()
+        rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_APP_LEVELS").performScrollTo().assertIsSelected()
         rule.onNodeWithTag("rule_REP_RANGE").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_REP_RANGE").assertIsSelected()
@@ -777,6 +780,7 @@ class PreviewScreenTest {
 
     @Test fun customHasEditableSetsRangeAndSessions() {
         show(); rule.waitForIdle()
+        rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_CUSTOM").performScrollTo().performClick(); rule.waitForIdle()
         for (t in listOf("rule_sets", "rule_from", "rule_to", "rule_sessions")) rule.onNodeWithTag("${t}_value").assertExists()
         rule.onNodeWithTag("rule_to_plus").performClick(); rule.waitForIdle()

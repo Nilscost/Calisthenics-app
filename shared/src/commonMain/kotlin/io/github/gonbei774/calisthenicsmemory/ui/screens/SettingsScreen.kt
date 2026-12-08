@@ -23,13 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import app.calisthenics.domain.planner.MAX_EXPLICIT_ROUNDS
-import app.calisthenics.domain.planner.MIN_TRAIN_ROUNDS
 import io.github.gonbei774.calisthenicsmemory.shared.resources.*
 import app.calisthenics.data.settings.AppTheme
-import io.github.gonbei774.calisthenicsmemory.ui.components.Stepper
 import io.github.gonbei774.calisthenicsmemory.ui.theme.Spacing
-import io.github.gonbei774.calisthenicsmemory.ui.train.TrainSettingsStore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,39 +35,18 @@ fun SettingsScreen(
 ) {
     val ctx = currentPlatformContext()
     var confirmRedo by remember { mutableStateOf(false) }
-    var defaults by remember { mutableStateOf(TrainSettingsStore.load(ctx)) }
     var voice by remember { mutableStateOf(PrefsStore.load(ctx).audioEnabled) }
     var appVolume by remember { mutableIntStateOf(PrefsStore.load(ctx).appVolumePercent.coerceIn(0, 100)) }
     var autoProg by remember { mutableStateOf(PrefsStore.load(ctx).autoProgression) }
     val version = remember { runCatching { ctx.appVersionName() }.getOrNull().orEmpty() }
-    fun saveDefaults(s: app.calisthenics.domain.planner.TrainSettings) { defaults = s; TrainSettingsStore.save(ctx, s) }
 
     Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text(stringResource(Res.string.tab_settings)) }) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Section(Res.string.settings_section_training)
             NavRow(Res.string.settings_profiles, Res.string.settings_profiles_hint, "settings_profiles", onProfiles)
-            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            // 9.6 D11: duplicate Workout defaults (rounds, Reps/Timed, between sets) removed from Settings; audio stays here.
+            Card(Modifier.fillMaxWidth().testTag("settings_audio"), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    Text(stringResource(Res.string.settings_defaults), style = MaterialTheme.typography.titleMedium)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(Res.string.onb_default_rounds), Modifier.weight(1f))
-                        Stepper(defaults.rounds, { saveDefaults(defaults.copy(rounds = it)) }, MIN_TRAIN_ROUNDS..MAX_EXPLICIT_ROUNDS, tag = "set_rounds")
-                    }
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        SegmentedButton(selected = !defaults.timed, onClick = { saveDefaults(defaults.copy(timed = false)) }, colors = appSegmentedColors(), shape = SegmentedButtonDefaults.itemShape(0, 2), icon = {}, modifier = Modifier.testTag("set_reps")) { Text(stringResource(Res.string.style_reps)) }
-                        SegmentedButton(selected = defaults.timed, onClick = { saveDefaults(defaults.copy(timed = true)) }, colors = appSegmentedColors(), shape = SegmentedButtonDefaults.itemShape(1, 2), icon = {}, modifier = Modifier.testTag("set_timed")) { Text(stringResource(Res.string.style_timed)) }
-                    }
-                    Text(stringResource(Res.string.train_between_caption), style = MaterialTheme.typography.bodyLarge)
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("set_between_sets")) {
-                        app.calisthenics.domain.model.BetweenSetMode.entries.forEachIndexed { index, mode ->
-                            SegmentedButton(
-                                selected = defaults.effectiveBetweenSetMode() == mode,
-                                onClick = { saveDefaults(defaults.copy(betweenSetMode = mode, flow = mode == app.calisthenics.domain.model.BetweenSetMode.FLOW, stretchOn = mode == app.calisthenics.domain.model.BetweenSetMode.STRETCH)) },
-                                colors = appSegmentedColors(), shape = SegmentedButtonDefaults.itemShape(index, 3), icon = {},
-                                modifier = Modifier.testTag("set_between_${mode.name.lowercase()}"),
-                            ) { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                        }
-                    }
                     SwitchRow(Res.string.settings_voice, voice, "set_voice") { voice = it; PrefsStore.save(ctx, PrefsStore.load(ctx).copy(audioEnabled = it)) }
                     Column(Modifier.fillMaxWidth().testTag("set_app_volume")) {
                         Text(stringResource(Res.string.feedback_app_volume, appVolume), style = MaterialTheme.typography.bodyLarge)

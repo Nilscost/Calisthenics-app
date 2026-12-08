@@ -227,6 +227,11 @@ fun TrainScreen(
                     Column(Modifier.padding(Spacing.m).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         Caption(stringResource(if (settings.format == WorkoutFormat.CIRCUIT) Res.string.train_rounds_caption else Res.string.train_sets_caption))
                         Stepper(settings.rounds, { change(settings.copy(rounds = it)) }, MIN_TRAIN_ROUNDS..MAX_EXPLICIT_ROUNDS, tag = "rounds")
+                        // 9.6 D11: Reps / Timed switch moved from Settings next to rounds on Train.
+                        if (programMode == null) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("train_style_row")) {
+                            SegmentedButton(selected = !settings.timed, onClick = { change(settings.copy(timed = false)) }, colors = appSegmentedColors(), shape = SegmentedButtonDefaults.itemShape(0, 2), icon = {}, modifier = Modifier.testTag("train_reps")) { Text(stringResource(Res.string.style_reps), maxLines = 1) }
+                            SegmentedButton(selected = settings.timed, onClick = { change(settings.copy(timed = true)) }, colors = appSegmentedColors(), shape = SegmentedButtonDefaults.itemShape(1, 2), icon = {}, modifier = Modifier.testTag("train_timed")) { Text(stringResource(Res.string.style_timed), maxLines = 1) }
+                        }
                     }
                 }
             }

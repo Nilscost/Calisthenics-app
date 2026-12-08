@@ -333,6 +333,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
     var typeFor by remember { mutableStateOf<Pair<String, Int>?>(null) }      // slot and set of the number being typed
     var addAfter by remember { mutableStateOf<String?>("") }   // "" = closed, null = at the start, else after that slot
     var timelineOpen by remember { mutableStateOf(false) }
+    var workoutSettingsOpen by rememberSaveable { mutableStateOf(false) }
     val live by SessionBus.state.collectAsState()
     val running = live?.takeIf { !it.isTerminal } != null   // a workout is already running: START would be ignored by the service, so the button opens it
     val planEdits = effectivePlanEdits(edits, modeRevision)
@@ -436,7 +437,23 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                     }
                     savedNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AppAccentTheme.colors.text, modifier = Modifier.testTag("routine_saved_note")) }
                     val rule = edits.rule ?: routine.rule
-                    RulePicker(rule) { edits = edits.copy(rule = it) }
+                    // 9.6 D11: collapse Rep range / Custom progression rule selector into a "Workout settings" row.
+                    val ruleSummary = stringResource(when (rule.kind) { RuleKind.APP_LEVELS -> Res.string.rule_app_levels; RuleKind.REP_RANGE -> Res.string.rule_rep_range; RuleKind.CUSTOM -> Res.string.rule_custom })
+                    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { workoutSettingsOpen = !workoutSettingsOpen }.padding(horizontal = Spacing.m, vertical = Spacing.s).heightIn(min = 48.dp).testTag("workout_settings_toggle"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(Res.string.preview_workout_settings), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Text(ruleSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                Icon(if (workoutSettingsOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                            }
+                            if (workoutSettingsOpen) Column(Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.m)) {
+                                RulePicker(rule) { edits = edits.copy(rule = it) }
+                            }
+                        }
+                    }
                     // R7-T10 (O1): under a range rule the numbers are the range, so the stepper steps through the exercises of the chain
                     if (rule.isRange) Text(stringResource(Res.string.rule_range_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("rule_range_note"))
                     // one tile: the same design in the round view and in the full timeline

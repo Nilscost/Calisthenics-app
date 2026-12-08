@@ -201,6 +201,6 @@ class FontScaleReachTest {
 
     @Test fun settingsEveryRowIsReachable() {
         rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { SettingsScreen(onLevels = {}, onBackup = {}, onLicenses = {}) } }
-        for (tag in listOf("settings_profiles", "set_between_rest", "set_voice", "theme_dark", "settings_backup", "settings_privacy", "settings_licenses")) rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        for (tag in listOf("settings_profiles", "set_voice", "set_app_volume", "theme_dark", "settings_backup", "settings_privacy", "settings_licenses")) rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
     }
 }

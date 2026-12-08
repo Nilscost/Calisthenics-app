@@ -1264,3 +1264,16 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **NOT done:** browser Playwright run of `web-pwa-test.cjs` requires a full `:web:wasmJsBrowserDistribution` (checked in T11).
 - **Choices not in the plan:**
   - `BackupApply` adopts `p.levelResetAtMs` and `p.levelEdits` directly only when `wasEmptyHistory && p.sessions.isNotEmpty()`, so settings-only backups (no sessions) keep merging cleanly with local hand-edited levels.
+
+
+### 9.6 T10 · Settings cleanup (D11) · 2026-12-08
+
+- **Changed:**
+  - `shared/.../SettingsScreen.kt`: removed the duplicate "Workout defaults" controls (default rounds, Reps/Timed, Between sets) from Settings while keeping voice cues (`set_voice`) and app volume (`set_app_volume`) in the audio card (`settings_audio`).
+  - `shared/.../TrainScreen.kt`: moved the Reps / Timed segmented switch (`train_reps` / `train_timed`) onto the Train screen inside the sets/rounds card (hidden only for fixed catalog programs).
+  - `shared/.../PreviewScreen.kt`, `app/.../strings.xml`, `shared/.../strings.xml`: moved the `RulePicker` (App levels / Rep range / Custom) out of the top of the Preview into a collapsed `"Workout settings"` expandable row (`workout_settings_toggle`, `preview_workout_settings`) showing the active rule summary when collapsed. Full timeline editor, chatbot routines, fixed programs, and Timed mode stay intact.
+- **Tests:**
+  - Updated `HistorySettingsTest` (`settingsHasEverySectionTheSpecAsks`, `workoutDefaultsAreSavedForTheTrainTab`), `PolishTest` (`settingsEveryRowIsReachable`), `PreviewScreenTest` (opens `workout_settings_toggle` before selecting Rep range / Custom and asserts `rule_picker` is collapsed by default), and added `TrainScreenTest.repsTimedSwitchLivesNextToRoundsOnTrainAndPersists`.
+  - Verified: `:app:testDebugUnitTest` (`HistorySettingsTest`, `AccessibilityTest`, `FontScaleReachTest`, `PreviewScreenTest`, `TrainScreenTest`), `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `convert_strings.py --check`.
+- **NOT done:** nothing skipped for T10.
+- **Choices not in the plan:** kept the Reps/Timed segmented switch inside the `setsCard` directly under the rounds stepper so it stays next to rounds at both normal and enlarged font scales without adding a separate card.

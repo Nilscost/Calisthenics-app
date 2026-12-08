@@ -475,4 +475,14 @@ class TrainScreenTest {
         rule.onNodeWithTag("open_programs").assertDoesNotExist()
     }
 
+    @Test fun repsTimedSwitchLivesNextToRoundsOnTrainAndPersists() {   // 9.6 D11
+        show(); rule.waitForIdle()
+        rule.onNodeWithTag("train_reps").assertIsSelected()
+        rule.onNodeWithTag("train_timed").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("train_timed").assertIsSelected()
+        assertTrue(io.github.gonbei774.calisthenicsmemory.ui.train.TrainSettingsStore.load(ctx).timed)
+        rule.onNodeWithTag("train_reps").performClick(); rule.waitForIdle()
+        assertFalse(io.github.gonbei774.calisthenicsmemory.ui.train.TrainSettingsStore.load(ctx).timed)
+    }
+
 }

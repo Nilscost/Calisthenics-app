@@ -626,6 +626,7 @@
     <string name="backup_valid_levels">File is valid: %1$d workout(s), %2$d hand-set level(s), %3$d accepted suggestion(s). Confirm to restore.</string>
     <string name="preview_rotated">Rotated</string>
     <string name="preview_general_session">Session %1$s: %2$s.</string>
+    <string name="preview_workout_settings">Workout settings</string>
     <string name="end_next_time_reps">Next time: %1$d reps</string>
     <string name="end_next_time_secs">Next time: %1$d s</string>
     <string name="end_next_time_again_reps">Next time: %1$d reps again</string>
