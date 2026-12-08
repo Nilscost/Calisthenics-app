@@ -82,13 +82,13 @@ class SessionProgressSummaryTest {
     @Test fun aMasteredExerciseNamesTheNextStepOfItsRouteWhenTheRouteMovedOn() {
         val archer = "pushup-archer"
         val now = summary(archer, 5, listOf(0, 5, 10)).exercises.single()
-        assertTrue(now.mastered); assertEquals("pushup-half-one-arm", now.nextVariationId)
+        assertTrue(now.mastered); assertEquals("pushup-one-arm-elevated", now.nextVariationId)
         // mastered before this session: still named
         val act = listOf(UserAction.SelfAssessment(0, archer, 5))
         val days = listOf(0, 5, 10, 14)
         val all = days.map { ev(it, archer, 5) }
         val s = summarizeSessionProgress(c, engine.replay(all.dropLast(1), act), engine.replay(all, act), listOf(archer)).exercises.single()
-        assertFalse(s.mastered); assertTrue(s.masteredAlready); assertEquals("pushup-half-one-arm", s.nextVariationId)
+        assertFalse(s.mastered); assertTrue(s.masteredAlready); assertEquals("pushup-one-arm-elevated", s.nextVariationId)
     }
 
     @Test fun noNextStepWhenTheRouteEndsOrTheExerciseIsNotMastered() {
@@ -259,7 +259,7 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun theNextExerciseShowsItsRealLevel() {
-        val archer = "pushup-archer"; val next = "pushup-half-one-arm"
+        val archer = "pushup-archer"; val next = "pushup-one-arm-elevated"
         val act = listOf(UserAction.SelfAssessment(0, archer, 5), UserAction.SelfAssessment(0, next, 3))
         val all = listOf(0, 5, 10, 14).map { evOf(archer, "pushup", it, 5) } + evOf(next, "pushup", 15, 3)
         val s = summarizeSessionProgress(c, engine.replay(all.dropLast(2), act), engine.replay(all.dropLast(1), act), listOf(archer)).exercises.single()

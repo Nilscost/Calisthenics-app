@@ -6,7 +6,7 @@ Unassigned catalog entries are deliberately emitted as LIBRARY memberships.
 from __future__ import annotations
 
 ROUTES = [
-  dict(id="pushup", name="Push-up", progressionGroup="pushup", goalVariationId="pushup-one-arm", mainPath="pushup-wall pushup-incline-high pushup-incline pushup-standard pushup-feet-elevated pushup-archer pushup-half-one-arm pushup-one-arm-elevated pushup-one-arm-negative pushup-one-arm", defaultPool=True, goalIds=["one-arm-pushup"]),
+  dict(id="pushup", name="Push-up", progressionGroup="pushup", goalVariationId="pushup-one-arm", mainPath="pushup-wall pushup-incline-high pushup-incline pushup-standard pushup-feet-elevated pushup-archer pushup-one-arm-elevated pushup-half-one-arm pushup-one-arm-negative pushup-one-arm", defaultPool=True, goalIds=["one-arm-pushup"]),
   dict(id="power-pushup", name="Power push-up", progressionGroup="power-pushup", mainPath="pushup-pop-up-incline pushup-kneeling-push-off pushup-pop-up pushup-clap pushup-chest-strike", defaultPool=False, focus="POWER", goalIds=[]),
   dict(id="dip", name="Dip", progressionGroup="dip", mainPath="dip-support-hold dip-negative dip-parallel dip-straight-bar", defaultPool=True, goalIds=[]),
   dict(id="hspu", name="Handstand push-up", progressionGroup="hspu", goalVariationId="hspu-free", mainPath="pike-pushup pike-pushup-elevated wall-handstand-hold hspu-wall-negative hspu-wall hspu-wall-deficit hspu-free-head hspu-free", defaultPool=False, goalIds=["hspu"]),

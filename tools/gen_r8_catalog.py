@@ -122,6 +122,15 @@ REVIEWED_ROTATION_GROUPS = CONFIRMED_EXERCISE_GROUPS + [
 
 REPS_BY_CLASS = {
     "strength": [5, 6, 7, 8, 10],
+    "strength_entry": [4, 6, 8, 10, 12],
+    "strength_moderate": [4, 5, 6, 8, 10],
+    "strength_mid": [3, 4, 6, 8, 10],
+    "unilateral_mid": [3, 4, 5, 6, 8],
+    "dip_hard": [2, 3, 4, 6, 8],
+    "unilateral_hard": [2, 3, 4, 5, 6],
+    "hard_strength": [1, 2, 3, 4, 5],
+    "calf_step": [15, 20, 25, 30, 35],
+    "calf_step_single": [10, 12, 15, 18, 20],
     "core": [8, 9, 10, 11, 12],
     "prehab": [8, 10, 12, 15, 20],
     "conditioning": [5, 8, 10, 12, 15],
@@ -145,9 +154,91 @@ CONDITIONING_FAMILIES = {"conditioning", "agility", "crawl", "army-drill"}
 PREHAB_FAMILIES = {"prehab-shoulder", "prehab-wrist", "prehab-hip", "prehab-knee", "neck"}
 CORE_FAMILIES = {
     "rollout", "bird-dog", "hanging-legraise", "dragon-flag", "crunch",
-    "twist-hold", "flag", "pilates", "ring-support", "ring-dip", "ring-pushup", "ring-mu",
+    "twist-hold", "flag", "pilates", "ring-support",
 }
 LONG_HOLD_FAMILIES = {"handstand", "lever", "german-hang", "flag", "ring-support", "ring-mu"}
+
+# Explicit target classes for hard skills, unilateral bridges, and endurance steps
+# (9.6 D4 / progression report §5 / catalog review fix #3).
+TARGET_CLASS_OVERRIDES = {
+    # Push-up route + library
+    "pushup-one-arm-elevated": "unilateral_mid",
+    "pushup-half-one-arm": "unilateral_hard",
+    "pushup-uneven": "strength_moderate",
+    "pushup-one-arm-straight-body": "hard_strength",
+    "pushup-single-leg": "unilateral_mid",
+    # Anti-extension
+    "rollout-standing": "hard_strength",
+    "rollout-one-arm": "unilateral_hard",
+    # Calf
+    "calf-raise-step": "calf_step",
+    "calf-raise-step-single": "calf_step_single",
+    # Hanging leg raise
+    "hanging-leg-raise": "strength_entry",
+    "toes-to-bar": "strength_mid",
+    "hanging-windshield-wiper-half": "strength_mid",
+    "hanging-windshield-wiper": "dip_hard",
+    # HSPU & handstand & press-handstand
+    "hspu-wall-deficit": "hard_strength",
+    "hspu-free-head": "hard_strength",
+    "hspu-free": "hard_strength",
+    "handstand-wall-walk-up": "unilateral_hard",
+    "handstand-toe-pulls": "unilateral_mid",
+    "handstand-kick-up": "unilateral_mid",
+    "handstand-press-elevated": "hard_strength",
+    "handstand-press-straddle": "hard_strength",
+    "handstand-press-bent-arm": "hard_strength",
+    # Planche supports
+    "planche-tuck-pushup": "hard_strength",
+    "pushup-pseudo-planche": "strength_mid",
+    # One-arm pull-up & muscle-up
+    "pullup-archer": "unilateral_hard",
+    "pullup-typewriter": "unilateral_hard",
+    "pullup-uneven": "unilateral_hard",
+    "pullup-one-arm-assisted": "unilateral_hard",
+    "pullup-one-arm": "hard_strength",
+    "pullup-sternum": "unilateral_hard",
+    "pullup-l-sit": "dip_hard",
+    "pullup-pullover": "unilateral_hard",
+    "pullup-pullover-jumping": "unilateral_mid",
+    "pullup-kipping": "strength_mid",
+    "muscle-up-kipping": "hard_strength",
+    # One-arm row & front-lever rows
+    "row-one-arm-straddle": "unilateral_mid",
+    "row-one-arm": "unilateral_hard",
+    "front-lever-row-tuck": "strength_mid",
+    "front-lever-row-adv-tuck": "dip_hard",
+    "ice-cream-maker": "dip_hard",
+    "front-lever-row-straddle": "hard_strength",
+    "front-lever-row-hang": "hard_strength",
+    "front-lever-row": "hard_strength",
+    # Dragon flag
+    "dragon-flag-tuck": "strength_moderate",
+    "dragon-flag-adv-tuck": "unilateral_mid",
+    "dragon-flag-one-leg": "dip_hard",
+    "dragon-flag": "hard_strength",
+    # Back lever & flag
+    "skin-the-cat": "unilateral_hard",
+    "flag-kick-press": "unilateral_mid",
+    # Rings & dips
+    "ring-dip": "dip_hard",
+    "ring-dip-rto": "unilateral_hard",
+    "ring-dip-l": "dip_hard",
+    "dip-l-sit": "dip_hard",
+    "ring-muscle-up": "hard_strength",
+    "ring-pushup": "strength_entry",
+    "ring-pushup-rto": "strength_moderate",
+    "ring-pushup-rto-archer": "dip_hard",
+    "ring-pppu-40": "unilateral_mid",
+    "ring-pppu-60": "unilateral_hard",
+    "ring-pushup-wide": "strength_moderate",
+    # Lower body & lateral
+    "squat-pistol-elevated": "dip_hard",
+    "copenhagen-adduction": "strength_entry",
+}
+RANK_OVERRIDES = {
+    "pushup-one-arm-elevated": 53,
+}
 
 # The target schedule is intentionally specific to the movement quality. Max
 # targets here are ordinary progression targets, not per-set ceilings.
@@ -195,9 +286,15 @@ def _policy_class(exercise: dict[str, Any]) -> str:
         return "prehab"
     if family == "pilates":
         return "pilates"
+    if exercise["id"] in TARGET_CLASS_OVERRIDES:
+        return TARGET_CLASS_OVERRIDES[exercise["id"]]
     if "negative" in exercise["id"] or "negative" in exercise["name"].lower():
         return "negative"
-    if family in CORE_FAMILIES or "CORE" in exercise.get("areas", []):
+    rank = exercise.get("difficultyRank") or 0
+    if rank >= 50:
+        return "unilateral_hard" if exercise.get("unilateral") else "hard_strength"
+    areas = exercise.get("areas", [])
+    if areas == ["CORE"] or (family in CORE_FAMILIES and "UPPER_BODY" not in areas and "LOWER_BODY" not in areas):
         return "core"
     return "strength"
 
@@ -304,7 +401,7 @@ def _exercise(exercise: dict[str, Any]) -> dict[str, Any]:
         "instructions": exercise.get("instructions", []),
         "formCues": exercise.get("formCues", []),
         "cautions": exercise.get("cautions", []),
-        "difficultyRank": exercise.get("difficultyRank") or 0,
+        "difficultyRank": RANK_OVERRIDES.get(exercise["id"], exercise.get("difficultyRank") or 0),
         "sourceIds": exercise.get("sourceIds", []),
         "reviewState": exercise.get("reviewState", "DRAFT"),
         "primaryMuscles": exercise.get("primaryMuscles", []),

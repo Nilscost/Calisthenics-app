@@ -19,7 +19,7 @@ class MasteredStillPlannedTest {
     private val c = parseCatalog(fixtureText("content/starter/catalog.json"))
     private val engine = ProgressionEngine(c)
     private val archer = "pushup-archer"
-    private val half = "pushup-half-one-arm"
+    private val half = "pushup-one-arm-elevated"
     private val family = c.variation(archer)!!.familyId
 
     private fun ev(day: Int, tier: Int) =

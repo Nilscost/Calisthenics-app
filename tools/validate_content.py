@@ -196,6 +196,7 @@ def validate_catalog_rules(catalog_path: Path, errors: list[str]) -> None:
         return
     routes = catalog.get("progressionRoutes", [])
     policies = {p.get("variationId"): p for p in catalog.get("policies", [])}
+    variations = {v.get("id"): v for v in catalog.get("variations", [])}
     main_steps = {vid for r in routes for vid in r.get("mainPath", [])}
     alt_steps = {
         m.get("variationId")
@@ -206,7 +207,18 @@ def validate_catalog_rules(catalog_path: Path, errors: list[str]) -> None:
     checked: set[str] = set()
     for route in routes:
         rid = route.get("id", "?")
-        for vid in route.get("mainPath", []):
+        path = route.get("mainPath", [])
+        for prev_id, next_id in zip(path, path[1:]):
+            vp, vn = variations.get(prev_id), variations.get(next_id)
+            pp, pn = policies.get(prev_id), policies.get(next_id)
+            if vp and vn and pp and pn and vp.get("kind") == "REPS" and vn.get("kind") == "REPS":
+                prev_l5 = pp["tiers"][-1]["target"]["value"]
+                next_l1 = pn["tiers"][0]["target"]["value"]
+                if next_l1 > prev_l5:
+                    errors.append(
+                        f"catalog.json: route '{rid}' rep jump '{prev_id}' (L5={prev_l5}) -> '{next_id}' (L1={next_l1}): successor L1 exceeds predecessor L5"
+                    )
+        for vid in path:
             if vid in checked:
                 continue
             checked.add(vid)

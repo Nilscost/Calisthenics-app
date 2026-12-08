@@ -14,42 +14,42 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Knee Push-Up | none | 5 / 45 / 60 | 7 / 55 / 60 | 9 / 70 / 60 | 11 / 80 / 60 | 14 / 100 / 60 | High Incline Push-Up (table or counter) L3 | Standard Push-Up |
 | Standard Push-Up | none | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Incline Push-Up L5 or Knee Push-Up L5 | Feet-Elevated Push-Up |
 | Incline Pop-Up | none | 1 / 30 / 120 | 2 / 30 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | Standard Push-Up L5 | Kneeling Push-Off |
-| Single-Leg Push-Up | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Single-Leg Push-Up | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | - | — (top) |
 | Kneeling Push-Off | mat | 1 / 30 / 120 | 2 / 30 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | Standard Push-Up L5 and Incline Pop-Up L3 | Pop-Up Push-Up |
 | Feet-Elevated Push-Up | chair* | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Standard Push-Up L4 | Archer Push-Up |
 | Pop-Up Push-Up | none | 1 / 30 / 120 | 2 / 30 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | Standard Push-Up L5 and Kneeling Push-Off L3 | Clap Push-Up |
-| Hindu Push-Up (dive-bomber) | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Hindu Push-Up (dive-bomber) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Diamond Push-Up | none | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Standard Push-Up L4 | Archer Push-Up, Uneven Push-Up (per side), Pseudo Planche Push-Up (feet raised) |
 | Wide-to-Close Pop-Up | none | 1 / 30 / 120 | 2 / 30 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | Standard Push-Up L5 | — (top) |
 | Clap Push-Up | none | 1 / 30 / 120 | 2 / 30 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | Standard Push-Up L5 and Pop-Up Push-Up L3 | Chest-Strike Push-Up |
-| Uneven Push-Up (per side) | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Uneven Push-Up (per side) | none | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Chest-Strike Push-Up | none | 1 / 30 / 120 | 2 / 30 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | 3 / 35 / 120 | Standard Push-Up L5 and Clap Push-Up L3 | — (top) |
-| Archer Push-Up | none | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Feet-Elevated Push-Up L3 | Half One-Arm Push-Up (per side) |
-| Pseudo Planche Push-Up (feet raised) | chair* or box | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
-| Half One-Arm Push-Up (per side) | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Archer Push-Up L3 | Hands-Elevated One-Arm Push-Up (per side) |
-| Hands-Elevated One-Arm Push-Up (per side) | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Half One-Arm Push-Up (per side) L3 | One-Arm Push-Up Negative (per side) |
-| One-Arm Push-Up Negative (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Archer Push-Up L3 and Hands-Elevated One-Arm Push-Up (per side) L3 | One-Arm Push-Up (per side) |
+| Archer Push-Up | none | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Feet-Elevated Push-Up L3 | Hands-Elevated One-Arm Push-Up (per side) |
+| Pseudo Planche Push-Up (feet raised) | chair* or box | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Hands-Elevated One-Arm Push-Up (per side) | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | Archer Push-Up L3 | Half One-Arm Push-Up (per side) |
+| Half One-Arm Push-Up (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | Hands-Elevated One-Arm Push-Up (per side) L3 | One-Arm Push-Up Negative (per side) |
+| One-Arm Push-Up Negative (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Archer Push-Up L3 and Half One-Arm Push-Up (per side) L3 | One-Arm Push-Up (per side) |
 | One-Arm Push-Up (per side) | none | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | One-Arm Push-Up Negative (per side) L4 | — (top) |
-| One-Arm Push-Up, Feet Together (per side) | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
-| Bench Dip (knees bent) | chair* | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Bench Dip (legs straight) |
-| Bench Dip (legs straight) | chair* | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Bench Dip (feet on a second chair) |
-| Bench Dip (feet on a second chair) | chair* | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Feet-Supported Dip (parallel bars) |
-| Feet-Supported Dip (parallel bars) | dip-support + chair* | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| One-Arm Push-Up, Feet Together (per side) | none | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
+| Bench Dip (knees bent) | chair* | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | Bench Dip (legs straight) |
+| Bench Dip (legs straight) | chair* | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | Bench Dip (feet on a second chair) |
+| Bench Dip (feet on a second chair) | chair* | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | Feet-Supported Dip (parallel bars) |
+| Feet-Supported Dip (parallel bars) | dip-support + chair* | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
 | Dip Support Hold | dip-support | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 25s / 28 / 60 | 30s / 33 / 60 | - | Negative Dip |
-| Jumping Dip | dip-support | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Jumping Dip | dip-support | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
 | Negative Dip | dip-support | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Dip Support Hold L4 | Dip |
 | Dip | dip-support | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Negative Dip L4 | Straight-Bar Dip |
-| Straight-Bar Dip | low-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Dip L3 | — (top) |
-| L-Sit Dip | dip-support | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | 45-Degree Lean Dip |
-| 45-Degree Lean Dip | dip-support | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Russian Dip | dip-support | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Korean Dip (behind the back) | low-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Straight-Bar Dip | low-bar | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Dip L3 | — (top) |
+| L-Sit Dip | dip-support | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | - | 45-Degree Lean Dip |
+| 45-Degree Lean Dip | dip-support | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
+| Russian Dip | dip-support | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
+| Korean Dip (behind the back) | low-bar | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
 | Frog Stand | none | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 45s / 48 / 60 | - | Planche Lean |
 | Straight-Arm Frog Stand | none | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | - | — (top) |
 | Planche Lean | none | 5s / 8 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | Standard Push-Up L4 and Front Plank L4 and Frog Stand L3 | Tuck Planche |
 | Tuck Planche | none | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | Planche Lean L4 | Advanced Tuck Planche |
 | Advanced Tuck Planche | none | 2s / 5 / 60 | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | Tuck Planche L4 | Straddle Planche |
-| Tuck Planche Push-Up | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Tuck Planche Push-Up | none | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
 | Straddle Planche | none | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | Advanced Tuck Planche L3 | Full Planche |
 | Full Planche | none | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | Straddle Planche L3 | — (top) |
 | Weighted Push-Up | weighted-vest | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Standard Push-Up L5 | — (top) |
@@ -65,23 +65,23 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Wall Handstand Hold (chest to wall) | wall | 10s / 13 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 45s / 48 / 60 | 60s / 63 / 60 | Wall Walk-Up (toes only) L3 or Elevated Pike Push-Up L3 | Wall Handstand Toe Pulls, Wall Handstand Push-Up Negative |
 | Wall Handstand Push-Up Negative | wall + mat | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Wall Handstand Hold (chest to wall) L3 | Wall Handstand Push-Up |
 | Wall Handstand Push-Up | wall + mat | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 8 / 65 / 60 | Wall Handstand Hold (chest to wall) L4 and Wall Handstand Push-Up Negative L4 | Deficit Wall Handstand Push-Up |
-| Deficit Wall Handstand Push-Up | wall + parallettes or wall + mat | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Wall Handstand Push-Up L3 | Freestanding Headstand Push-Up |
-| Freestanding Headstand Push-Up | mat | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Freestanding Handstand L5 and Deficit Wall Handstand Push-Up L3 | Freestanding Handstand Push-Up (parallettes) |
-| Freestanding Handstand Push-Up (parallettes) | parallettes | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Freestanding Handstand L5 and Freestanding Headstand Push-Up L3 | — (top) |
+| Deficit Wall Handstand Push-Up | wall + parallettes or wall + mat | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Wall Handstand Push-Up L3 | Freestanding Headstand Push-Up |
+| Freestanding Headstand Push-Up | mat | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Freestanding Handstand L5 and Deficit Wall Handstand Push-Up L3 | Freestanding Handstand Push-Up (parallettes) |
+| Freestanding Handstand Push-Up (parallettes) | parallettes | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Freestanding Handstand L5 and Freestanding Headstand Push-Up L3 | — (top) |
 | Tripod Tuck (knees on elbows) | mat | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | - | Wall Headstand |
 | Wall Plank (feet on the wall) | wall | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | 45s / 48 / 90 | - | Wall Walk-Up (toes only) |
 | Wall Headstand | wall + mat | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | 45s / 48 / 90 | 60s / 63 / 90 | - | Tripod Headstand |
 | Tripod Headstand | mat | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | 45s / 48 / 90 | - | Forearm Headstand |
-| Wall Walk-Up (toes only) | wall | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Wall Plank (feet on the wall) L3 | Wall Handstand Hold (chest to wall) |
+| Wall Walk-Up (toes only) | wall | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | Wall Plank (feet on the wall) L3 | Wall Handstand Hold (chest to wall) |
 | Forearm Headstand | mat | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | 45s / 48 / 90 | - | — (top) |
-| Wall Handstand Toe Pulls | wall | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Wall Handstand Hold (chest to wall) L3 | Wall Handstand, One Foot Off |
+| Wall Handstand Toe Pulls | wall | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | Wall Handstand Hold (chest to wall) L3 | Wall Handstand, One Foot Off |
 | Wall Handstand, One Foot Off | wall | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | Wall Handstand Toe Pulls L3 | Kick-Up to Handstand with Roll-Out Bail |
-| Kick-Up to Handstand with Roll-Out Bail | mat | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Wall Handstand, One Foot Off L3 | Freestanding Handstand |
+| Kick-Up to Handstand with Roll-Out Bail | mat | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | Wall Handstand, One Foot Off L3 | Freestanding Handstand |
 | Freestanding Handstand | mat | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | Kick-Up to Handstand with Roll-Out Bail L3 | Wall Straddle-Press Negative |
 | Wall Straddle-Press Negative | wall | 1 / 30 / 90 | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | Freestanding Handstand L3 | Elevated Straddle Press |
-| Bent-Arm Press to Handstand | none | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | - | — (top) |
-| Elevated Straddle Press | box | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Wall Straddle-Press Negative L3 | Straddle Press to Handstand |
-| Straddle Press to Handstand | none | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Elevated Straddle Press L3 | — (top) |
+| Bent-Arm Press to Handstand | none | 1 / 30 / 90 | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | - | — (top) |
+| Elevated Straddle Press | box | 1 / 30 / 90 | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | Wall Straddle-Press Negative L3 | Straddle Press to Handstand |
+| Straddle Press to Handstand | none | 1 / 30 / 90 | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | Elevated Straddle Press L3 | — (top) |
 | Closed Umbrella (elbow lever prep) | none | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | - | Straddle Elbow Lever |
 | Straddle Elbow Lever | none | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | Closed Umbrella (elbow lever prep) L3 | Elbow Lever |
 | Elbow Lever | none | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | Straddle Elbow Lever L3 | — (top) |
@@ -92,7 +92,7 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 |---|---|---|---|---|---|---|---|---|
 | Dead Hang | pullup-bar | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 40s / 43 / 60 | - | Scapular Pull |
 | Scapular Pull | pullup-bar | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Dead Hang L3 | Arch Hang |
-| Kip Swing | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Kip Swing | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Arch Hang | pullup-bar | 5s / 8 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | Scapular Pull L4 | Negative Pull-Up |
 | False-Grip Hang | pullup-bar | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | - | — (top) |
 | Band-Assisted Pull-Up | pullup-bar + resistance-band | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | - | Pull-Up |
@@ -104,29 +104,29 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Pull-Up | pullup-bar | 1 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Band-Assisted Pull-Up L4 or Negative Pull-Up L4 or Chair-Assisted Pull-Up L4 or Flexed-Arm Hang L4 | Archer Pull-Up (per side), Chest-to-Bar Pull-Up |
 | Chin-Up | pullup-bar | 1 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Band-Assisted Pull-Up L4 or Negative Pull-Up L4 or Chair-Assisted Pull-Up L4 or Flexed-Arm Hang L4 | — (top) |
 | Commando Pull-Up (alternating grip) | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Kipping Pull-Up | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
-| Jumping Pullover | low-bar or pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | Bar Pullover |
+| Kipping Pull-Up | pullup-bar | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Jumping Pullover | low-bar or pullup-bar | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | - | Bar Pullover |
 | Chest-to-Bar Pull-Up | pullup-bar | 1 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Pull-Up L4 | Sternum Pull-Up (extended range) |
-| Bar Pullover | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
-| L-Sit Pull-Up | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | L-Sit (floor) L5 | — (top) |
-| Sternum Pull-Up (extended range) | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Chest-to-Bar Pull-Up L3 | Muscle-Up Negative |
+| Bar Pullover | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | — (top) |
+| L-Sit Pull-Up | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | L-Sit (floor) L5 | — (top) |
+| Sternum Pull-Up (extended range) | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | Chest-to-Bar Pull-Up L3 | Muscle-Up Negative |
 | Muscle-Up Negative | pullup-bar + high-bar | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Sternum Pull-Up (extended range) L3 | Bar Muscle-Up |
-| Kipping Muscle-Up (practice) | pullup-bar + high-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Kipping Muscle-Up (practice) | pullup-bar + high-bar | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
 | Bar Muscle-Up | pullup-bar + high-bar | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Chest-to-Bar Pull-Up L4 and Muscle-Up Negative L3 and Straight-Bar Dip L4 | — (top) |
-| Archer Pull-Up (per side) | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Pull-Up L3 | Uneven Pull-Up (towel, per side) |
-| Typewriter Pull-Up | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Uneven Pull-Up (towel, per side) | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Archer Pull-Up (per side) L3 | Assisted One-Arm Pull-Up (per side) |
+| Archer Pull-Up (per side) | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | Pull-Up L3 | Uneven Pull-Up (towel, per side) |
+| Typewriter Pull-Up | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | — (top) |
+| Uneven Pull-Up (towel, per side) | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | Archer Pull-Up (per side) L3 | Assisted One-Arm Pull-Up (per side) |
 | One-Arm Flexed Hang (per side) | pullup-bar | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | One-Arm Hang (per side) L5 | Assisted One-Arm Pull-Up (per side) |
-| Assisted One-Arm Pull-Up (per side) | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Uneven Pull-Up (towel, per side) L3 | One-Arm Pull-Up Negative (per side) |
+| Assisted One-Arm Pull-Up (per side) | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | Uneven Pull-Up (towel, per side) L3 | One-Arm Pull-Up Negative (per side) |
 | One-Arm Pull-Up Negative (per side) | pullup-bar | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Assisted One-Arm Pull-Up (per side) L3 | One-Arm Pull-Up (per side) |
-| One-Arm Pull-Up (per side) | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | One-Arm Pull-Up Negative (per side) L3 | — (top) |
+| One-Arm Pull-Up (per side) | pullup-bar | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | One-Arm Pull-Up Negative (per side) L3 | — (top) |
 | Tuck Front Lever | pullup-bar + high-bar | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | Pull-Up L3 and Hollow Body Hold L3 and Inverted Row L4 or Wide Inverted Row L4 | Advanced Tuck Front Lever |
 | Advanced Tuck Front Lever | pullup-bar + high-bar | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | Tuck Front Lever L4 | Straddle Front Lever |
 | Straddle Front Lever | pullup-bar + high-bar | 2s / 5 / 60 | 3s / 6 / 60 | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | Advanced Tuck Front Lever L4 | One-Leg Front Lever |
 | One-Leg Front Lever | pullup-bar + high-bar or rings | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | Straddle Front Lever L3 | Full Front Lever |
 | Full Front Lever | pullup-bar + high-bar or rings | 3s / 6 / 90 | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | One-Leg Front Lever L3 | — (top) |
 | German Hang | pullup-bar | 5s / 8 / 60 | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | Dead Hang L3 | Skin the Cat |
-| Skin the Cat | pullup-bar + high-bar or rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | German Hang L3 | Tuck Back Lever |
+| Skin the Cat | pullup-bar + high-bar or rings | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | German Hang L3 | Tuck Back Lever |
 | Tuck Back Lever | pullup-bar + high-bar or rings | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | Skin the Cat L3 | Advanced Tuck Back Lever (flat back) |
 | Advanced Tuck Back Lever (flat back) | pullup-bar + high-bar or rings | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | Tuck Back Lever L3 | Straddle Back Lever |
 | Straddle Back Lever | pullup-bar + high-bar or rings | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | Advanced Tuck Back Lever (flat back) L3 | Half-Lay / One-Leg Back Lever |
@@ -153,15 +153,15 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Wide Inverted Row | low-bar | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Inverted Row L4 | Inverted Row (feet elevated) |
 | Inverted Row (feet elevated) | low-bar | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Inverted Row L3 | Archer Row (per side) |
 | Archer Row (per side) | low-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Inverted Row (feet elevated) L4 | Straddle One-Arm Row (per side) |
-| Tuck Front Lever Row | pullup-bar + high-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Tuck Front Lever L5 | Advanced Tuck Front Lever Row |
-| Archer Row, Straight Arm In | low-bar or rings | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Straddle One-Arm Row (per side) |
-| Advanced Tuck Front Lever Row | pullup-bar + high-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Advanced Tuck Front Lever L5 | Ice Cream Maker, Straddle Front Lever Row |
-| Straddle One-Arm Row (per side) | low-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Archer Row (per side) L3 | One-Arm Row (per side) |
-| Ice Cream Maker | pullup-bar + high-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
-| One-Arm Row (per side) | low-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Straddle One-Arm Row (per side) L3 | — (top) |
-| Straddle Front Lever Row | pullup-bar + high-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Straddle Front Lever L5 | Hang to Front Lever Row |
-| Hang to Front Lever Row | pullup-bar + high-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | Full Front Lever Row |
-| Full Front Lever Row | pullup-bar + high-bar or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Full Front Lever L5 | — (top) |
+| Tuck Front Lever Row | pullup-bar + high-bar or rings | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Tuck Front Lever L5 | Advanced Tuck Front Lever Row |
+| Archer Row, Straight Arm In | low-bar or rings | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | Straddle One-Arm Row (per side) |
+| Advanced Tuck Front Lever Row | pullup-bar + high-bar or rings | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | Advanced Tuck Front Lever L5 | Ice Cream Maker, Straddle Front Lever Row |
+| Straddle One-Arm Row (per side) | low-bar or rings | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | Archer Row (per side) L3 | One-Arm Row (per side) |
+| Ice Cream Maker | pullup-bar + high-bar or rings | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | - | — (top) |
+| One-Arm Row (per side) | low-bar or rings | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | Straddle One-Arm Row (per side) L3 | — (top) |
+| Straddle Front Lever Row | pullup-bar + high-bar or rings | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Straddle Front Lever L5 | Hang to Front Lever Row |
+| Hang to Front Lever Row | pullup-bar + high-bar or rings | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | Full Front Lever Row |
+| Full Front Lever Row | pullup-bar + high-bar or rings | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Full Front Lever L5 | — (top) |
 | Kettlebell One-Arm Row (per side) | kettlebell | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | Band Row (seated) L4 | — (top) |
 | One-Arm Dumbbell Row (per side) | weight | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | Band Row (seated) L4 | — (top) |
 | Bodyweight Biceps Curl | low-bar or rings | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
@@ -189,10 +189,10 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Counterbalance Pistol Squat (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Assisted Pistol Squat (per side) L3 | Pistol Squat (per side) |
 | Box Pistol Squat (per side) | chair* | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Assisted Pistol Squat (per side) L3 | Pistol Squat (per side) |
 | Advanced Shrimp Squat (per side) | none | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Intermediate Shrimp Squat (per side) L4 | — (top) |
-| Elevated Pistol (on a step, per side) | step or box | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Elevated Pistol (on a step, per side) | step or box | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | - | — (top) |
 | Pistol Squat (per side) | none | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Box Pistol Squat (per side) L4 or Counterbalance Pistol Squat (per side) L4 | — (top) |
-| Two-Hand Shrimp Squat (per side) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Deficit (Jumbo) Shrimp Squat (per side) |
-| Deficit (Jumbo) Shrimp Squat (per side) | step or box | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Two-Hand Shrimp Squat (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | Deficit (Jumbo) Shrimp Squat (per side) |
+| Deficit (Jumbo) Shrimp Squat (per side) | step or box | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | — (top) |
 | Reverse Lunge | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Lateral Lunge (per side) |
 | Walking Lunge | none | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 16 / 110 / 60 | Air Squat L3 | — (top) |
 | Lateral Lunge (per side) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
@@ -226,7 +226,7 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Closing Bridge | mat | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Stand-to-Stand Bridge |
 | Stand-to-Stand Bridge | mat | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Wall Walk-Up Bridge L3 | — (top) |
 | Superman Hold | none | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 25s / 28 / 60 | 30s / 33 / 60 | - | Arch Hold (arms overhead, Y) |
-| Floor Back Extension | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Floor Back Extension | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Arch Hold (arms overhead, Y) | none | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 40s / 43 / 60 | 50s / 53 / 60 | Superman Hold L4 | Arch Rocks |
 | Arch Rocks | none | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | Arch Hold (arms overhead, Y) L4 | — (top) |
 | Reverse Hyperextension | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 80 / 60 | 12 / 85 / 60 | - | — (top) |
@@ -240,7 +240,7 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Banded Nordic Curl | foot-anchor + resistance-band* | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Banded Nordic Curl Negative L4 | Nordic Curl |
 | Harop Curl, Beginner | foot-anchor | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Nordic Curl | foot-anchor | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Banded Nordic Curl L4 | — (top) |
-| Harop Curl, Intermediate | foot-anchor | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Harop Curl, Intermediate | foot-anchor | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
 | Hamstring Slide Negative | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Single-Leg Deadlift (per side) L4 | Hamstring Slide |
 | Hamstring Slide | none | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Hamstring Slide Negative L4 | Single-Leg Slide Negative (per side) |
 | Single-Leg Slide Negative (per side) | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Hamstring Slide L4 | Single-Leg Slide (per side) |
@@ -285,7 +285,7 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Side Plank with Leg Raise (per side) | none | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Side Plank (per side) L4 | Short-Lever Copenhagen Side Plank (per side) |
 | Short-Lever Copenhagen Side Plank (per side) | chair* | 5s / 8 / 60 | 8s / 11 / 60 | 12s / 15 / 60 | 16s / 19 / 60 | 20s / 23 / 60 | Side Plank (per side) L3 | Copenhagen Side Plank (long lever, per side) |
 | Copenhagen Side Plank (long lever, per side) | chair* | 5s / 8 / 60 | 8s / 11 / 60 | 12s / 15 / 60 | 16s / 19 / 60 | 20s / 23 / 60 | Short-Lever Copenhagen Side Plank (per side) L4 | — (top) |
-| Copenhagen Adduction Raise (per side) | chair* | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Copenhagen Adduction Raise (per side) | chair* | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 90 / 60 | - | — (top) |
 | Pallof Hold (per side) | resistance-band* | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 25s / 28 / 60 | 30s / 33 / 60 | - | — (top) |
 | Pallof Press (per side) | resistance-band* | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 80 / 60 | 12 / 85 / 60 | - | — (top) |
 | Kettlebell Suitcase Carry (per side) | kettlebell | 20s / 23 / 60 | 30s / 33 / 60 | 40s / 43 / 60 | 50s / 53 / 60 | 60s / 63 / 60 | - | — (top) |
@@ -303,28 +303,28 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Kneeling Ab-Wheel Rollout | ab-wheel or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Body Saw L3 | Ramp or Wall-Stop Rollout |
 | Ramp or Wall-Stop Rollout | wall + ab-wheel or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Kneeling Ab-Wheel Rollout L3 | Standing Rollout Negative |
 | Standing Rollout Negative | ab-wheel + mat or rings | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Ramp or Wall-Stop Rollout L3 | Standing Ab-Wheel Rollout |
-| Standing Ab-Wheel Rollout | ab-wheel or rings | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Standing Rollout Negative L3 | — (top) |
-| One-Arm Rollout (per side) | ab-wheel | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Standing Ab-Wheel Rollout | ab-wheel or rings | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Standing Rollout Negative L3 | — (top) |
+| One-Arm Rollout (per side) | ab-wheel | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | — (top) |
 | Supported Knee Raise (parallel bars) | dip-support or chair* | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | Hanging Knee Raise |
 | Hanging Knee Raise | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Supported Knee Raise (parallel bars) L3 | Hanging Bent-Leg Raise |
 | Twisting Hanging Knee Raise | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | Hanging Bent-Leg Raise |
-| Heel Hook | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Heel Hook | pullup-bar | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Hanging Bent-Leg Raise | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Hanging Knee Raise L3 | Hanging Leg Raise |
-| Hanging Leg Raise | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Hanging Bent-Leg Raise L3 | Toes-to-Bar |
-| Toes-to-Bar | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Hanging Leg Raise L3 | — (top) |
-| Hanging Half Windshield Wiper | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | Hanging Windshield Wiper |
-| Hanging Windshield Wiper | pullup-bar | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Hanging Leg Raise | pullup-bar | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 90 / 60 | Hanging Bent-Leg Raise L3 | Toes-to-Bar |
+| Toes-to-Bar | pullup-bar | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Hanging Leg Raise L3 | — (top) |
+| Hanging Half Windshield Wiper | pullup-bar | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Hanging Windshield Wiper |
+| Hanging Windshield Wiper | pullup-bar | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | - | — (top) |
 | Candlestick Hold | bench or foot-anchor | 8s / 11 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | - | Tuck Dragon Flag |
-| Tuck Dragon Flag | bench or foot-anchor | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Candlestick Hold L3 | Advanced Tuck Dragon Flag |
-| Advanced Tuck Dragon Flag | bench or foot-anchor | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Tuck Dragon Flag L3 | One-Leg Dragon Flag |
-| One-Leg Dragon Flag | bench or foot-anchor | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Advanced Tuck Dragon Flag L3 | Dragon Flag Negative |
+| Tuck Dragon Flag | bench or foot-anchor | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Candlestick Hold L3 | Advanced Tuck Dragon Flag |
+| Advanced Tuck Dragon Flag | bench or foot-anchor | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | Tuck Dragon Flag L3 | One-Leg Dragon Flag |
+| One-Leg Dragon Flag | bench or foot-anchor | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 6 / 55 / 60 | 8 / 65 / 60 | Advanced Tuck Dragon Flag L3 | Dragon Flag Negative |
 | Dragon Flag Negative | bench or foot-anchor | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | One-Leg Dragon Flag L3 | Dragon Flag |
-| Dragon Flag | bench or foot-anchor | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Dragon Flag Negative L3 | — (top) |
+| Dragon Flag | bench or foot-anchor | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Dragon Flag Negative L3 | — (top) |
 | Quadruped Hold | none | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 45s / 48 / 60 | 60s / 63 / 60 | - | Quadruped Arm Raise |
 | Quadruped Arm Raise | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Quadruped Hold L3 | Quadruped Leg Raise |
-| Quadruped Leg Raise | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Quadruped Arm Raise L3 | Bird Dog |
+| Quadruped Leg Raise | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Quadruped Arm Raise L3 | Bird Dog |
 | Bird Dog | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | Quadruped Leg Raise L3 | — (top) |
-| Swimmer (prone) | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
+| Swimmer (prone) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Quadraplex (per side) | none | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 45s / 48 / 60 | 60s / 63 / 60 | - | — (top) |
 | McGill Curl-Up | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | Crunch |
 | Crunch | none | 8 / 65 / 60 | 9 / 70 / 60 | 10 / 75 / 60 | 11 / 85 / 60 | 12 / 90 / 60 | - | — (top) |
@@ -337,7 +337,7 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Diagonal Split Clutch | pole | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | - | Diagonal Tuck Clutch |
 | Press Hang | pole | 3s / 6 / 90 | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | - | Kick Press |
 | Diagonal Tuck Clutch | pole | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | Clutch Hang L3 | Diagonal Clutch |
-| Kick Press | pole | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | - | Vertical Chamber Press |
+| Kick Press | pole | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | - | Vertical Chamber Press |
 | Diagonal Clutch | pole | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | Diagonal Tuck Clutch L3 | Horizontal Tuck Clutch |
 | Vertical Chamber Press | pole | 3s / 6 / 90 | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | - | Vertical Press |
 | Horizontal Tuck Clutch | pole | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | Diagonal Clutch L3 | Horizontal Split Clutch |
@@ -358,9 +358,9 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Single-Leg Bent-Knee Calf Raise (per side) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Single-Leg Calf Raise (per side) | none | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | 22 / 145 / 60 | 25 / 165 / 60 | Calf Raise L4 and Calf Raise off a Step L3 | Single-Leg Calf Raise off a Step (per side) |
 | Bent-Knee Calf Raise off a Step | step or box | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Calf Raise off a Step |
-| Calf Raise off a Step | step or box | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Calf Raise L3 | Single-Leg Calf Raise (per side) |
+| Calf Raise off a Step | step or box | 15 / 105 / 60 | 20 / 135 / 60 | 25 / 165 / 60 | 30 / 195 / 60 | 35 / 225 / 60 | Calf Raise L3 | Single-Leg Calf Raise (per side) |
 | Single-Leg Bent-Knee Calf Raise off a Step (per side) | step or box | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Single-Leg Calf Raise off a Step (per side) |
-| Single-Leg Calf Raise off a Step (per side) | step or box | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Single-Leg Calf Raise (per side) L3 | Loaded Single-Leg Calf Raise (per side) |
+| Single-Leg Calf Raise off a Step (per side) | step or box | 10 / 75 / 60 | 12 / 90 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | Single-Leg Calf Raise (per side) L3 | Loaded Single-Leg Calf Raise (per side) |
 | Loaded Single-Leg Calf Raise (per side) | weight | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | 22 / 145 / 60 | 25 / 165 / 60 | Single-Leg Calf Raise (per side) L4 and Single-Leg Calf Raise off a Step (per side) L3 | — (top) |
 | Wall Tibialis Raise | wall | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | 22 / 145 / 60 | 25 / 165 / 60 | - | Single-Leg Wall Tibialis Raise (per side) |
 | Single-Leg Wall Tibialis Raise (per side) | wall | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | 22 / 145 / 60 | 25 / 165 / 60 | Wall Tibialis Raise L4 | — (top) |
@@ -377,18 +377,18 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Ring Support, Rings Turned Out | rings | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | 45s / 48 / 90 | 60s / 63 / 90 | Ring Support Hold L3 | — (top) |
 | Ring L-Sit | rings | 5s / 8 / 90 | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | - | — (top) |
 | Ring Dip Negative | rings | 1 / 30 / 90 | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | - | Ring Dip |
-| Ring Dip | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Ring Dip Negative L3 | Ring Dip, Rings Turned Out |
-| L-Sit Ring Dip | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | - | Ring Dip, Rings Turned Out |
-| Ring Dip, Rings Turned Out | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Ring Dip L3 | — (top) |
-| Wide Ring Push-Up | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | - | Ring Push-Up |
-| Ring Push-Up | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | - | Ring Push-Up, Rings Turned Out |
-| Ring Push-Up, Rings Turned Out | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Ring Push-Up L3 | Archer Ring Push-Up, Rings Turned Out |
-| Archer Ring Push-Up, Rings Turned Out | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Ring Push-Up, Rings Turned Out L3 | Ring Pseudo Planche Push-Up, 40 Degrees |
-| Ring Pseudo Planche Push-Up, 40 Degrees | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Archer Ring Push-Up, Rings Turned Out L3 | Ring Pseudo Planche Push-Up, 60 Degrees |
-| Ring Pseudo Planche Push-Up, 60 Degrees | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Ring Pseudo Planche Push-Up, 40 Degrees L3 | — (top) |
+| Ring Dip | rings | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | Ring Dip Negative L3 | Ring Dip, Rings Turned Out |
+| L-Sit Ring Dip | rings | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | - | Ring Dip, Rings Turned Out |
+| Ring Dip, Rings Turned Out | rings | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | Ring Dip L3 | — (top) |
+| Wide Ring Push-Up | rings | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | 10 / 75 / 90 | - | Ring Push-Up |
+| Ring Push-Up | rings | 4 / 40 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | 10 / 75 / 90 | 12 / 90 / 90 | - | Ring Push-Up, Rings Turned Out |
+| Ring Push-Up, Rings Turned Out | rings | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | 10 / 75 / 90 | Ring Push-Up L3 | Archer Ring Push-Up, Rings Turned Out |
+| Archer Ring Push-Up, Rings Turned Out | rings | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | Ring Push-Up, Rings Turned Out L3 | Ring Pseudo Planche Push-Up, 40 Degrees |
+| Ring Pseudo Planche Push-Up, 40 Degrees | rings | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | 8 / 65 / 90 | Archer Ring Push-Up, Rings Turned Out L3 | Ring Pseudo Planche Push-Up, 60 Degrees |
+| Ring Pseudo Planche Push-Up, 60 Degrees | rings | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | 6 / 55 / 90 | Ring Pseudo Planche Push-Up, 40 Degrees L3 | — (top) |
 | Ring False-Grip Hang | rings | 8s / 11 / 90 | 10s / 13 / 90 | 15s / 18 / 90 | 20s / 23 / 90 | 30s / 33 / 90 | - | Ring Muscle-Up Negative |
 | Ring Muscle-Up Negative | rings | 1 / 30 / 90 | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | Chest-to-Bar Pull-Up L5 and Ring Dip L5 and Ring False-Grip Hang L3 | Ring Muscle-Up |
-| Ring Muscle-Up | rings | 8 / 65 / 90 | 9 / 70 / 90 | 10 / 75 / 90 | 11 / 85 / 90 | 12 / 90 / 90 | Chest-to-Bar Pull-Up L5 and Ring Dip L5 and Ring Muscle-Up Negative L3 | — (top) |
+| Ring Muscle-Up | rings | 1 / 30 / 90 | 2 / 30 / 90 | 3 / 35 / 90 | 4 / 40 / 90 | 5 / 45 / 90 | Chest-to-Bar Pull-Up L5 and Ring Dip L5 and Ring Muscle-Up Negative L3 | — (top) |
 
 ## Power
 
@@ -620,7 +620,6 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 - ⚠️ Wall Straddle-Press Negative L3: rest 90 != 60
 - ⚠️ Wall Straddle-Press Negative L4: rest 90 != 60
 - ⚠️ Wall Straddle-Press Negative L5: rest 90 != 60
-- ⚠️ Wall Straddle-Press Negative -> Elevated Straddle Press: next starts higher (8) than this ends (5)
 - ⚠️ Bent-Arm Press to Handstand L1: rest 90 != 60
 - ⚠️ Bent-Arm Press to Handstand L2: rest 90 != 60
 - ⚠️ Bent-Arm Press to Handstand L3: rest 90 != 60
@@ -684,8 +683,6 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 - ⚠️ Step-Up (stair): unilateral=True but name says otherwise
 - ⚠️ Deep Step-Up (chair height): unilateral=True but name says otherwise
 - ⚠️ Long-Lever (RKC) Plank: looks like a bar exercise but equipment is "none"
-- ⚠️ Standing Rollout Negative -> Standing Ab-Wheel Rollout: next starts higher (8) than this ends (5)
-- ⚠️ Dragon Flag Negative -> Dragon Flag: next starts higher (8) than this ends (5)
 - ⚠️ Clutch Hang L1: rest 90 != 60
 - ⚠️ Clutch Hang L2: rest 90 != 60
 - ⚠️ Clutch Hang L3: rest 90 != 60
@@ -784,8 +781,7 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 - ⚠️ Press Flag L4: rest 90 != 60
 - ⚠️ Press Flag L5: rest 90 != 60
 - ⚠️ Press Flag: unilateral=True but name says otherwise
-- ⚠️ Calf Raise off a Step -> Single-Leg Calf Raise (per side): next starts higher (15) than this ends (10)
-- ⚠️ Single-Leg Calf Raise off a Step (per side) -> Loaded Single-Leg Calf Raise (per side): next starts higher (15) than this ends (10)
+- ⚠️ Bent-Knee Calf Raise off a Step -> Calf Raise off a Step: next starts higher (15) than this ends (10)
 - ⚠️ Ring Support Hold L1: rest 90 != 60
 - ⚠️ Ring Support Hold L2: rest 90 != 60
 - ⚠️ Ring Support Hold L3: rest 90 != 60
@@ -806,7 +802,6 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 - ⚠️ Ring Dip Negative L3: rest 90 != 60
 - ⚠️ Ring Dip Negative L4: rest 90 != 60
 - ⚠️ Ring Dip Negative L5: rest 90 != 60
-- ⚠️ Ring Dip Negative -> Ring Dip: next starts higher (8) than this ends (5)
 - ⚠️ Ring Dip L1: rest 90 != 60
 - ⚠️ Ring Dip L2: rest 90 != 60
 - ⚠️ Ring Dip L3: rest 90 != 60
@@ -863,7 +858,6 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 - ⚠️ Ring Muscle-Up Negative L3: rest 90 != 60
 - ⚠️ Ring Muscle-Up Negative L4: rest 90 != 60
 - ⚠️ Ring Muscle-Up Negative L5: rest 90 != 60
-- ⚠️ Ring Muscle-Up Negative -> Ring Muscle-Up: next starts higher (8) than this ends (5)
 - ⚠️ Ring Muscle-Up Negative: looks like a bar exercise but equipment is "rings"
 - ⚠️ Ring Muscle-Up L1: rest 90 != 60
 - ⚠️ Ring Muscle-Up L2: rest 90 != 60

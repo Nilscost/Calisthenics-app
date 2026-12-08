@@ -187,6 +187,20 @@ fun validateCatalog(c: Catalog, production: Boolean = false): ValidationReport {
         }
     }
 
+    // Rep chains: a successor's level 1 must not exceed the predecessor's level 5.
+    for (route in c.progressionRoutes) {
+        for ((prevId, nextId) in route.mainPath.zipWithNext()) {
+            val prevVar = c.variation(prevId) ?: continue
+            val nextVar = c.variation(nextId) ?: continue
+            if (prevVar.kind != Kind.REPS || nextVar.kind != Kind.REPS) continue
+            val prevL5 = pByVariation[prevId]?.tiers?.lastOrNull()?.target?.value ?: continue
+            val nextL1 = pByVariation[nextId]?.tiers?.firstOrNull()?.target?.value ?: continue
+            if (nextL1 > prevL5) {
+                e += "route ${route.id}: rep chain '$prevId' (L5=$prevL5) -> '$nextId' (L1=$nextL1) exceeds predecessor L5"
+            }
+        }
+    }
+
     // progression graph acyclic (nextVariationIds)
     val next = c.policies.associate { it.variationId to it.nextVariationIds }
     findCycle(vIds, next)?.let { e += "progression cycle: ${it.joinToString(" -> ")}" }

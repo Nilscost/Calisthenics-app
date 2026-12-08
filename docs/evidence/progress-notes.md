@@ -1092,3 +1092,22 @@ Tests: added `Release96T02DraftExpiryTest` (5 domain tests), `PreviewDraftExpiry
 NOT done: `:domain:wasmJsNodeTest` / `:data:wasmJsNodeTest` blocked by sandbox npm 403; Room SQLite Robolectric tests unsupported on Linux aarch64.
 
 Choices not in the plan: `PreviewDraft` preserves `betweenSetMode` / `modeRevision` metadata separately from today-only edits (`hasModeMetadata()`) so existing Train/Preview between-set mode synchronization keeps working when today edits expire or clear on start.
+
+
+### 9.6 T03 · Push-up chain + generator target classes (R6, D4) · 2026-12-08
+
+Reordered the `pushup` main path in `tools/progression_routes.py` so `pushup-one-arm-elevated` sits between `pushup-archer` and `pushup-half-one-arm`:
+`pushup-archer -> pushup-one-arm-elevated [3,4,5,6,8]/side -> pushup-half-one-arm [2,3,4,5,6]/side -> pushup-one-arm-negative -> pushup-one-arm` (and set `pushup-one-arm-elevated` `difficultyRank = 53`).
+
+Fixed the policy classifier in `tools/gen_r8_catalog.py`:
+- Removed `ring-dip`, `ring-pushup`, and `ring-mu` from `CORE_FAMILIES`.
+- Restricted `"core"` (`[8,9,10,11,12]`) to pure-core exercises (`areas == ["CORE"]`, `rank < 50`).
+- Added `"hard_strength"` (`[1,2,3,4,5]`), `"unilateral_hard"` (`[2,3,4,5,6]`), `"unilateral_mid"` (`[3,4,5,6,8]`), `"dip_hard"` (`[2,3,4,6,8]`), `"strength_mid"`, `"strength_moderate"`, `"strength_entry"`, and calf step endurance classes, and applied them to all 13 routes in progression report §5 plus the extra exercises from catalog review fix #3.
+
+Added rep-chain jump validation (`successor.L1 <= predecessor.L5` on rep-to-rep main-path steps) to both `tools/validate_content.py` and `domain/.../content/CatalogValidator.kt`. Regenerated `content/starter/catalog.json`, `app/src/main/assets/catalog.json`, `docs/29-progression-routes.json`, and `docs/review/draft-numbers.md`.
+
+Tests: added `Release96T03PushupAndTargetsTest` (4 tests); updated `StarterCatalogTest`, `ProgressionRouteTest`, `MasteredStillPlannedTest`, and `SessionProgressSummaryTest` for the new `pushup-archer -> pushup-one-arm-elevated` handover. Ran `./gradlew :domain:jvmTest` (all pass) and `python3 tools/validate_content.py content/starter` (pass). Owner backup replay confirms `push` now lands on `pushup-one-arm-elevated` L1 (3 reps/side) instead of `pushup-half-one-arm`.
+
+NOT done: `:domain:wasmJsNodeTest` blocked by sandbox npm 403.
+
+Choices not in the plan: lowered `pushup-one-arm-elevated` `difficultyRank` from 57 to 53 so family-sorted pickers match the new main-path order.
