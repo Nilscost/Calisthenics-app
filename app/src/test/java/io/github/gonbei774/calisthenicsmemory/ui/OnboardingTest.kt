@@ -70,6 +70,15 @@ class OnboardingTest {
         assertEquals(3, levels["pushup-standard"]); assertEquals(3, levels["split-squat"]); assertEquals(3, levels["pullup-band-assisted"])
         assertEquals(3, levels["plank"] ?: 3); assertEquals(3, levels["glute-bridge"]); assertEquals(3, levels["pike-pushup"])
         assertTrue(OnboardingStore.done(ctx))
+        assertEquals(0L, LevelStore.resetAtMs(ctx))   // 9.6 T09a: first install never stamps levelResetAtMs
+    }
+
+    @Test fun firstRunWelcomeShowsRestoreFromBackupButton() {   // 9.6 T09a (D10)
+        var restoredClicked = false
+        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { OnboardingScreen(onBack = null, onDone = {}, onRestore = { restoredClicked = true }) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("onb_restore").assertIsDisplayed().performClick()
+        assertTrue(restoredClicked)
     }
 
     @Test fun easyPushupSkipsTheShouldersPage() {

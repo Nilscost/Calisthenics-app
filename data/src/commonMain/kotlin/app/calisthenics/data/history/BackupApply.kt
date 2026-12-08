@@ -51,6 +51,7 @@ class BackupApply(private val history: HistoryRepository, private val settings: 
         val blocks = p.sessions.flatMap { s -> s.blocks.map { BlockRow(s.sessionId, it.blockId, it.outcome, it.actualSeconds, it.achievedValue) } }
         val feedback = p.feedback.map { FeedbackRow(it.sessionId, it.variationId, it.revision, it.rating, it.discomfort, it.assumedMet, it.createdAtEpochMs, it.actualReps, it.blockId, it.actualHoldSeconds) }
         val events = p.events.map { EventRow(it.eventId, it.variationId, it.kind, it.fromTier, it.toTier, it.reason, it.atEpochMs) }
+        val wasEmptyHistory = history.sessions().isEmpty()
         val added = history.restoreMerge(plans, sessions, blocks, feedback, events)
         settings.savePreferences(p.preferences)
         p.routines.firstOrNull()?.let { settings.saveRoutine(it) }
@@ -60,10 +61,18 @@ class BackupApply(private val history: HistoryRepository, private val settings: 
             val local = settings.loadPersonalTargets()
             settings.savePersonalTargets(local + p.personalTargets.filter { (id, value) -> value.revision >= (local[id]?.revision ?: 0) })
         }
-        // 9.4 F9: levels merge per variation (later day wins, tie = backup); accepted suggestions are a union, so a second import adds nothing.
-        if (p.levelEdits.isNotEmpty()) settings.saveLevelEdits(mergeLevelEdits(settings.loadLevelEdits(), p.levelEdits))
-        if (p.acceptedSuggestions.isNotEmpty()) settings.saveAcceptedSuggestions(mergeAcceptedSuggestions(settings.loadAcceptedSuggestions(), p.acceptedSuggestions))
-        if (p.levelResetAtMs > settings.loadLevelResetAtMs()) settings.saveLevelResetAtMs(p.levelResetAtMs) // the later reset wins
+        // 9.4 F9 / 9.6 D10: restoring a history backup into an empty history store adopts the backup's reset timestamp and level edits directly
+        // so dummy first-install onboarding answers never overwrite or mask restored sessions.
+        val adoptHistoryBackup = wasEmptyHistory && p.sessions.isNotEmpty()
+        if (adoptHistoryBackup) {
+            if (p.levelEdits.isNotEmpty()) settings.saveLevelEdits(p.levelEdits)
+            if (p.acceptedSuggestions.isNotEmpty()) settings.saveAcceptedSuggestions(mergeAcceptedSuggestions(settings.loadAcceptedSuggestions(), p.acceptedSuggestions))
+            settings.saveLevelResetAtMs(p.levelResetAtMs)
+        } else {
+            if (p.levelEdits.isNotEmpty()) settings.saveLevelEdits(mergeLevelEdits(settings.loadLevelEdits(), p.levelEdits))
+            if (p.acceptedSuggestions.isNotEmpty()) settings.saveAcceptedSuggestions(mergeAcceptedSuggestions(settings.loadAcceptedSuggestions(), p.acceptedSuggestions))
+            if (p.levelResetAtMs > settings.loadLevelResetAtMs()) settings.saveLevelResetAtMs(p.levelResetAtMs) // the later reset wins
+        }
         settings.clearTrainDefaultMarkers()
         p.trainSettings?.let { settings.saveTrainSettings(it) }
         p.trainSettings?.let { train ->

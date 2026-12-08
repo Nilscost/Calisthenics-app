@@ -38,6 +38,6 @@ private class WebNamedSettings(private val storage: StorageSettings, private val
         e.changes()
         val result = if (clear) mutableMapOf() else read().toMutableMap()
         pending.forEach { (key, value) -> if (value == null) result.remove(key) else result[key] = value }
-        storage.putString(name, Json.encodeToString(result))
+        if (result.isEmpty()) storage.remove(name) else storage.putString(name, Json.encodeToString(result))
     }
 }

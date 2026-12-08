@@ -14,7 +14,7 @@ step "Gradle wrapper and pinned runtime"
 ./gradlew --version --console=plain
 
 step "Domain JVM and WebAssembly, data and app unit tests"
-./gradlew :domain:jvmTest :domain:wasmJsNodeTest :data:testDebugUnitTest :data:wasmJsNodeTest :app:testDebugUnitTest :shared:compileKotlinWasmJs --console=plain
+./gradlew :domain:jvmTest :domain:wasmJsNodeTest :data:testDebugUnitTest :data:wasmJsNodeTest :app:testDebugUnitTest :shared:compileKotlinWasmJs :web:compileKotlinWasmJs --console=plain
 python3 tools/check_kmp_test_parity.py
 python3 tools/check_app_test_preservation.py
 

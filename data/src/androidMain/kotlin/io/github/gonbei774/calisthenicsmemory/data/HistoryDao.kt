@@ -54,7 +54,9 @@ abstract class HistoryDao {
         val fresh = HashSet<String>()
         sessions.forEach { if (insertSessionIfNew(it) != -1L) { added++; fresh += it.sessionId } }
         insertBlockResultsIfNew(blocks.filter { it.sessionId in fresh })
-        feedback.filter { it.sessionId in fresh }.forEach { insertFeedbackIfNew(it) }
+        // 9.6 D10: insert new feedback revisions on existing sessions too (unique index on sessionId, variationId, revision ignores duplicates)
+        val knownSessions = sessions().map { it.sessionId }.toSet()
+        feedback.filter { it.sessionId in knownSessions }.forEach { insertFeedbackIfNew(it) }
         events.forEach { insertEvent(it) }
         return added
     }

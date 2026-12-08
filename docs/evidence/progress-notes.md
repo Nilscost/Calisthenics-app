@@ -1236,3 +1236,31 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Choices not in the plan:**
   - Fixed catalog programs on Train keep their authored `plannedDurationSeconds` so Train, the objective dropdown summary, and `ProgramPreview` stay consistent.
   - `ProgressLoader` collects completed-workout timing samples across all history even prior to a questionnaire `levelResetAtMs`, since physical lifting tempo is unaffected by a level reset.
+
+
+### 9.6 T09 · App bugs (D10) · 2026-12-08
+
+- **Changed:**
+  - **(a) First run & restore:**
+    - `shared/.../OnboardingScreen.kt`, `AppNav.kt`, `BackupScreen2.kt`, `strings.xml`: added `"Restore from backup"` (`onb_restore`) on the first-run Welcome page, routing directly to `BackupScreen2` and finishing first run (`OnboardingStore.setDone`) into `Train` after restore.
+    - `shared/.../OnboardingSave.kt`: only stamps `LevelStore.markReset(ctx, nowMs)` on a redo (`markReset = onBack != null`, default `OnboardingStore.done(ctx)`), never on a first install.
+    - `data/.../history/BackupApply.kt`: restoring a backup with sessions into an empty history store adopts the backup's `levelResetAtMs` and `levelEdits` directly so dummy first-install onboarding data never hides or overwrites restored history.
+  - **(b) PWA checkpoint & auto-reload:**
+    - `web/.../pwa-register.js`: empty checkpoint `"{}"` (or an object without a truthy `json` entry) no longer marks the app as busy during a service-worker update.
+    - `data/src/wasmJsMain/.../WebSettingsProvider.kt`: removes the `localStorage` key completely when all entries in a settings namespace are removed.
+    - `tools/browser-tests/web-pwa-test.cjs`: seeds `calisthenics.settings.workout_checkpoint = "{}"` before the Build B update check to verify updates are not blocked.
+  - **(c) Backup decoding & revision merge:**
+    - `domain/.../backup/Backup.kt` and `data/src/wasmJsMain/.../IndexedDbHistoryRepository.kt`: enabled `ignoreUnknownKeys = true`.
+    - `data/.../HistoryEngine.kt` and `data/src/androidMain/.../HistoryDao.kt`: `restore` / `restoreMerge` inserts new feedback revisions (`(sessionId, variationId, revision)` conflict-ignored) on sessions that already exist locally, not only on newly added sessions.
+  - **(d) Discard workout with zero completed work:**
+    - Added `SessionCommand.DISCARD` / `ACTION_DISCARD` (`SessionCommands*`, `SessionServiceContract`, `WorkoutSessionService`, `SessionRunner.discard()` — clears checkpoint & bus and exits without writing any session/plan row to history).
+    - `shared/.../SessionScreen.kt`: when ending with no completed `WORK` block, prompts `"Discard this workout?"` / `"Discard workout"` (`session_discard_confirm`); once at least one `WORK` block is completed, keeps `"End the workout?"` / `"End workout"` (`session_end_confirm`).
+  - **(e) Duplicate `blockResults` query:** removed in `ProgressLoader.kt` (1 read per session, verified by `ProgressLoaderPaceTest`).
+  - **(f) Web compile in verify:** added `:web:compileKotlinWasmJs` to `scripts/verify.sh`.
+- **Tests:**
+  - Added `BackupHistoryTest.backupWithUnknownPayloadFieldsStillImports`, `BackupLevelsAndSuggestionsTest.restoringHistoryBackupIntoEmptyHistoryAdoptsBackupResetAndLevelEdits`, `HistoryEngineTest.restoreAddsNewFeedbackRevisionsOnExistingSessions`, `OnboardingTest.firstRunWelcomeShowsRestoreFromBackupButton` (+ first-run `resetAtMs == 0L` assertion), `SessionScreenTest.endingAfterCompletedWorkSavesWithFinishConfirmation` (+ updated `endingTheWorkoutNeedsAConfirmation` for `ACTION_DISCARD` at 0 completed work).
+  - Updated `QuestionnaireResetTest.savingTheQuestionnaireRecordsTheResetAndClearsOldAcceptedRaises` to mark onboarding done before testing the redo reset path.
+  - Verified: `:domain:jvmTest`, `:data:testDebugUnitTest`, `:app:testDebugUnitTest` (`OnboardingTest` + `SessionScreenTest`), `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `convert_strings.py --check`, `node -c pwa-register.js web-pwa-test.cjs`.
+- **NOT done:** browser Playwright run of `web-pwa-test.cjs` requires a full `:web:wasmJsBrowserDistribution` (checked in T11).
+- **Choices not in the plan:**
+  - `BackupApply` adopts `p.levelResetAtMs` and `p.levelEdits` directly only when `wasEmptyHistory && p.sessions.isNotEmpty()`, so settings-only backups (no sessions) keep merging cleanly with local hand-edited levels.

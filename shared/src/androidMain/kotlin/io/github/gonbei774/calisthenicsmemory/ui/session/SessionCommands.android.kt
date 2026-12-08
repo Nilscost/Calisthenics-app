@@ -27,6 +27,7 @@ internal actual fun platformSessionCommand(ctx: Context, command: SessionCommand
         SessionCommand.RESUME -> C.ACTION_RESUME
         SessionCommand.SKIP -> C.ACTION_SKIP
         SessionCommand.FINISH -> C.ACTION_FINISH
+        SessionCommand.DISCARD -> C.ACTION_DISCARD
         SessionCommand.DONE -> C.ACTION_DONE
     }))
 }

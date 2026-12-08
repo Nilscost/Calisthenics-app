@@ -109,6 +109,19 @@ class SessionRunner(
     fun skip() = send(SessionEvent.Skip(now()))
     fun finishEarly() = send(SessionEvent.FinishEarly(now()))
     fun earlyDone() = send(SessionEvent.EarlyDone(now()))
+    /** 9.6 D10: ends a workout with no completed work blocks without saving anything to history. */
+    fun discard() {
+        scope.launch {
+            mutex.withLock {
+                state = null
+                CheckpointStore.clear(ctx)
+                SessionBus.clear()
+                job.cancel()
+                host.cues.release()
+                host.onFinished()
+            }
+        }
+    }
     fun log(blockId: String, log: BlockLog) = send(SessionEvent.LogBlock(blockId, log))
     /** Recomputes timers from the clock now (a hidden tab or locked phone returns here). */
     fun tick() = send(SessionEvent.Tick(now()))

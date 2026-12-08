@@ -61,6 +61,7 @@ class QuestionnaireResetTest {
     }
 
     @Test fun savingTheQuestionnaireRecordsTheResetAndClearsOldAcceptedRaises() {
+        OnboardingStore.setDone(ctx)   // 9.6 T09a: redo (not first install) stamps levelResetAtMs
         SuggestionStore.accept(ctx, "pushup-standard", 4, 3)
         assertEquals(0L, LevelStore.resetAtMs(ctx))
         io.github.gonbei774.calisthenicsmemory.ui.onboarding.OnboardingSave.save(ctx, loadCatalog(ctx),

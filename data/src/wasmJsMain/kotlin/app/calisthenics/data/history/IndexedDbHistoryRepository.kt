@@ -53,7 +53,7 @@ private external fun readDocument(name: JsString, success: (JsString?) -> Unit, 
 private data class HistoryDocument(val version: Int, val state: HistoryState)
 
 class IndexedDbHistoryRepository(private val databaseName: String = "calisthenics-history") : StateHistoryRepository() {
-    private val json = Json { encodeDefaults = true }
+    private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
     private fun decode(value: JsString?): HistoryState {
         require(value != null) { "History document is missing" }
         val document = json.decodeFromString(HistoryDocument.serializer(), value.toString())

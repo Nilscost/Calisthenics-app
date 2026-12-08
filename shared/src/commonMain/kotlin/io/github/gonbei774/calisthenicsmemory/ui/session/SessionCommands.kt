@@ -4,7 +4,7 @@ package io.github.gonbei774.calisthenicsmemory.ui.session
 import io.github.gonbei774.calisthenicsmemory.platform.PlatformContext
 import io.github.gonbei774.calisthenicsmemory.session.SessionBus
 
-enum class SessionCommand { PAUSE, RESUME, SKIP, FINISH, DONE }
+enum class SessionCommand { PAUSE, RESUME, SKIP, FINISH, DONE, DISCARD }
 
 fun startWorkout(ctx: PlatformContext, planJson: String, sessionId: String, speak: Boolean) {
     SessionBus.begin() // before the screen changes: no stale end screen, and "Starting…" is legitimate

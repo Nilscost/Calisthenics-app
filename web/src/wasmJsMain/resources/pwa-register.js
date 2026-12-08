@@ -9,7 +9,21 @@
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!hadController || reloading) { hadController = true; return; }
     var busy = false;
-    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('workout_checkpoint') >= 0 && localStorage.getItem(k)) busy = true; } } catch (e) {}
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('workout_checkpoint') >= 0) {
+          var raw = localStorage.getItem(k);
+          if (!raw || raw === '{}') continue;
+          try {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0 && parsed.json) busy = true;
+          } catch (_) {
+            busy = true;
+          }
+        }
+      }
+    } catch (e) {}
     if (busy) return;
     reloading = true;
     location.reload();

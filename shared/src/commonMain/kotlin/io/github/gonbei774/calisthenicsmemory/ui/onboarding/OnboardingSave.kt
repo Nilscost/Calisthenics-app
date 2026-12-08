@@ -24,10 +24,10 @@ data class OnboardingResult(
 )
 
 object OnboardingSave {
-    fun save(ctx: PlatformContext, catalog: Catalog, r: OnboardingResult, nowMs: Long = nowEpochMs()) {
+    fun save(ctx: PlatformContext, catalog: Catalog, r: OnboardingResult, nowMs: Long = nowEpochMs(), markReset: Boolean = OnboardingStore.done(ctx)) {
         LevelStore.save(ctx, r.levels.associate { it.variationId to it.storedTier }, restart = true) // overwrites: a redo replaces the old levels
-        // W2 (owner): the new answers win. Sessions before this moment stay in History but no longer raise levels or count toward streaks (see ProgressLoader).
-        LevelStore.markReset(ctx, nowMs)
+        // W2 (owner) / 9.6 D10: only stamp resetAtMs on a redo, never on a first install (so restoring a backup afterward keeps all restored sessions).
+        if (markReset) LevelStore.markReset(ctx, nowMs)
         SuggestionStore.clearAll(ctx)
         ProfileStore.upsert(ctx, r.profile)
         ProfileStore.select(ctx, r.profile.id)

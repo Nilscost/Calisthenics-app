@@ -55,4 +55,14 @@ class HistoryEngineTest {
         assertFailsWith<IllegalArgumentException> { HistoryEngine.revise(initial, "missing", "v", listOf(RoundRevision("b", 1, "MET", false)), 1) }
         assertEquals(listOf(feedback), initial.feedback)
     }
+
+    @Test fun restoreAddsNewFeedbackRevisionsOnExistingSessions() {   // 9.6 T09c (D10)
+        val rev2 = FeedbackRow("s", "v", 2, "BELOW", false, false, 450, 6)
+        val (merged, added) = HistoryEngine.restore(
+            initial, listOf(plan), listOf(session), listOf(block),
+            listOf(feedback.copy(rating = "ABOVE"), rev2), emptyList(),
+        )
+        assertEquals(0, added)
+        assertEquals(listOf(feedback, rev2), merged.feedback)
+    }
 }

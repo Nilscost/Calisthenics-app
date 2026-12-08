@@ -17,6 +17,7 @@ internal actual fun platformSessionCommand(ctx: PlatformContext, command: Sessio
         SessionCommand.RESUME -> r.resume()
         SessionCommand.SKIP -> r.skip()
         SessionCommand.FINISH -> r.finishEarly()
+        SessionCommand.DISCARD -> r.discard()
         SessionCommand.DONE -> r.earlyDone()
     }
 }

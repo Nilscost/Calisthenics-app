@@ -90,8 +90,8 @@ sealed interface ImportResult {
     data class Rejected(val reason: String) : ImportResult
 }
 
-private val json = Json { prettyPrint = false; encodeDefaults = true; ignoreUnknownKeys = false }
-private val fileJson = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = false }
+private val json = Json { prettyPrint = false; encodeDefaults = true; ignoreUnknownKeys = true }
+private val fileJson = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
 
 private fun sha256(s: String) = SHA256().digest(s.encodeToByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 

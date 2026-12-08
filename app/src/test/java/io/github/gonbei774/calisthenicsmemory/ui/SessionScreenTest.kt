@@ -397,7 +397,22 @@ class SessionScreenTest {
     }
 
     @Test fun endingTheWorkoutNeedsAConfirmation() {
-        show(stateAt(0))
+        // 9.6 T09d (D10): with 0 completed work blocks, ending offers "Discard workout" and sends ACTION_DISCARD (nothing saved)
+        var exited = false
+        SessionBus.publish(stateAt(0))
+        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = { exited = true }) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("session_more").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("session_end").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
+        assertNull("nothing is sent before the confirmation", shadowOf(app).peekNextStartedService())
+        rule.onNodeWithTag("session_discard_confirm").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
+        assertEquals(WorkoutSessionService.ACTION_DISCARD, lastIntent().action)
+        assertTrue(exited)
+    }
+
+    @Test fun endingAfterCompletedWorkSavesWithFinishConfirmation() {
+        // After completing block 0 (work), ending offers "End workout" and sends ACTION_FINISH
+        show(stateAt(1))
         rule.onNodeWithTag("session_more").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("session_end").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertNull("nothing is sent before the confirmation", shadowOf(app).peekNextStartedService())

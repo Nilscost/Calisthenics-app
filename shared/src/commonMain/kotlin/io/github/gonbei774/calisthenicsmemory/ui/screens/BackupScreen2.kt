@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupScreen2(modifier: Modifier = Modifier, onBack: () -> Unit) {
+fun BackupScreen2(modifier: Modifier = Modifier, onBack: () -> Unit, onRestored: (() -> Unit)? = null) {
     val ctx = currentPlatformContext()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
@@ -68,6 +68,7 @@ fun BackupScreen2(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             val added = BackupApply.restore(ctx, p)
                             pending = null
                             status = getString(Res.string.backup_restored, added, p.sessions.size - added, name)
+                            onRestored?.invoke()
                         } catch (e: Exception) { status = getString(Res.string.backup_restore_failed, e.message.orEmpty()) }
                     }
                 }) { Text(stringResource(Res.string.backup_confirm)) }

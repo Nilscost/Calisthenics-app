@@ -29,6 +29,7 @@ class WorkoutSessionService : Service(), SessionHost {
         const val ACTION_RESUME = SessionServiceContract.ACTION_RESUME
         const val ACTION_SKIP = SessionServiceContract.ACTION_SKIP
         const val ACTION_FINISH = SessionServiceContract.ACTION_FINISH
+        const val ACTION_DISCARD = SessionServiceContract.ACTION_DISCARD
         const val ACTION_DONE = SessionServiceContract.ACTION_DONE
         const val ACTION_LOG = SessionServiceContract.ACTION_LOG
         const val EXTRA_BLOCK_ID = SessionServiceContract.EXTRA_BLOCK_ID
@@ -61,6 +62,7 @@ class WorkoutSessionService : Service(), SessionHost {
             ACTION_RESUME -> r?.resume()
             ACTION_SKIP -> r?.skip()
             ACTION_FINISH -> r?.finishEarly()
+            ACTION_DISCARD -> r?.discard()
             ACTION_DONE -> r?.earlyDone()
             ACTION_LOG -> intent.getStringExtra(EXTRA_BLOCK_ID)?.let { id ->
                 r?.log(id, BlockLog(intent.getIntExtra(EXTRA_REPS, -1).takeIf { it >= 0 },

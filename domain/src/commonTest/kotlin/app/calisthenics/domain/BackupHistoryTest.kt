@@ -89,4 +89,16 @@ class BackupHistoryTest {
     @Test fun duplicateSessionsAreFlagged() {
         assertEquals(1, integrityProblems(payload().copy(sessions = listOf(s1, s1))).size)
     }
+
+    @Test fun backupWithUnknownPayloadFieldsStillImports() {   // 9.6 T09c (D10)
+        val raw = exportBackup(payload(), "9.6", 1L)
+        val file = kotlinx.serialization.json.Json.decodeFromString(BackupFile.serializer(), raw)
+        val mutatedPayload = file.payload.replaceFirst("{", "{\"futureExtraField\":42,")
+        val sha = org.kotlincrypto.hash.sha2.SHA256().digest(mutatedPayload.encodeToByteArray())
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        val text = kotlinx.serialization.json.Json.encodeToString(BackupFile.serializer(), file.copy(payload = mutatedPayload, payloadSha256 = sha))
+        val res = importBackup(text)
+        assertTrue(res is ImportResult.Ok)
+        assertEquals(payload(), (res as ImportResult.Ok).payload)
+    }
 }

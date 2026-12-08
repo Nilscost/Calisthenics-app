@@ -8,6 +8,7 @@ object SessionServiceContract {
     const val ACTION_RESUME = "wss.RESUME"
     const val ACTION_SKIP = "wss.SKIP"
     const val ACTION_FINISH = "wss.FINISH"
+    const val ACTION_DISCARD = "wss.DISCARD"
     const val ACTION_DONE = "wss.DONE"
     const val ACTION_LOG = "wss.LOG"
     const val EXTRA_BLOCK_ID = "block_id"

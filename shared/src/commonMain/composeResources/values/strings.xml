@@ -334,6 +334,9 @@
     <string name="session_end">End workout</string>
     <string name="session_end_title">End the workout?</string>
     <string name="session_end_text">What you have done so far is saved to your history.</string>
+    <string name="session_discard">Discard workout</string>
+    <string name="session_discard_title">Discard this workout?</string>
+    <string name="session_discard_text">No work sets are finished yet. Nothing will be saved.</string>
     <string name="session_paused">Paused</string>
     <string name="session_time_description">%1$s, %2$d minutes %3$d seconds remaining</string>
     <string name="session_next">Next: %1$s</string>
@@ -419,6 +422,7 @@
     <string name="onb_welcome_title">Welcome</string>
     <string name="onb_welcome_text">A few questions so your first workouts fit you. It takes about two minutes, and you only do it once.</string>
     <string name="onb_welcome_privacy">Everything stays on this phone. There is no account.</string>
+    <string name="onb_restore_backup">Restore from backup</string>
     <string name="onb_goal_title">What is your goal?</string>
     <string name="onb_goal_text">You can change it any time on the Train tab.</string>
     <string name="onb_equipment_title">What do you have?</string>

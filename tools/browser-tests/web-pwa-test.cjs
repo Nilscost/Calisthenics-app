@@ -152,6 +152,8 @@ async function run(engine, browserType, state, base, A, B) {
     });
     const namesA = await cacheNames();
     expect(namesA.includes(`cal-shell-${vA.buildId}`), 'shell cache of build A');
+    // 9.6 D10: an empty cleared checkpoint "{}" in localStorage must NOT block the service-worker update reload
+    await page.evaluate(() => localStorage.setItem('calisthenics.settings.workout_checkpoint', '{}'));
     state.root = B.dir;
     await page.reload();
     await page.waitForSelector('canvas', { timeout: 60000 });

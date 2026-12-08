@@ -98,7 +98,7 @@ private class Form(val catalog: Catalog, start: EquipmentProfile, goal: String) 
 private fun targetLabel(t: Target) = if (t.type == TargetType.REPS) stringResource(Res.string.target_reps, t.value) else stringResource(Res.string.target_seconds, t.value)
 
 @Composable
-fun OnboardingScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)?, onDone: () -> Unit) {
+fun OnboardingScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)?, onDone: () -> Unit, onRestore: (() -> Unit)? = null) {
     val ctx = currentPlatformContext()
     val catalog = remember { loadCatalog(ctx) }
     val form = remember {
@@ -115,7 +115,7 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)?, onDon
         val lv = form.levels(pages)
         val pullLevel = lv.firstOrNull { l -> catalog.variation(l.variationId)?.familyId.let { it == "pullup" || it == "row" } }
         OnboardingSave.save(ctx, catalog, OnboardingResult(form.goalId, form.profile(ProfileStore.load(ctx).firstOrNull { it.id == "home" }?.id ?: "home"), lv, pullLevel,
-            form.timed, form.effectiveRounds(), form.stretch, form.routineId))
+            form.timed, form.effectiveRounds(), form.stretch, form.routineId), markReset = onBack != null)
         onDone()
     }
 
@@ -131,7 +131,7 @@ fun OnboardingScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)?, onDon
         ) { idx ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 when (val p = pages.getOrNull(idx) ?: Page.Welcome) {
-                    Page.Welcome -> WelcomePage()
+                    Page.Welcome -> WelcomePage(onRestore)
                     Page.GoalPage -> GoalPage(form)
                     Page.Equipment -> EquipmentPage(form)
                     is Page.Family -> FamilyPage(form, p.f)
@@ -170,9 +170,14 @@ private fun StepHeader(page: Page, modifier: Modifier) {
     if (sub != null) Text(sub, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-@Composable private fun WelcomePage() {
+@Composable private fun WelcomePage(onRestore: (() -> Unit)? = null) {
     Title(stringResource(Res.string.onb_welcome_title), stringResource(Res.string.onb_welcome_text))
     Text(stringResource(Res.string.onb_welcome_privacy), style = MaterialTheme.typography.bodyMedium)
+    if (onRestore != null) {
+        AppOutlinedButton(onClick = onRestore, modifier = Modifier.padding(top = Spacing.s).testTag("onb_restore")) {
+            Text(stringResource(Res.string.onb_restore_backup))
+        }
+    }
 }
 
 @Composable private fun GoalPage(form: Form) {

@@ -119,7 +119,7 @@ fun SessionScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
         return
     }
     if (st.isTerminal) { EndScreen(st, modifier, onExit); return }
-    LiveScreen(st, nowTick, modifier)
+    LiveScreen(st, nowTick, modifier, onExit = onExit)
 }
 
 private fun timerOnlyFlowBlock(st: SessionState, block: TimelineBlock): Boolean =
@@ -177,7 +177,7 @@ private fun blockLabel(b: TimelineBlock): StringResource = when (b.type) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverride: Catalog? = null) {
+fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverride: Catalog? = null, onExit: () -> Unit = {}) {
     val ctx = currentPlatformContext()
     val b = st.currentBlock ?: return
     val names = remember(st.plan, SessionBus.names) { sessionDisplayNames(st.plan, SessionBus.names) }
@@ -237,14 +237,27 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
         }
     }
 
-    if (confirmEnd) AlertDialog(
-        modifier = Modifier.exposeTestTagsAsResourceId(),
-        onDismissRequest = { confirmEnd = false },
-        title = { Text(stringResource(Res.string.session_end_title)) },
-        text = { Text(stringResource(Res.string.session_end_text)) },
-        confirmButton = { AppTextButton(onClick = { confirmEnd = false; sessionCommand(ctx, SessionCommand.FINISH) }, modifier = Modifier.testTag("session_end_confirm")) { Text(stringResource(Res.string.session_end)) } },
-        dismissButton = { AppTextButton(onClick = { confirmEnd = false }) { Text(stringResource(Res.string.cancel)) } },
-    )
+    if (confirmEnd) {
+        val hasCompletedWork = st.plan.blocks.any { it.type == BlockType.WORK && st.executions[it.id] == Execution.COMPLETED }
+        AlertDialog(
+            modifier = Modifier.exposeTestTagsAsResourceId(),
+            onDismissRequest = { confirmEnd = false },
+            title = { Text(stringResource(if (hasCompletedWork) Res.string.session_end_title else Res.string.session_discard_title)) },
+            text = { Text(stringResource(if (hasCompletedWork) Res.string.session_end_text else Res.string.session_discard_text)) },
+            confirmButton = {
+                if (hasCompletedWork) {
+                    AppTextButton(onClick = { confirmEnd = false; sessionCommand(ctx, SessionCommand.FINISH) }, modifier = Modifier.testTag("session_end_confirm")) {
+                        Text(stringResource(Res.string.session_end))
+                    }
+                } else {
+                    AppTextButton(onClick = { confirmEnd = false; sessionCommand(ctx, SessionCommand.DISCARD); onExit() }, modifier = Modifier.testTag("session_discard_confirm")) {
+                        Text(stringResource(Res.string.session_discard))
+                    }
+                }
+            },
+            dismissButton = { AppTextButton(onClick = { confirmEnd = false }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
 }
 
 /** The demonstration clip, or its written fallback while a clip is held for review, or the thumbnail with the first cues. */

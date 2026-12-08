@@ -69,4 +69,33 @@ class BackupLevelsAndSuggestionsTest {
         assertEquals(mapOf("pushup-standard" to 5, "row-inverted" to 2, "squat-air" to 2), LevelStore.load(to))
         assertEquals(19_999, LevelStore.days(to)["pushup-standard"])
     }
+
+    @Test fun restoringHistoryBackupIntoEmptyHistoryAdoptsBackupResetAndLevelEdits() = runTest {   // 9.6 T09a (D10)
+        val srcRepo = InMemoryHistoryRepository()
+        val plan = app.calisthenics.domain.model.WorkoutPlan(
+            "p1", "usual", 1, 1, 1_650_000_000_000L, "home", 1800, 1800,
+            setOf(app.calisthenics.domain.model.StrengthFocus.FULL_BODY), false, "general", 3,
+            emptyList(), emptyList(), false, false, emptyList(),
+        )
+        val planJson = kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(app.calisthenics.domain.model.WorkoutPlan.serializer(), plan)
+        srcRepo.saveFinishedSession(
+            PlanRecord("p1", 1_650_000_000_000L, "usual", 1, 1, "home", planJson),
+            SessionRow("s1", "p1", 1_650_000_000_000L, 1_650_001_800_000L, "COMPLETED"),
+            emptyList(), emptyList(),
+        )
+        val from = source() // resetAtMs = 1_700_000_000_000L, pushup=3, row=2 at day 19_990
+        val text = exportBackup(BackupApply(srcRepo, StoreBackupSettings(from, day)).buildPayload(day), "9.6", 1L)
+
+        // Fresh device with empty history that accidentally stamped a newer local reset + dummy level
+        val freshSettings = MemoryProvider().also {
+            LevelStore.save(it, mapOf("pushup-standard" to 1, "squat-air" to 1), today = 20_000)
+            LevelStore.markReset(it, 1_900_000_000_000L)
+        }
+        val freshRepo = InMemoryHistoryRepository()
+        val added = BackupApply(freshRepo, StoreBackupSettings(freshSettings, day))
+            .restore((importBackup(text) as ImportResult.Ok).payload, day)
+        assertEquals(1, added)
+        assertEquals(1_700_000_000_000L, LevelStore.resetAtMs(freshSettings))
+        assertEquals(mapOf("pushup-standard" to 3, "row-inverted" to 2), LevelStore.load(freshSettings))
+    }
 }

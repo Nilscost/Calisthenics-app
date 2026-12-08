@@ -85,6 +85,7 @@ fun AppNav(theme: AppTheme = AppTheme.SYSTEM, onTheme: (AppTheme) -> Unit = {}) 
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailId by rememberSaveable { mutableStateOf("") }
     var editFrom by rememberSaveable { mutableStateOf(Route.TRAIN.route) }
+    var restoreFromFirstRun by rememberSaveable { mutableStateOf(false) }
     val current = Route.of(route) ?: Route.TRAIN
     fun go(r: Route) { route = r.route }
     val tab = current.tab
@@ -138,9 +139,16 @@ fun AppNav(theme: AppTheme = AppTheme.SYSTEM, onTheme: (AppTheme) -> Unit = {}) 
             Route.SETTINGS -> SettingsScreen(m, onLevels = { go(Route.ONBOARDING) }, onBackup = { go(Route.BACKUP) }, onLicenses = { go(Route.LICENSES) }, onProfiles = { go(Route.PROFILES) }, onPrivacy = { go(Route.PRIVACY) }, onChatbot = { go(Route.CHATBOT) }, theme = theme, onTheme = onTheme)
             Route.CHATBOT -> { PlatformBackHandler { go(Route.SETTINGS) }; ChatbotRoutinesScreen(m, onBack = { go(Route.SETTINGS) }) }
             Route.SESSION -> { PlatformBackHandler { go(Route.TRAIN) }; SessionScreen(m, onExit = { go(Route.TRAIN) }) }
-            Route.FIRST_RUN -> OnboardingScreen(m, onBack = null, onDone = { OnboardingStore.setDone(ctx); go(Route.TRAIN) })
+            Route.FIRST_RUN -> OnboardingScreen(m, onBack = null, onDone = { OnboardingStore.setDone(ctx); go(Route.TRAIN) },
+                onRestore = { restoreFromFirstRun = true; go(Route.BACKUP) })
             Route.ONBOARDING -> { PlatformBackHandler { go(Route.SETTINGS) }; OnboardingScreen(m, onBack = { go(Route.SETTINGS) }, onDone = { OnboardingStore.setDone(ctx); go(Route.SETTINGS) }) }
-            Route.BACKUP -> { PlatformBackHandler { go(Route.SETTINGS) }; BackupScreen2(m, onBack = { go(Route.SETTINGS) }) }
+            Route.BACKUP -> {
+                val backTo = if (restoreFromFirstRun) Route.FIRST_RUN else Route.SETTINGS
+                PlatformBackHandler { restoreFromFirstRun = false; go(backTo) }
+                BackupScreen2(m,
+                    onBack = { restoreFromFirstRun = false; go(backTo) },
+                    onRestored = if (restoreFromFirstRun) { { OnboardingStore.setDone(ctx); restoreFromFirstRun = false; go(Route.TRAIN) } } else null)
+            }
             Route.PROFILES -> { PlatformBackHandler { go(Route.SETTINGS) }
                 ProfilesScreen(m, onBack = { go(Route.SETTINGS) }, onEdit = { id -> editId = id; editFrom = Route.PROFILES.route; go(Route.PROFILE_EDIT) }) }
             Route.PROFILE_EDIT -> { val back = Route.of(editFrom) ?: Route.TRAIN; PlatformBackHandler { go(back) }

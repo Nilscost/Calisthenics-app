@@ -33,8 +33,10 @@ object HistoryEngine {
         } }
         val outBlocks = state.blocks.toMutableList()
         blocks.filter { it.sessionId in fresh }.forEach { b -> if (outBlocks.none { it.sessionId == b.sessionId && it.blockId == b.blockId }) outBlocks += b }
+        // 9.6 D10: keep new feedback revisions on sessions that already exist locally (deduped by sessionId + variationId + revision)
+        val knownSessions = outSessions.map { it.sessionId }.toSet()
         val outFeedback = state.feedback.toMutableList()
-        feedback.filter { it.sessionId in fresh }.forEach { f -> if (outFeedback.none { it.sessionId == f.sessionId && it.variationId == f.variationId && it.revision == f.revision }) outFeedback += f }
+        feedback.filter { it.sessionId in knownSessions }.forEach { f -> if (outFeedback.none { it.sessionId == f.sessionId && it.variationId == f.variationId && it.revision == f.revision }) outFeedback += f }
         val outEvents = state.events.toMutableList()
         events.forEach { e -> if (outEvents.none { it.eventId == e.eventId }) outEvents += e }
         return state.copy(plans = outPlans, sessions = outSessions, blocks = outBlocks, feedback = outFeedback, events = outEvents) to fresh.size
