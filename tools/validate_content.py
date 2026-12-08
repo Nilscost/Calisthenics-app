@@ -182,6 +182,55 @@ def validate_pack(pack_dir: Path, errors: list[str]) -> None:
         if not rec.get("sourceIds"):
             errors.append(f"exercises.json {label}: sourceIds must not be empty (provenance required)")
 
+    # Catalog route prerequisite integrity (when catalog.json is present).
+    catalog_path = pack_dir / "catalog.json"
+    if catalog_path.exists():
+        validate_catalog_rules(catalog_path, errors)
+
+
+def validate_catalog_rules(catalog_path: Path, errors: list[str]) -> None:
+    try:
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        errors.append(f"catalog.json is not valid JSON: {e}")
+        return
+    routes = catalog.get("progressionRoutes", [])
+    policies = {p.get("variationId"): p for p in catalog.get("policies", [])}
+    main_steps = {vid for r in routes for vid in r.get("mainPath", [])}
+    alt_steps = {
+        m.get("variationId")
+        for r in routes
+        for m in r.get("members", [])
+        if m.get("role") == "ALTERNATE"
+    }
+    checked: set[str] = set()
+    for route in routes:
+        rid = route.get("id", "?")
+        for vid in route.get("mainPath", []):
+            if vid in checked:
+                continue
+            checked.add(vid)
+            pol = policies.get(vid)
+            if not pol:
+                continue
+            for group in pol.get("prerequisiteRule", {}).get("allOf", []):
+                vt_ids = [
+                    p["variationTierMet"]["variationId"]
+                    for p in group
+                    if isinstance(p, dict) and "variationTierMet" in p
+                ]
+                if not vt_ids:
+                    continue
+                for req in vt_ids:
+                    if req not in main_steps and req not in alt_steps:
+                        errors.append(
+                            f"catalog.json: main-path step '{vid}' (route '{rid}') has prerequisite on non-main/non-alternate '{req}'"
+                        )
+                if not any(req in main_steps for req in vt_ids):
+                    errors.append(
+                        f"catalog.json: main-path step '{vid}' (route '{rid}') has prerequisite group {vt_ids} without any main-path anchor"
+                    )
+
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__)

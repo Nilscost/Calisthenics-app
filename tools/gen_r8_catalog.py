@@ -582,11 +582,59 @@ def _apply_route_prerequisites(catalog: dict[str, Any], routes: list[dict[str, A
     Multiple route entries for one child are represented as one OR group;
     independent compound gates remain separate AND groups. Route-specific
     readiness thresholds are separate from automatic mastery at tier five.
+    Main-path steps never keep legacy prerequisites on LIBRARY/SUPPORT/PROGRAM
+    exercises or on a sole ALTERNATE without its main anchor.
     """
     policies = {p["variationId"]: p for p in catalog["policies"]}
     for variation_id in ("pushup-archer", "nordic-negative-banded"):
         if variation_id in policies:
             policies[variation_id].pop("prerequisiteRule", None)
+    main_steps: set[str] = {vid for route in routes for vid in route["mainPath"]}
+    alt_anchors: dict[str, set[str]] = defaultdict(set)
+    for route in routes:
+        for member in route.get("members", []):
+            if member.get("role") == "ALTERNATE" and member.get("atVariationId") in main_steps:
+                alt_anchors[member["variationId"]].add(member["atVariationId"])
+
+    def _clean_group(group: list[dict[str, Any]], covered_main: set[str]) -> list[dict[str, Any]] | None:
+        """Drop LIBRARY/SUPPORT/PROGRAM predicates; ensure every VT group has a main-path exercise."""
+        cleaned: list[dict[str, Any]] = []
+        has_vt = False
+        for pred in group:
+            gate = pred.get("variationTierMet")
+            if gate is None:
+                cleaned.append(pred)
+                continue
+            has_vt = True
+            vid = gate["variationId"]
+            if vid in main_steps or vid in alt_anchors:
+                cleaned.append(pred)
+        if not has_vt:
+            return cleaned or None
+        if not cleaned:
+            return None
+        vids = [p["variationTierMet"]["variationId"] for p in cleaned if "variationTierMet" in p]
+        if any(v in main_steps for v in vids):
+            return cleaned
+        # Only ALTERNATE predicates remain in this group: include their main anchor(s)
+        # unless already covered by the route's main-path parent(s).
+        additions: list[dict[str, Any]] = []
+        seen = set(vids)
+        for pred in cleaned:
+            gate = pred.get("variationTierMet")
+            if gate is None:
+                continue
+            anchors = sorted(alt_anchors.get(gate["variationId"], ()))
+            if any(a in covered_main for a in anchors):
+                return None
+            for anchor in anchors:
+                if anchor not in seen:
+                    seen.add(anchor)
+                    additions.append({"variationTierMet": {"variationId": anchor, "tier": gate["tier"]}})
+        if not additions:
+            return None
+        return additions + cleaned
+
     incoming: dict[str, dict[str, int]] = defaultdict(dict)
     for route in routes:
         path = route["mainPath"]
@@ -603,23 +651,26 @@ def _apply_route_prerequisites(catalog: dict[str, Any], routes: list[dict[str, A
         route_parent_alternatives = set()
         independent_groups = []
         for group in prior_groups:
+            cleaned = _clean_group(group, parent_ids)
+            if cleaned is None:
+                continue
             matching = []
-            for pred in group:
+            for pred in cleaned:
                 gate = pred.get("variationTierMet")
                 if gate and gate["variationId"] in parent_ids:
                     existing_thresholds[gate["variationId"]] = gate["tier"]
                     matching.append(gate["variationId"])
-            if matching and len(group) > len(matching):
+            if matching and len(cleaned) > len(matching):
                 # Preserve a reviewed OR entry such as band row OR towel row;
                 # its main-path parent is already represented in that clause.
                 route_parent_alternatives.update(matching)
-                independent_groups.append(group)
+                independent_groups.append(cleaned)
             elif matching:
                 # Pure predecessor clauses can be folded into the route-local
                 # OR group below while retaining their reviewed thresholds.
                 continue
             else:
-                independent_groups.append(group)
+                independent_groups.append(cleaned)
         route_group = [
             {"variationTierMet": {
                 "variationId": parent,
@@ -628,6 +679,29 @@ def _apply_route_prerequisites(catalog: dict[str, Any], routes: list[dict[str, A
             for parent, gate_tier in sorted(parents.items()) if parent not in route_parent_alternatives
         ]
         policy["prerequisiteRule"] = {"allOf": independent_groups + ([route_group] if route_group else [])}
+
+    # Entry main-path steps (not in `incoming`) must also never require a
+    # LIBRARY/SUPPORT/PROGRAM exercise or a sole ALTERNATE without its main anchor.
+    for vid in sorted(main_steps - set(incoming)):
+        policy = policies.get(vid)
+        if policy is None or not policy.get("prerequisiteRule"):
+            continue
+        prior_groups = list(policy["prerequisiteRule"].get("allOf", []))
+        already_main = {
+            pred["variationTierMet"]["variationId"]
+            for group in prior_groups
+            for pred in group
+            if "variationTierMet" in pred and pred["variationTierMet"]["variationId"] in main_steps
+        }
+        cleaned_groups = []
+        for group in prior_groups:
+            cleaned = _clean_group(group, already_main)
+            if cleaned is not None:
+                cleaned_groups.append(cleaned)
+        if cleaned_groups:
+            policy["prerequisiteRule"] = {"allOf": cleaned_groups}
+        else:
+            policy.pop("prerequisiteRule", None)
 
     # The bar muscle-up keeps its compound chest-to-bar + straight-bar-dip
     # readiness gate in addition to the route's immediately previous negative.

@@ -1060,3 +1060,19 @@ Choices: immutable effective policy snapshots prevent retrospective reclassifica
 Phase 0 upgraded the Android toolchain, preserved the Room v24 schema and passed 616 domain, 290 app and 10 connected database tests, signed install-over and all 51 screenshot flows. The accepted screenshot run used six permitted retries. Phase 1 moved domain logic/tests to common code, retained all 616 original identities on JVM and Wasm, pinned backup hashes, and passed 619 common tests plus one JVM disk check, the app/build/lint/content gates and install-over. Final CI on `1348079d` passed all 51 flows with one permitted retry; visual review scores are at least 3/5. Evidence and exact run URLs: [kmp-port.md](kmp-port.md), [Phase 1 visual review](ui/KMP-phase1-review.md).
 
 Choices: Room 2.8.5 was brought into Phase 0 for KSP2 compatibility; common crypto and explicit date conversions preserve the existing wire/locale boundaries. Node/npm are provisioned and locked; test parity detects omissions. Harness repairs preserve failed setup diagnostics and require fresh named screenshots. No owner phone test, native iOS build or web release is claimed. Phases 2–5 remain required.
+
+
+### 9.6 T01 · Stale catalog prerequisites (R2) · 2026-12-08
+
+Fixed `_apply_route_prerequisites` in `tools/gen_r8_catalog.py` so main-path steps never keep legacy prerequisites on `LIBRARY`/`SUPPORT`/`PROGRAM` exercises or on a sole `ALTERNATE` without a main-path anchor in the same OR group. Specifically:
+- `copenhagen-side-plank-short`: dropped stale `side-plank-leg-raise` (LIBRARY) prerequisite; now requires `side-plank` L3.
+- `inverted-row-feet-elevated`: dropped stale `inverted-row-wide` (sole ALTERNATE) prerequisite; now requires `inverted-row` L3.
+- `front-lever-tuck`: augmented sole `inverted-row-wide` L4 group with its main anchor `inverted-row` L4 (`inverted-row OR inverted-row-wide`).
+
+Added the same structural rule to `tools/validate_content.py` (`validate_catalog_rules`) and `domain/.../content/CatalogValidator.kt`, and updated `ProgressionEngine.kt` so a prerequisite-blocked handover reports unmet prerequisites instead of blaming equipment. Regenerated `content/starter/catalog.json`, `app/src/main/assets/catalog.json` (byte-identical), and `docs/review/draft-numbers.md`.
+
+Tests: added `Release96T01PrerequisitesTest` (5 tests: side-plank L5 x3 handover to `copenhagen-side-plank-short` + Planner L1 pick, inverted-row L5 x3 handover without wide-row history, front-lever-tuck main-path prerequisite, `CatalogValidator` rejection of LIBRARY/sole-ALTERNATE prereqs, prerequisite event text), updated `StarterCatalogTest.l04RowsWithoutALowBar`. Ran `./gradlew :domain:jvmTest :data:testDebugUnitTest :shared:compileKotlinWasmJs :web:compileKotlinWasmJs` (pass) and `python3 tools/validate_content.py content/starter` (pass). Owner backup replay confirms `side-plank` now advances to `copenhagen-side-plank-short` L1.
+
+NOT done: `:domain:wasmJsNodeTest` blocked by sandbox egress proxy (`403 Forbidden` on `registry.npmjs.org` for `@js-joda/timezone`).
+
+Choices not in the plan: for `front-lever-tuck` (a route entry step whose legacy gate referenced the alternate `inverted-row-wide` L4), kept `inverted-row-wide` alongside its main anchor `inverted-row` in an OR group rather than dropping horizontal-pull readiness completely.

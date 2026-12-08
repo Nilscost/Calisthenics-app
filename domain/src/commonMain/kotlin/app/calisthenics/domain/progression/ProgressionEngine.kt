@@ -742,7 +742,7 @@ class ProgressionEngine(private val catalog: Catalog) {
             } else {
                 val blocked = mainSuccessor(p0.variationId, routeId)
                 events += ProgressEvent(day, p0.variationId,
-                    if (blocked != null) "All five tiers earned$at. The harder variation ${catalog.variation(blocked)?.name ?: blocked} isn't available with your equipment yet, so you stay here.$heavier"
+                    if (blocked != null) "All five tiers earned$at. The harder variation ${catalog.variation(blocked)?.name ?: blocked} still has unmet prerequisites, so you stay here.$heavier"
                     else if (loaded) "All five levels done$at. This is the top with this weight. To keep progressing, set a heavier kettlebell in your equipment profile; $name then starts again at level 1."
                     else "All five levels done. This is the top of this exercise.")
             }

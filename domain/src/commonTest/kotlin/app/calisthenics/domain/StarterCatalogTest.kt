@@ -299,7 +299,7 @@ class StarterCatalogTest {
         // Main row route is explicit; route display does not derive from the global next list.
         assertRoutePath("row", listOf("towel-door-row", "inverted-row-bent-knees", "inverted-row", "inverted-row-feet-elevated", "archer-row"))
         assertRouteGate("inverted-row-feet-elevated", "inverted-row", 3)
-        assertTrue(listOf("inverted-row-wide") in prereq("front-lever-tuck"))
+        assertTrue(prereq("front-lever-tuck").any { "inverted-row" in it && "inverted-row-wide" in it })
     }
 
     @Test fun l05SingleLegSquatRestructure() {

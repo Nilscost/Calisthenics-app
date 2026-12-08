@@ -164,6 +164,29 @@ fun validateCatalog(c: Catalog, production: Boolean = false): ValidationReport {
         if (production && !p.approved) e += "${p.id}: policy not approved"
     }
 
+    // Main-path steps must never keep legacy prerequisites on LIBRARY/SUPPORT/PROGRAM
+    // exercises or on an alternate without a main-path exercise in the same OR group.
+    val mainSteps = c.progressionRoutes.flatMap { it.mainPath }.toSet()
+    val altSteps = c.progressionRoutes.flatMap { it.members }
+        .filter { it.role == app.calisthenics.domain.model.ProgressionRole.ALTERNATE }
+        .map { it.variationId }.toSet()
+    val pByVariation = c.policies.associateBy { it.variationId }
+    for (vid in mainSteps) {
+        val p = pByVariation[vid] ?: continue
+        for (group in p.prerequisiteRule.allOf) {
+            val vtIds = group.mapNotNull { it.variationTierMet?.variationId }
+            if (vtIds.isEmpty()) continue
+            for (req in vtIds) {
+                if (req !in mainSteps && req !in altSteps) {
+                    e += "$vid: main-path prerequisite references non-main/non-alternate '$req'"
+                }
+            }
+            if (vtIds.none { it in mainSteps }) {
+                e += "$vid: main-path prerequisite group $vtIds has no main-path anchor"
+            }
+        }
+    }
+
     // progression graph acyclic (nextVariationIds)
     val next = c.policies.associate { it.variationId to it.nextVariationIds }
     findCycle(vIds, next)?.let { e += "progression cycle: ${it.joinToString(" -> ")}" }
