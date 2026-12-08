@@ -1137,3 +1137,18 @@ Tests: added `Release96T04CatalogFixesTest` (5 tests); updated `StarterCatalogTe
 NOT done: clip/pose re-renders (`german-hang`, `jefferson-curl`, `pushup-one-arm-negative` — need Mac Blender renders, out of scope for 9.6); `:domain:wasmJsNodeTest` blocked by sandbox npm 403.
 
 Choices not in the plan: kept `pushup-incline` bodyweight-accessible (`eq=[{}]`) with low-surface instruction cue (matching `pushup-incline-high`) so floor-only profiles without `chair` are not forced onto `bear-crawl`; kept `mountain-climber*` as `REPS` (required by `army-prt` fixed program) and kept 9.3 owner-reviewed `noneOnPurpose` side-mode decisions (`swimmer`, `pullup-commando`, `hanging-knee-raise-twisting`, `hanging-windshield-wiper-half`, `bounding-alternate`, `box-push-off-alternating`, `shoulder-roll`) intact.
+
+
+### 9.6 T05 · Global break rule (R1, D1) · 2026-12-08
+
+Replaced per-exercise and per-rung re-entry (`ReentryPractice`, `rungLastTrainedDays`, `reentryRung`, `reentryAnchor`, `reentryTier`) in `ProgressionEngine.kt` with a global training-break check (`GLOBAL_BREAK_DAYS = 14`, Option A):
+- `ProgressSnapshot.lastAnyWorkoutDay` tracks the latest epoch day with `completedWorkBlocks > 0` across all exercises.
+- `ProgressSnapshot.reentryNeeded` returns `p.tier - 1` only when `p.tier > 1` and `nowDay - maxOf(lastAnyWorkoutDay, reentryResolvedDay) >= 14`; once Workout 1 back is completed, `lastAnyWorkoutDay` advances so Workout 2+ have no drop.
+- Fixed `Planner.kt` so `needsAcceptance = true` is only set inside `if (lower < was)`.
+- Historical sessions marked `reentryFromTier` still replay deterministically using `priorGlobalWorkoutDays(evidence)`.
+
+Tests: added `Release96T05GlobalBreakTest` (4 tests: 18d unused rotated exercise while training -> no drop; multi-route `pallof-press` -> no drop; 14d total break -> one level easier on Workout 1 only, 13d -> no drop; L1 after break -> no drop and `needsAcceptance == false`); updated `SameRungReentryTest.staleAndUnrelatedWorkCannotKeepAnExerciseAtItsTier` for global break semantics. Ran `./gradlew :domain:jvmTest` (all 798 tests pass). Owner backup replay confirms zero `"Back after 2 weeks"` flags across all exercises (`inverted-row` stays at L4).
+
+NOT done: `:domain:wasmJsNodeTest` blocked by sandbox npm 403.
+
+Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an alias so existing display formatting (`REENTRY_DAYS / 7`) stays readable without churn.

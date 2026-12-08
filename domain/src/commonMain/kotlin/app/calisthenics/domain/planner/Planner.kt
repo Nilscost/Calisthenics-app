@@ -390,9 +390,11 @@ private class Planner(input: PlanInput) {
         var reentry: Pair<Int, Int>? = null
         if (holdTier == null && overrideTier == null) input.progress.reentryNeeded(v.id, input.nowDay, cat, route?.id)?.let { lower ->
             val was = tierIdx!!
-            if (lower < was) reentry = lower to was
-            tierIdx = lower
-            needsAcceptance = true
+            if (lower < was) {
+                reentry = lower to was
+                tierIdx = lower
+                needsAcceptance = true
+            }
         }
         // Kettlebell weight (owner 2026-10-08): a heavier bell than the one the level was earned with restarts at tier 1.
         val load = input.profile.loadGramsFor(v)

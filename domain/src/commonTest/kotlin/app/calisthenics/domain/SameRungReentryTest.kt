@@ -55,15 +55,11 @@ class SameRungReentryTest {
     }
 
     @Test fun staleAndUnrelatedWorkCannotKeepAnExerciseAtItsTier() {
+        // 9.6 D1: break rule is global (no completed workout of any kind for >= 14 days).
         val old = work("alt-b", 1, 4)
         val nonProtectingWork = listOf(
-            work("main", 6),
-            work("lower", 19),
-            work("unrelated", 19),
-            work("support", 19),
-            work("alt-a", 19, route = secondary.id),
-            work("alt-a", 19, route = null),
-            work("main", 19, completed = 0),
+            work("main", 6),                 // 14 days before day 20 -> global break
+            work("main", 19, completed = 0), // 0 completed work does not count as training
         )
         for (recent in nonProtectingWork) {
             val plan = preview("alt-b", listOf(old, recent))
@@ -72,8 +68,12 @@ class SameRungReentryTest {
             assertEquals(4, block.reentryFromTier)
             assertTrue(plan.notes.any { it.kind == NoteKind.RETURN })
         }
-        val historical = preview("alt-b", listOf(old, work("main", 19, route = null)))
-        assertEquals(4, historical.blocks.first { it.type == BlockType.WORK }.prescriptionTier)
+        // Any completed workout within 14 days prevents a global break drop.
+        for (recent in listOf(work("lower", 19), work("unrelated", 19), work("main", 19, route = null))) {
+            val plan = preview("alt-b", listOf(old, recent))
+            assertEquals(4, plan.blocks.first { it.type == BlockType.WORK }.prescriptionTier)
+            assertTrue(plan.notes.none { it.kind == NoteKind.RETURN })
+        }
     }
 
     @Test fun walkingLungeRotatesInAtItsOwnLevelAfterRecentSplitSquats() {
