@@ -16,7 +16,7 @@ Work in small verified slices. Do not ask the owner anything; if a decision is m
    (personal data: never copy it into the repo, never quote personal data in docs; ids, exercise names and numbers are fine).
 
 ## Environment
-- Work tree: `/workspace/calis-r96` (a clone of the Mac repo). Create branch `r9.6` there and commit each task there.
+- Work tree: `/workspace/calis-r96` (a clone of the Mac repo, whose working branch is `codex/kmp-port`, NOT `main`). Branch `r9.6` (from `codex/kmp-port`) is checked out there; commit each task on it.
   Never commit in, push from, or edit the Mac repo `/Users/nils/Documents/hermes/Apps/calisthenics/code`; the reviewer merges your branch.
 - `source /root/toolchain/env.sh` before any Gradle call. `local.properties` in the clone = `sdk.dir=/root/toolchain/android-sdk` (never commit it).
 - Gradle needs the network (not `--offline`). Foreground commands time out at 600 s: run long builds in the background and poll the log.
