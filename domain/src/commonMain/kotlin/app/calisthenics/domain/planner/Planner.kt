@@ -114,8 +114,8 @@ private class Planner(input: PlanInput) {
             if (automaticSlot && !explicitPick && !routeEligibleForAutomatic(candidate.variation, slot.id, draft)) return@let
             // R8.1-T02 (F2): one exercise per logical route per session (main step, alternate and support alike), whatever kind of slot it is.
             // Only an exercise the person picked or added by hand in the Preview may repeat a progression.
-            val repeats = chosen.firstOrNull { (automaticSlot && sameProgressionForSlots(it, candidate)) ||
-                cat.sharesLogicalRoute(it.variation.id, candidate.variation.id) }
+            val repeats = chosen.firstOrNull { !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
+                cat.sharesLogicalRoute(it.variation.id, candidate.variation.id)) }
             if (!explicitPick && repeats != null) {
                 note(NoteKind.INFO, "${candidate.variation.name} is left out: ${repeats.variation.name} already works the same movement.")
             } else chosen += candidate
@@ -338,7 +338,7 @@ private class Planner(input: PlanInput) {
         }
         var inferredTier: Int? = null
         var swapFrom: ExerciseVariation? = null
-        if (hold == null && !explicitPick) {
+        if (hold == null && !explicitPick && slot.rotateAlternates) {
             val rotated = rotatedExercise(cat, pref, input.progress, input.profile, input.excludedVariationIds, route?.id)
             if (rotated.id != pref.id && !draft.rule.isRange && !draft.timed && draft.freeTargets.isEmpty()) {
                 val anchor = route?.members?.firstOrNull { it.variationId == rotated.id && it.role == ProgressionRole.ALTERNATE }
@@ -369,7 +369,7 @@ private class Planner(input: PlanInput) {
             }
             v = sv
         }
-        if (draft.swaps[slot.id] != null && slot.id !in draft.mixSlots && slot.intent !in v.patterns) {
+        if (draft.swaps[slot.id] != null && slot.intent !in v.patterns) {
             note(NoteKind.MISSING_MOVEMENT, "${v.name} is a different kind of exercise from the one it replaces (${plainMovement(slot.intent)}). Check it before you start.")
             needsAcceptance = true
         }

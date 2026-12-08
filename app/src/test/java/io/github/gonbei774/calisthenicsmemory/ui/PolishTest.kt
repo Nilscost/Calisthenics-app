@@ -99,6 +99,8 @@ class AccessibilityTest {
         SessionBus.clear(); SessionBus.names = catalog.variations.associate { it.id to it.name }
     }
 
+    @org.junit.After fun tearDown() { SessionBus.clear() }
+
     private fun checkClickables(where: String) {
         val density = rule.density.density
         val rootW = rule.onRoot().fetchSemanticsNode().size.width.toFloat()
@@ -127,7 +129,7 @@ class AccessibilityTest {
 
     private fun sessionAt(i: Int): SessionState {
         val none = ProgressSnapshot(emptyMap(), emptyMap(), emptyMap(), emptyList())
-        val plan = (buildTrainPlan(catalog, StarterRoutine.routine, none, SeedProfiles.home, TrainSettings(rounds = 2)) as PlanResult.Ready).plan.copy(id = "plan-x")
+        val plan = (buildTrainPlan(catalog, StarterRoutine.routine.copy(id = "test-plan"), none, SeedProfiles.home, TrainSettings(rounds = 2)) as PlanResult.Ready).plan.copy(id = "plan-x")
         var s = reduce(newSession("S", plan), SessionEvent.Start(0)).state; var now = 0L
         repeat(i) { now += plan.blocks[it].durationSeconds * 1000L; s = reduce(s, SessionEvent.Tick(now)).state }
         return s
@@ -148,7 +150,7 @@ class AccessibilityTest {
     // R7-T03: after reps the break has DONE but no logger (the reps are logged on the work block)
     @Test fun sessionRecoveryWithLogger() {
         val none = ProgressSnapshot(emptyMap(), emptyMap(), emptyMap(), emptyList())
-        val plan = (buildTrainPlan(catalog, StarterRoutine.routine, none, SeedProfiles.home, TrainSettings(rounds = 2)) as PlanResult.Ready).plan
+        val plan = (buildTrainPlan(catalog, StarterRoutine.routine.copy(id = "test-plan"), none, SeedProfiles.home, TrainSettings(rounds = 2)) as PlanResult.Ready).plan
         val s = sessionAt(plan.blocks.indexOfFirst { it.type == BlockType.STRETCH }); assertEquals(BlockType.STRETCH, s.currentBlock!!.type)
         SessionBus.publish(s)
         bothThemes({ SessionScreen(onExit = {}) }) { checkClickables("session recovery"); rule.onNodeWithTag("break_done").assertIsDisplayed(); rule.onNodeWithTag("session_skip").assertIsDisplayed() }

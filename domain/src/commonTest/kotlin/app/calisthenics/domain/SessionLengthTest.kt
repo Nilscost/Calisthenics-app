@@ -76,29 +76,37 @@ class SessionLengthTest {
     }
 
     @Test fun theDefaultKeepsTheSessionBetweenThirtyAndFortyFiveMinutesWhenACountCan() {
+        // 9.6 D5: general strength defaults to 9 exercises (4 fixed + 5 rotating A/B); non-general full-body routines size by the 30..45 min window
+        assertEquals(DEFAULT_GENERAL_EXERCISES, defaultExercisesPerRound(catalog, StarterRoutine.routine, none, profile, TrainSettings(goalId = "general", rounds = 3)))
+        val customBase = StarterRoutine.routine.copy(id = "custom-length-test")
         for (rounds in 2..5) {
             val s = TrainSettings(goalId = "general", rounds = rounds)
-            val p = plan(s)
+            val eff = withDefaultLength(catalog, customBase, none, profile, s)
+            val p = (buildTrainPlan(catalog, customBase, none, profile, eff) as PlanResult.Ready).plan
             val n = exercisesPerRoundOf(p)
-            val mandatory = StarterRoutine.routine.slots.count { !it.optional }
+            val mandatory = customBase.slots.count { !it.optional }
             assertTrue("rounds=$rounds: ${p.plannedDurationSeconds / 60} min with $n exercises", p.plannedDurationSeconds in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS || n == mandatory)
         }
     }
 
     @Test fun theDefaultNeverGoesBelowTheMandatoryExercisesEvenWhenTheyAreLongerThanFortyFiveMinutes() {
+        val customBase = StarterRoutine.routine.copy(id = "custom-length-test")
         val s = TrainSettings(goalId = "general", rounds = MAX_EXPLICIT_ROUNDS)
-        val mandatory = StarterRoutine.routine.slots.count { !it.optional }
-        val n = defaultExercisesPerRound(catalog, StarterRoutine.routine, none, profile, s)!!
+        val mandatory = customBase.slots.count { !it.optional }
+        val n = defaultExercisesPerRound(catalog, customBase, none, profile, s)!!
         assertEquals(mandatory, n)
-        assertTrue(plan(s).plannedDurationSeconds > MAX_SESSION_SECONDS)
+        val p = (buildTrainPlan(catalog, customBase, none, profile, s.copy(exercisesPerRound = n)) as PlanResult.Ready).plan
+        assertTrue(p.plannedDurationSeconds > MAX_SESSION_SECONDS)
     }
 
     @Test fun theLargestCountInsideTheWindowWinsAndTheStepperCanGoHigher() {
+        val customBase = StarterRoutine.routine.copy(id = "custom-length-test")
         val s = TrainSettings(goalId = "general", rounds = 3)
-        val n = defaultExercisesPerRound(catalog, StarterRoutine.routine, none, profile, s)!!
-        fun minutes(count: Int) = (buildTrainPlan(catalog, StarterRoutine.routine, none, profile, s.copy(exercisesPerRound = count)) as PlanResult.Ready).plan.plannedDurationSeconds
+        val n = defaultExercisesPerRound(catalog, customBase, none, profile, s)!!
+        fun minutes(count: Int) = (buildTrainPlan(catalog, customBase, none, profile, s.copy(exercisesPerRound = count)) as PlanResult.Ready).plan.plannedDurationSeconds
         assertTrue(minutes(n) in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
-        if (n < maxExercisesPerRound(catalog, StarterRoutine.routine, setOf(StrengthFocus.FULL_BODY), profile, none)) assertTrue("one more is over 45 min", minutes(n + 1) > MAX_SESSION_SECONDS)
-        assertEquals(n + 1, exercisesPerRoundOf(plan(s.copy(exercisesPerRound = n + 1))).coerceAtMost(n + 1))   // an explicit count is respected
+        if (n < maxExercisesPerRound(catalog, customBase, setOf(StrengthFocus.FULL_BODY), profile, none)) assertTrue("one more is over 45 min", minutes(n + 1) > MAX_SESSION_SECONDS)
+        val plusOne = (buildTrainPlan(catalog, customBase, none, profile, s.copy(exercisesPerRound = n + 1)) as PlanResult.Ready).plan
+        assertEquals(n + 1, exercisesPerRoundOf(plusOne).coerceAtMost(n + 1))   // an explicit count is respected
     }
 }

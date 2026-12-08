@@ -28,9 +28,6 @@ class Release96T02DraftExpiryTest {
         levelFiveTargets = mapOf("push" to 14),
         overrideVariations = mapOf("push" to "pushup-archer"),
         overrideEpochDay = 20795L,
-        mixSwaps = mapOf("core2" to "superman-hold"),
-        mixTaps = 1,
-        mixEpochDay = 20795L,
     )
 
     private fun sampleProgram() = ProgramContent(

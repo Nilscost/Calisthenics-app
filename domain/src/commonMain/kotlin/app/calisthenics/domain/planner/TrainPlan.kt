@@ -118,6 +118,7 @@ fun defaultExercisesPerRound(
     swaps: Map<String, String> = emptyMap(), prefs: Preferences = Preferences(), edits: PlanEdits = PlanEdits(),
 ): Int? {
     if (s.routineId != null || baseRoutine.stretchSession.isNotEmpty() || edits.removed.isNotEmpty() || edits.added.isNotEmpty()) return null
+    if (isGeneralRotation(catalog, baseRoutine, s)) return DEFAULT_GENERAL_EXERCISES
     val routine = withAdditionalPools(catalog, trainRoutine(catalog, baseRoutine, progress, s.goalId, profile), progress, profile, s.goalId, s.additionalPools)
     val focus = fillFocusOf(routine, s, catalog)
     val inFocus = slotsForFocus(routine, focus)
@@ -191,7 +192,11 @@ private fun planOnce(
     catalog: Catalog, baseRoutine: Routine, progress: ProgressSnapshot, profile: EquipmentProfile, s: TrainSettings,
     swaps: Map<String, String>, nowEpochMs: Long, nowDay: Int, prefs: Preferences, edits: PlanEdits, count: Int?,
 ): PlanResult {
-    var withGoal = trainRoutine(catalog, baseRoutine, progress, s.goalId, profile)
+    var withGoal = if (isGeneralRotation(catalog, baseRoutine, s)) {
+        buildGeneralRoutine(catalog, baseRoutine, progress, profile, prefs.excludedVariationIds)
+    } else {
+        trainRoutine(catalog, baseRoutine, progress, s.goalId, profile)
+    }
     withGoal = withAdditionalPools(catalog, withGoal, progress, profile, s.goalId, s.additionalPools)
     val stretchBetween = s.effectiveBetweenSetMode() == BetweenSetMode.STRETCH
     if (count != null) withGoal = withExerciseCount(catalog, withGoal, fillFocusOf(withGoal, s, catalog), count, profile, progress, stretchBetween)
@@ -201,14 +206,19 @@ private fun planOnce(
         .copy(cooldownOn = s.cooldownOn, cooldownMode = s.cooldownMode, cooldownMinutes = edits.cooldownMinutes ?: s.cooldownMinutes, cooldownStretches = edits.cooldownStretches, cooldownRemoved = edits.cooldownRemoved, cooldownAdded = edits.cooldownAdded,
             focus = s.effectiveFocus(), swaps = swaps + edits.swaps, rounds = (if ((edits.rule ?: routine.rule).isRange) (edits.rule ?: routine.rule).sets else s.rounds).coerceIn(MIN_TRAIN_ROUNDS, MAX_EXPLICIT_ROUNDS), timed = s.timed, format = s.format,
             tierOverrides = edits.tierOverrides, stretchPicks = edits.stretchPicks, extraStretches = edits.extraStretches,
-            roundStretchPicks = edits.roundStretchPicks, freeTargets = edits.freeTargets, levelFiveTargets = edits.levelFiveTargets, overrideVariations = edits.overrideVariations, mixSlots = edits.mixOwned().keys, rule = edits.rule ?: routine.rule, flow = mode == BetweenSetMode.FLOW, betweenSetMode = mode, preparationSeconds = s.preparationSeconds.coerceIn(1, 30), warmupRemoved = edits.warmupRemoved)
+            roundStretchPicks = edits.roundStretchPicks, freeTargets = edits.freeTargets, levelFiveTargets = edits.levelFiveTargets, overrideVariations = edits.overrideVariations, rule = edits.rule ?: routine.rule, flow = mode == BetweenSetMode.FLOW, betweenSetMode = mode, preparationSeconds = s.preparationSeconds.coerceIn(1, 30), warmupRemoved = edits.warmupRemoved)
     val generated = withTimedExtras(catalog, generate(PlanInput("draft", nowEpochMs, nowDay, catalog, routine, draft, profile, progress = progress)), progress, profile, s.additionalPools)
     return if (s.conditioningOn) withConditioningFinisher(catalog, generated, progress, profile, edits.conditioningMinutes ?: s.conditioningMinutes, edits.conditioningRemoved) else generated
 }
 
 /** The routine as the plan uses it before hand edits: the goal's step in front and the exercises per round brought to [TrainSettings.exercisesPerRound]. A saved routine keeps exactly this list. */
 fun routineForPlan(catalog: Catalog, baseRoutine: Routine, progress: ProgressSnapshot, profile: EquipmentProfile, s: TrainSettings): Routine {
-    val withGoal = withAdditionalPools(catalog, trainRoutine(catalog, baseRoutine, progress, s.goalId, profile), progress, profile, s.goalId, s.additionalPools)
+    val base = if (isGeneralRotation(catalog, baseRoutine, s)) {
+        buildGeneralRoutine(catalog, baseRoutine, progress, profile)
+    } else {
+        trainRoutine(catalog, baseRoutine, progress, s.goalId, profile)
+    }
+    val withGoal = withAdditionalPools(catalog, base, progress, profile, s.goalId, s.additionalPools)
     return s.exercisesPerRound?.let { withExerciseCount(catalog, withGoal, fillFocusOf(withGoal, s, catalog), it, profile, progress, s.effectiveBetweenSetMode() == BetweenSetMode.STRETCH) } ?: withGoal
 }
 

@@ -448,6 +448,8 @@ data class RoutineSlot(
     val restSeconds: Int? = null,
     /** Route chosen for a branch-aware goal; null keeps canonical/default route selection. */
     val progressionRouteId: String? = null,
+    /** 9.6 D5: whether same-rung alternates may rotate into this slot (true on fixed slots, false on A/B rotating slots). */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val rotateAlternates: Boolean = true,
 )
 
 @Serializable
@@ -554,7 +556,7 @@ enum class NoteKind(val warning: Boolean) {
  * summary line per kind from the list. To add a kind (L4: MIXED_IN("Mixed in today")), add one enum entry here and its row caption in `PreviewScreen.kt` (`swapCaption`).
  */
 @Serializable
-enum class SwapKind(val lineLabel: String) { ROTATED("Swapped in today"), MIXED_IN("Mixed in today") }
+enum class SwapKind(val lineLabel: String) { ROTATED("Swapped in today") }
 
 /** [variationId] is in today's plan instead of [replacedId]. */
 @Serializable

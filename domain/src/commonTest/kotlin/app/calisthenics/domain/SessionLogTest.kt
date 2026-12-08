@@ -123,7 +123,7 @@ class HeaderTest {
             if (f == WorkoutFormat.CIRCUIT) assertNull(h.group) else assertNotNull(h.group)
         }
         val pairs = plan(WorkoutFormat.PAIRS)
-        val second = pairs.blocks.indexOfFirst { it.slotId == "pull" && it.type == BlockType.WORK }
+        val second = pairs.blocks.indexOfFirst { it.slotId == "push2" && it.type == BlockType.WORK }
         assertEquals(2, headerFor(pairs, pairs.blocks[second], second).group)
     }
 

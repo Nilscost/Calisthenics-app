@@ -21,10 +21,11 @@ class FormatOrderRegressionTest {
         (buildTrainPlan(c, StarterRoutine.routine, none, SeedProfiles.home, TrainSettings(rounds = 3, format = f, exercisesPerRound = 4)) as PlanResult.Ready).plan
 
     @Test fun generatedWorkoutsFollowTheChosenFormat() {
+        // 9.6 D5: 4-exercise general workout keeps the 4 fixed slots (pull, squat, row, push) in RR pairs (pull+squat, row+push)
         val circuit = order(generated(WorkoutFormat.CIRCUIT)); val straight = order(generated(WorkoutFormat.STRAIGHT)); val pairs = order(generated(WorkoutFormat.PAIRS))
-        assertEquals(listOf("push#1", "squat#1", "pull#1", "core#1", "push#2"), circuit.take(5))       // round by round
-        assertEquals(listOf("push#1", "push#2", "push#3", "squat#1"), straight.take(4))                // all sets of one exercise first
-        assertEquals(listOf("push#1", "squat#1", "push#2", "squat#2", "push#3", "squat#3", "pull#1"), pairs.take(7))   // two exercises alternate
+        assertEquals(listOf("pull#1", "squat#1", "row#1", "push#1", "pull#2"), circuit.take(5))       // round by round
+        assertEquals(listOf("pull#1", "pull#2", "pull#3", "squat#1"), straight.take(4))                // all sets of one exercise first
+        assertEquals(listOf("pull#1", "squat#1", "pull#2", "squat#2", "pull#3", "squat#3", "row#1"), pairs.take(7))   // two exercises alternate
         assertEquals(circuit.toSet(), straight.toSet()); assertEquals(circuit.toSet(), pairs.toSet())
         assertEquals(WorkoutFormat.STRAIGHT, generated(WorkoutFormat.STRAIGHT).format)
     }

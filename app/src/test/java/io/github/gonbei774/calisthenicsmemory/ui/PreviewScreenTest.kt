@@ -46,6 +46,7 @@ class PreviewScreenTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
     @Before fun clean() {
+        io.github.gonbei774.calisthenicsmemory.session.SessionBus.clear()
         for (n in listOf("profiles", "mode", "planner_prefs", "train", "goal", "levels", "routine", "personal_targets", "preview_draft", "saved_routines"))
             app.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
         io.github.gonbei774.calisthenicsmemory.ui.screens.ProfileStore.save(app, SeedProfilesForTest.all) // full gear: these tests are not about the first-run defaults
@@ -452,9 +453,10 @@ class PreviewScreenTest {
     }
 
     @Test fun notesShowAtMostTwoLinesAndTheRestBehindMore() {
-        // a plan that fits has no notes and no row; without the band the pull is replaced and the plan says so
-        val home = io.github.gonbei774.calisthenicsmemory.ui.screens.ProfileStore.selected(app)
-        io.github.gonbei774.calisthenicsmemory.ui.screens.ProfileStore.upsert(app, home.copy(items = home.items.filter { it.equipmentId != "resistance-band" }))
+        // a plan that fits has no notes and no row; a cross-type swap triggers a note so info_row + plan_note_0 show
+        val key = io.github.gonbei774.calisthenicsmemory.ui.train.draftKey(TrainSettingsStore.load(app))
+        io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.put(app,
+            io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraft(key, PlanEdits(swaps = mapOf("push" to "squat-air"))))
         show(); rule.waitForIdle()
         // R8.1-T08 (F10): was asserting the "unreviewed draft" bubble; the row now only points at the notes, and no draft bubble exists anywhere in the Preview
         rule.onNodeWithTag("info_row").assertExists()
@@ -464,67 +466,11 @@ class PreviewScreenTest {
         rule.onNodeWithText("unreviewed draft", substring = true).assertDoesNotExist()
     }
 
-    // 9.4 L4 (F7): Mix it up
-    private fun mixedSlots(): Set<String> = rule.onAllNodes(SemanticsMatcher("mixed-in caption") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("mixed_in_") == true })
-        .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag].removePrefix("mixed_in_") }.toSet()
-    private fun planIds(): List<String> = rule.onAllNodes(SemanticsMatcher("exercise rows") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("exercise_name_") == true })
-        .fetchSemanticsNodes().map { it.config.first { c -> c.key.name == "Text" }.value.let { v -> (v as List<*>).first().toString() } }
-
-    @Test fun mixItUpSwapsTwoExercisesAndExplainsIt() {
+    // 9.6 T07 (D5, D7): general-strength Session A/B top line replaces Mix it up
+    @Test fun generalSessionSummaryAppearsAndMixItUpIsRemoved() {
         show(); rule.waitForIdle()
-        val before = planIds()
-        rule.onNodeWithTag("mix_caption").performScrollTo().assertTextContains("Swap 2 exercises for a different type today", ignoreCase = true)
-        rule.onNodeWithTag("mix_undo").assertDoesNotExist(); rule.onNodeWithTag("mix_summary").assertDoesNotExist()
-        rule.onNodeWithTag("mix_it_up").performScrollTo().performClick(); rule.waitForIdle()
-        assertEquals(2, mixedSlots().size)
-        assertEquals(before.size, planIds().size)
-        assertEquals(2, planIds().zip(before).count { (now, was) -> now != was })
-        rule.onNodeWithTag("mix_summary").assertExists().assertTextContains("Mixed in today:", substring = true)
-        rule.onNodeWithTag("mix_undo").assertExists()
-    }
-
-    @Test fun mixItUpAgainTakesTheNextPairAndUndoRestoresTheUsualPlan() {
-        show(); rule.waitForIdle()
-        val before = planIds()
-        rule.onNodeWithTag("mix_it_up").performScrollTo().performClick(); rule.waitForIdle()
-        val first = mixedSlots()
-        rule.onNodeWithTag("mix_it_up").performScrollTo().performClick(); rule.waitForIdle()
-        val second = mixedSlots()
-        assertEquals(2, second.size)
-        assertTrue("the next pair, not the same two: $first / $second", first.intersect(second).isEmpty())
-        rule.onNodeWithTag("mix_undo").performScrollTo().performClick(); rule.waitForIdle()
-        assertTrue(mixedSlots().isEmpty())
-        assertEquals(before, planIds())
-        rule.onNodeWithTag("mix_undo").assertDoesNotExist()
-    }
-
-    @Test fun aMixSurvivesLeavingThePreviewAndAHandSwapIsNeverMixed() {
-        var visible by mutableStateOf(true)
-        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { if (visible) PreviewScreen(onBack = {}, onStarted = {}) else androidx.compose.foundation.layout.Box {} } }
-        rule.waitForIdle()
-        openSwap("push")
-        rule.onNodeWithTag("swap_option_pushup-knee").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
-        rule.onNodeWithTag("mix_it_up").performScrollTo().performClick(); rule.waitForIdle()
-        val mixed = mixedSlots(); val names = planIds()
-        assertEquals(2, mixed.size); assertFalse("push was swapped by hand", "push" in mixed)
-        visible = false; rule.waitForIdle(); visible = true; rule.waitForIdle()
-        assertEquals(mixed, mixedSlots()); assertEquals(names, planIds())
-        rule.onNodeWithTag("mix_undo").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_name_push").assertTextEquals("Knee Push-Up")   // Undo leaves the hand swap alone
-    }
-
-    @Test fun startingAMixedWorkoutUsesTheMixAndLeavesTheNextDraftUsual() {
-        show(); rule.waitForIdle()
-        rule.onNodeWithTag("mix_it_up").performScrollTo().performClick(); rule.waitForIdle()
-        val key = io.github.gonbei774.calisthenicsmemory.ui.train.draftKey(TrainSettingsStore.load(app))
-        assertEquals(2, io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)!!.edits.mixSwaps.size)
-        val mixedIds = planIds().toSet()
-        rule.onNodeWithTag("start_button").assertIsEnabled().performClick(); rule.waitForIdle()
-        val plan = Json { ignoreUnknownKeys = true }.decodeFromString(WorkoutPlan.serializer(), shadowOf(app).nextStartedService!!.getStringExtra(WorkoutSessionService.EXTRA_PLAN)!!)
-        val catalog = io.github.gonbei774.calisthenicsmemory.ui.train.loadCatalog(app)
-        assertEquals(mixedIds, plan.blocks.filter { it.type == BlockType.WORK }.mapNotNull { it.variationId }.distinct().mapNotNull { catalog.variation(it)?.name }.toSet().intersect(mixedIds))
-        val draft = io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)
-        assertTrue("the next workout is the usual plan again", draft == null || (draft.edits.mixSwaps.isEmpty() && draft.edits.swaps.isEmpty() && draft.edits.mixTaps == 0))
+        rule.onNodeWithTag("mix_it_up").assertDoesNotExist()
+        rule.onNodeWithTag("general_session_summary").assertExists().assertTextContains("Session A:", substring = true)
     }
 
     @Test fun swapOtherTypesHonoursKeepForNextTime() {
@@ -653,7 +599,7 @@ class PreviewScreenTest {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(exercisesPerRound = 1,
             betweenSetMode = BetweenSetMode.REST, flow = false, stretchOn = false))
         show(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_push").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
+        rule.onNodeWithTag("exercise_pull").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
         rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("preview_empty").assertExists()
         rule.onNodeWithTag("start_button").assertIsNotEnabled()
@@ -670,7 +616,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("remove_undo").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_add-pushup-knee").assertExists()
-        rule.onNodeWithTag("exercise_push").assertDoesNotExist()
+        rule.onNodeWithTag("exercise_pull").assertDoesNotExist()
     }
 
     @Test fun removingTheFinalRowLeavesTheOtherExercisesAndSurvivesReopening() {
@@ -737,7 +683,7 @@ class PreviewScreenTest {
         val order = mutableListOf<String>()
         fun walk(n: androidx.compose.ui.semantics.SemanticsNode) { n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.let { order += it }; n.children.forEach { walk(it) } }
         walk(rule.onRoot().fetchSemanticsNode())
-        assertTrue(order.indexOf("exercise_squat") < order.indexOf("exercise_add-pushup-diamond") && order.indexOf("exercise_add-pushup-diamond") < order.indexOf("exercise_pull"))
+        assertTrue(order.indexOf("exercise_squat") < order.indexOf("exercise_add-pushup-diamond") && order.indexOf("exercise_add-pushup-diamond") < order.indexOf("exercise_push2"))
     }
 
     @Test fun specialistExerciseCategoriesRemainAvailableThroughManualAdd() {

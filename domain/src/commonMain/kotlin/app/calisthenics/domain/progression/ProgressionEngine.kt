@@ -160,6 +160,8 @@ data class ProgressSnapshot(
     val routeWorkoutCounts: Map<String, Int> = emptyMap(),
     /** 9.6 D1: latest epoch day with completed work on any exercise across all history (null if never trained). */
     val lastAnyWorkoutDay: Int? = null,
+    /** 9.6 D5: chronological completed workout ordinal (1..K) when each variation was last trained. */
+    val lastSessionOrdByVariation: Map<String, Int> = emptyMap(),
 ) {
     fun tierFor(variationId: String): Int? = variations[variationId]?.tier
     fun holdFor(familyId: String): FamilyHold? = holds[familyId]
@@ -798,7 +800,17 @@ class ProgressionEngine(private val catalog: Catalog) {
         // Keep earned achievements while an edited definition starts a fresh prospective streak.
         for ((id, value) in vars.toMap()) if (value.targetRevision != (catalog.personalTargets[id]?.revision ?: 0)) vars[id] = value.copy(streakDays = emptyList(), streakAssumed = 0)
         val lastAnyWorkoutDay = evidence.filter { it.completedWorkBlocks > 0 }.maxOfOrNull { it.day }
-        return ProgressSnapshot(vars.entries.sortedBy { it.key }.associate { it.toPair() }, active.entries.sortedBy { it.key }.associate { it.toPair() }, holds.entries.sortedBy { it.key }.associate { it.toPair() }, events.toList(), counts, routeCounts, lastAnyWorkoutDay)
+        // 9.6 D5: chronological ordinal (1..K) of each completed workout for self-healing A/B rotation
+        val completedSessions = evidence.filter { it.completedWorkBlocks > 0 }
+            .groupBy { it.sessionId }
+            .entries
+            .sortedWith(compareBy({ it.value.minOf { ev -> ev.day } }, { it.value.minOf { ev -> ev.recordedAtEpochMs } }, { it.key }))
+        val lastOrdByVar = mutableMapOf<String, Int>()
+        completedSessions.forEachIndexed { idx, (_, evs) ->
+            val ord = idx + 1
+            for (ev in evs) lastOrdByVar[ev.variationId] = ord
+        }
+        return ProgressSnapshot(vars.entries.sortedBy { it.key }.associate { it.toPair() }, active.entries.sortedBy { it.key }.associate { it.toPair() }, holds.entries.sortedBy { it.key }.associate { it.toPair() }, events.toList(), counts, routeCounts, lastAnyWorkoutDay, lastOrdByVar.entries.sortedBy { it.key }.associate { it.toPair() })
     }
 
     /** The qualifying days that count towards the next level of [variationId] in [snapshot]: its own and the ones of its same-rung exercises since the level began. */

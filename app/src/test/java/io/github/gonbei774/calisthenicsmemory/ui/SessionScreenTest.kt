@@ -58,7 +58,7 @@ class SessionScreenTest {
     private val catalog by lazy { loadCatalog(app) }
     private val plan by lazy {
         val none = ProgressSnapshot(emptyMap(), emptyMap(), emptyMap(), emptyList())
-        (buildTrainPlan(catalog, StarterRoutine.routine, none, SeedProfiles.home, TrainSettings(rounds = 2, stretchOn = true)) as PlanResult.Ready).plan.copy(id = "plan-1")
+        (buildTrainPlan(catalog, StarterRoutine.routine.copy(id = "test-plan"), none, SeedProfiles.home, TrainSettings(rounds = 2, stretchOn = true)) as PlanResult.Ready).plan.copy(id = "plan-1")
     }
 
     @Before fun setUp() { SessionBus.clear(); SessionBus.names = catalog.variations.associate { it.id to it.name } }

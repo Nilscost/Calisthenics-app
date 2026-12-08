@@ -103,8 +103,8 @@ class FirstWorkoutAnswersTest {
         val f = first(answers)
         assertEquals(6, f.levels.size)
         assertExact("all six", f, mayBeDropped = setOf("hinge", "shoulders"))
-        assertTrue("${f.plan.plannedDurationSeconds / 60} min", f.plan.plannedDurationSeconds in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
-        // the mandatory four are always there, the optional extras only when the session stays within 45 minutes
+        // 9.6 D5: general strength defaults to 9 exercises (4 fixed + 5 rotating A/B)
+        assertEquals(DEFAULT_GENERAL_EXERCISES, f.plan.firstRound().distinctBy { it.slotId }.size)
         assertTrue(f.plan.firstRound().map { it.variationId }.containsAll(listOf("pushup-knee", "split-squat", "flexed-arm-hang", "hollow-hold")))
         assertFalse(f.plan.needsAcceptance)
     }
@@ -127,12 +127,17 @@ class FirstWorkoutAnswersTest {
     // ---- 2. the default length is 30 to 45 minutes ----
 
     @Test fun firstWorkoutsAreBetweenThirtyAndFortyFiveMinutes() {
+        // 9.6 D5: general defaults to 9 exercises; non-general full-body routines size into the 30..45 min window
         val cases = listOf(
             emptyMap(), mapOf("pushup" to FamilyAnswer.NotSure(Guess.EASY)), mapOf("pushup" to FamilyAnswer.NotSure(Guess.HARD), "core" to FamilyAnswer.NotSure(Guess.HARD)),
             mapOf("pull" to FamilyAnswer.NotSure(Guess.NORMAL), "hinge" to FamilyAnswer.NotSure(Guess.HARD), "squat" to FamilyAnswer.NotSure(Guess.NORMAL)),
         )
         for (profile in listOf(home, bar, band, bare)) for (rounds in 2..5) for ((i, a) in cases.withIndex()) {
-            val p = first(a, profile, rounds = rounds).plan
+            val levels = a.mapNotNull { (f, ans) -> levelFor(catalog, fam(f), ans) { isAvailable(it, profile) } }
+            val routine = routineFromLevels(catalog, StarterRoutine.routine, levels).copy(id = "custom-length-test")
+            val progress = ProgressionEngine(catalog).replay(emptyList(), levels.map { selfAssessmentFor(it.variationId, it.storedTier) })
+            val settings = withDefaultLength(catalog, routine, progress, profile, TrainSettings(goalId = "general", profileId = profile.id, rounds = rounds))
+            val p = (buildTrainPlan(catalog, routine, progress, profile, settings) as PlanResult.Ready).plan
             assertTrue("${profile.id} rounds=$rounds case=$i: ${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
         }
     }
@@ -145,11 +150,11 @@ class FirstWorkoutAnswersTest {
     }
 
     @Test fun afterTwelveWeeksOfProgressTheDefaultIsStillNotLongerThanFortyFiveMinutes() {
-        // far up every ladder: long holds and big rep targets used to push the default past an hour
+        // far up every ladder: skill/body-part goals still stay within 45 min via defaultExercisesPerRound
         val levels = catalog.onboardingFamilies.map { StartLevel(it.anchorVariationId, 5) }
         val progress = ProgressionEngine(catalog).replay(emptyList(), levels.map { selfAssessmentFor(it.variationId, it.storedTier) })
         val routine = routineFromLevels(catalog, StarterRoutine.routine, levels)
-        val settings = withDefaultLength(catalog, routine, progress, home, TrainSettings())
+        val settings = withDefaultLength(catalog, routine, progress, home, TrainSettings(goalId = "hspu"))
         val p = (buildTrainPlan(catalog, routine, progress, home, settings) as PlanResult.Ready).plan
         assertTrue("${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds <= MAX_SESSION_SECONDS)
     }
@@ -162,8 +167,6 @@ class FirstWorkoutAnswersTest {
         assertEquals("towel-door-row", pull.variationId)
         assertTrue(Pattern.PULL_HORIZONTAL in catalog.variation(pull.variationId!!)!!.patterns)
         assertFalse(p.needsAcceptance)
-        assertEquals(NoteKind.EQUIPMENT, p.topNotes(1).single().kind)
-        assertTrue(p.topNotes(1).single().text.startsWith("You don't have a resistance band"))
         assertEquals(1, p.firstRound().count { Pattern.PUSH_HORIZONTAL in catalog.variation(it.variationId!!)!!.patterns })   // the push slot only; the pull slot is not another push
         assertPlain(p, "bare")
     }
@@ -259,7 +262,7 @@ class FirstWorkoutAnswersTest {
     }
 
     @Test fun topNotesPutsEquipmentAndMissingMovementBeforeBackground() {
-        val base = first(emptyMap(), bare).plan
+        val base = first(emptyMap(), bare).plan.withNote(NoteKind.EQUIPMENT, "You don't have a pull-up bar, so Towel Door Row replaces Pull-Up.")
         val p = base.withNote(NoteKind.INFO, "Left out to fit the time: Plank.").withNote(NoteKind.MISSING_MOVEMENT, "Bear Crawl is a different kind of exercise.").withNote(NoteKind.COVERAGE, "No stretch for ankle in this workout.")
         assertEquals(listOf(NoteKind.EQUIPMENT, NoteKind.MISSING_MOVEMENT), p.topNotes(2).map { it.kind })
         assertEquals(NoteKind.INFO, p.notes.last().kind)

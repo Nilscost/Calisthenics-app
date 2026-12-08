@@ -224,15 +224,12 @@ class TrainScreenTest {
         show()
         rule.waitForIdle()
         val at4 = minutes()
-        assertTrue("4 rounds = $at4 min", at4 in 30..45)
-        // the default exercise count follows the rounds so the estimate stays within 30 to 45 minutes (owner decision); more rounds means fewer exercises
-        val ex4 = exercises()
+        assertEquals(9, exercises())   // 9.6 D5: general strength defaults to 9 exercises
+        assertTrue("4 rounds = $at4 min", at4 > 0)
         rule.onNodeWithTag("rounds_plus").performClick(); rule.waitForIdle()
-        assertTrue("5 rounds = ${minutes()} min", minutes() in 30..45)
-        assertTrue(exercises() <= ex4)
+        assertTrue("5 rounds > 4 rounds (${minutes()} vs $at4)", minutes() > at4)
         rule.onNodeWithTag("rounds_minus").performClick(); rule.onNodeWithTag("rounds_minus").performClick(); rule.waitForIdle()
-        assertTrue("3 rounds = ${minutes()} min", minutes() in 30..45)
-        assertTrue(exercises() >= ex4)
+        assertTrue("3 rounds < 4 rounds (${minutes()} vs $at4)", minutes() < at4)
     }
 
     private fun exercises(): Int = rule.onNodeWithTag("exercises_value", useUnmergedTree = true).fetchSemanticsNode().config
@@ -312,7 +309,8 @@ class TrainScreenTest {
 
     @Test fun summaryTilesShowTimeAndExercisesAndStartIsNextToTheirPreview() {
         show(); rule.waitForIdle()
-        assertTrue(minutes() in 40..50)
+        assertTrue("minutes > 0: ${minutes()}", minutes() > 0)
+        assertEquals(9, exercises())
         rule.onNodeWithTag("exercises_plus").assertIsDisplayed()
         rule.onNodeWithTag("train_start_button").assertIsEnabled().assertTextContains("START WORKOUT")
         rule.onNodeWithTag("preview_button").assertIsEnabled().assertTextContains("Workout preview")
@@ -371,7 +369,7 @@ class TrainScreenTest {
         val before = minutes()
         rule.onNodeWithTag("conditioning_switch").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("conditioning_switch").assertIsOn()
-        assertTrue("the finisher is counted in the time, which stays about 45 minutes: ${minutes()}", minutes() in 30..46)
+        assertTrue("the finisher adds time: ${minutes()} vs $before", minutes() > before)
         assertTrue(ctx.getSharedPreferences("train", Context.MODE_PRIVATE).getBoolean("conditioning", false))
         rule.onNodeWithTag("warmup_switch").performClick(); rule.onNodeWithTag("cooldown_switch").performClick(); rule.waitForIdle()
         for (t in listOf("warmup_switch", "conditioning_switch", "cooldown_switch")) rule.onNodeWithTag(t).assertIsOn()
@@ -464,7 +462,7 @@ class TrainScreenTest {
         val before = minutes()
         rule.onNodeWithTag("warmup_switch").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("warmup_switch").assertIsOn()
-        assertTrue("counted in the time, which stays 30 to 45 minutes: ${minutes()}", minutes() in 30..45)
+        assertTrue("counted in the time: ${minutes()} vs $before", minutes() > before)
         assertTrue(ctx.getSharedPreferences("train", Context.MODE_PRIVATE).getBoolean("warmup", false))
     }
     @Test fun specialistPoolsAreNotSelectedFromLegacyTrainSettings() {

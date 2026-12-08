@@ -118,6 +118,13 @@ fun withExerciseCount(c: Catalog, routine: Routine, focus: Set<StrengthFocus>, c
     val want = count.coerceIn(1, MAX_EXERCISES_PER_ROUND)
     if (want == inFocus.size) return routine
     if (want < inFocus.size) {
+        // 9.6 D5: general-strength rotation drops extra, then core2, then push2, then hips, core, fixed slots.
+        if (routine.goalId == "general" && inFocus.any { it.id in GENERAL_ROTATING_SLOT_IDS }) {
+            val rank = GENERAL_DROP_ORDER.withIndex().associate { it.value to it.index }
+            val dropOrder = inFocus.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+            val drop = dropOrder.take(inFocus.size - want).map { it.id }.toSet()
+            return routine.copy(slots = routine.slots.filter { it.id !in drop })
+        }
         // what the person answered at the start is dropped last: first the optional exercises they have no level in, then the optional answered ones, then the mandatory ones
         val withProgress = progress.variations.keys.mapNotNull { c.progressionGroupOf(it) }.toSet()
         fun answered(slot: RoutineSlot) = (c.routeById(slot.progressionRouteId)?.progressionGroup ?: c.progressionGroupOf(slot.preferredVariationId)) in withProgress

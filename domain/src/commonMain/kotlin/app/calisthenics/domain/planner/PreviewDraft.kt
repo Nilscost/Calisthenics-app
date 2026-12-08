@@ -36,7 +36,7 @@ data class PreviewDraft(
     fun expireTodayEdits(todayEpochDay: Long): PreviewDraft {
         if (!hasTodayEdits()) return this
         if (draftEpochDay == 0L || draftEpochDay != todayEpochDay) return clearTodayEdits()
-        return copy(edits = edits.expireLevelOverrides(todayEpochDay).expireMix(todayEpochDay))
+        return copy(edits = edits.expireLevelOverrides(todayEpochDay))
     }
 }
 

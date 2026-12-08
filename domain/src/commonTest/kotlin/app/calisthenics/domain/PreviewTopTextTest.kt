@@ -38,27 +38,30 @@ class PreviewTopTextTest {
         val firstTexts = first.notes.map { it.text }
         assertTrue(firstTexts.toString(), "New: Single-Leg Glute Bridge (per side), now that you finished Glute Bridge." in firstTexts)
         assertTrue(firstTexts.toString(), firstTexts.none { it.contains("finished every level") || it.contains("Each exercise keeps its own level") })
-        // after: every rotation in ONE line (9.6 T04: side-plank rotates only lateral alternates, not Russian Twist)
+        // after: every rotation in ONE line (9.6 D5: only fixed slots rotate same-rung alternates; rotating A/B slots keep their main path)
         val rotation = first.notes.filter { it.kind == NoteKind.ROTATION }.map { it.text }
-        assertEquals(listOf("Swapped in today: Uneven Push-Up (per side) (for Archer Push-Up), Plank Shoulder Taps (for Long-Lever (RKC) Plank), " +
-            "Side Plank Hip Raise (per side) (for Side Plank (per side))."), rotation)
-        assertEquals(listOf("pushup-uneven", "plank-shoulder-tap", "side-plank-hip-raise"), first.swaps.map { it.variationId })
+        assertEquals(listOf("Swapped in today: Chin-Up (for Pull-Up), Uneven Push-Up (per side) (for Archer Push-Up)."), rotation)
+        assertEquals(listOf("chinup-full", "pushup-uneven"), first.swaps.map { it.variationId })
         assertTrue(first.swaps.all { it.kind == SwapKind.ROTATED })
         assertEquals(rotation.single(), "${SwapKind.ROTATED.lineLabel}: " + first.swaps.joinToString { "${catalog.variation(it.variationId)!!.name} (for ${catalog.variation(it.replacedId)!!.name})" } + ".")
     }
 
     @Test fun `the finished-every-level note appears only in the first plan after the move-on`() {
         val first = plan(ownerProgress())
-        assertEquals(1, first.notes.count { it.text.startsWith("New: ") })
-        // one session of the new exercise later, the note is gone
-        val later = plan(ownerProgress(listOf("bridge-single-leg")))
+        // 9.6 D5: both Glute Bridge -> Single-Leg Glute Bridge and Front Plank -> Long-Lever Plank stay on main path (no alternate rotation on A/B slots)
+        assertEquals(2, first.notes.count { it.text.startsWith("New: ") })
+        // one session of each new exercise later, the notes are gone
+        val later = plan(ownerProgress(listOf("bridge-single-leg", "plank-long-lever")))
         assertTrue(later.notes.map { it.text }.toString(), later.notes.none { it.text.startsWith("New: ") })
     }
 
     @Test fun `a move-on to an exercise that is rotated away says nothing about it`() {
-        // Front Plank finished: today's slot is an alternate, so there is no "New: Long-Lever" claim either
-        val p = plan(ownerProgress())
-        assertTrue(p.notes.none { it.text.contains("Front Plank") })
+        // Fixed slot (push): Feet-Elevated Push-Up finished -> Archer Push-Up, rotated to Uneven Push-Up, so no "New: Archer" claim
+        val actions = listOf("pushup-feet-elevated" to 6).map { selfAssessmentFor(it.first, it.second) }
+        val base = ProgressionEngine(catalog).replay(emptyList(), actions)
+            .copy(routeWorkoutCounts = catalog.progressionRoutes.associate { it.id to 5 }, familyWorkoutCounts = catalog.variations.associate { it.familyId to 5 })
+        val p = plan(base)
+        assertTrue(p.notes.none { it.text.contains("Feet-Elevated") })
     }
 
     @Test fun `notes are ordered actions first, then re-entry, rotation, rest, and the Preview shows at most three`() {

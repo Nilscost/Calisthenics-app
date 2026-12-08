@@ -21,7 +21,8 @@ class SavedRoutineTest {
 
     @Test fun aSavedRoutineKeepsTheChosenExercisesOverridesFormatRuleAndRest() {
         val live = (buildTrainPlan(catalog, base, none, home, settings, edits = edits.copy(rule = rule)) as PlanResult.Ready).plan
-        val saved = savedFrom("rt-1", "  Push day ", 1, base, edits, settings, rule, now = 10L)
+        val plannedBase = routineForPlan(catalog, base, none, home, settings)
+        val saved = savedFrom("rt-1", "  Push day ", 1, plannedBase, edits, settings, rule, now = 10L)
         assertEquals("Push day", saved.name)
         val back = planOf(resolveSaved(saved, settingsFor(saved, TrainSettings())))
         // the rebuilt workout is the one that was saved: same order of exercises, targets, format, rule, rest type and length

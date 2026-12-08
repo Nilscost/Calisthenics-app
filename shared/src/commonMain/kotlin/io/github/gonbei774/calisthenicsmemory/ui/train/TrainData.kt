@@ -31,7 +31,6 @@ import app.calisthenics.domain.model.Catalog
 import app.calisthenics.domain.model.Routine
 import app.calisthenics.domain.model.BetweenSetMode
 import app.calisthenics.domain.planner.TrainSettings
-import app.calisthenics.domain.planner.withoutMix
 import app.calisthenics.domain.progression.ProgressSnapshot
 import io.github.gonbei774.calisthenicsmemory.ui.screens.*
 import io.github.gonbei774.calisthenicsmemory.ui.components.appSegmentedColors

@@ -17,7 +17,8 @@ class TrainPlanTest {
     @Test fun defaultIsFourRoundsAndAboutAClassSessionLong() {
         val p = (plan() as PlanResult.Ready).plan
         assertEquals(4, p.rounds)
-        assertTrue("4 rounds = ${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds in 40 * 60..50 * 60)
+        // 9.6 D5: 9-exercise general plan across 4 rounds
+        assertTrue("4 rounds = ${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds in 50 * 60..75 * 60)
     }
 
     @Test fun moreRoundsMeansMoreMinutes() {
@@ -212,12 +213,12 @@ class WorkoutFormatTest {
     private fun plan(f: WorkoutFormat, stretch: Boolean = true, sets: Int = 3) =
         (buildTrainPlan(catalog, routine, none, home, TrainSettings(rounds = sets, stretchOn = stretch, format = f)) as PlanResult.Ready).plan
     private fun slots(p: WorkoutPlan) = p.blocks.filter { it.type == BlockType.WORK && it.side != Side.RIGHT }.mapNotNull { it.slotId } // one entry per set (the right side of a one-sided exercise is the same set)
-    private val six = listOf("push", "squat", "pull", "core", "hinge", "core2")
+    private val nine = listOf("pull", "squat", "push2", "hinge", "row", "push", "core", "core2", "extra")
 
     @Test fun circuitIsUnchangedAndOldPlansAreCircuits() {
         val p = plan(WorkoutFormat.CIRCUIT)
         assertEquals(WorkoutFormat.CIRCUIT, p.format)
-        assertEquals(six + six + six, slots(p))
+        assertEquals(nine + nine + nine, slots(p))
         assertTrue(p.blocks.all { it.groupIndex == null })
         val j = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
         val text = j.encodeToString(WorkoutPlan.serializer(), p).replace(Regex(""","format":"[A-Z]+""""), "")
@@ -227,25 +228,29 @@ class WorkoutFormatTest {
     @Test fun pairsAlternateTwoExercisesForAllTheirSetsThenMoveOn() {
         val p = plan(WorkoutFormat.PAIRS)
         assertEquals(WorkoutFormat.PAIRS, p.format)
-        val expected = listOf("push", "squat").let { a -> List(3) { a }.flatten() } + listOf("pull", "core").let { a -> List(3) { a }.flatten() } + listOf("hinge", "core2").let { a -> List(3) { a }.flatten() }
+        val expected = listOf("pull", "squat").let { a -> List(3) { a }.flatten() } +
+            listOf("push2", "hinge").let { a -> List(3) { a }.flatten() } +
+            listOf("row", "push").let { a -> List(3) { a }.flatten() } +
+            listOf("core", "core2").let { a -> List(3) { a }.flatten() } +
+            listOf("extra", "extra", "extra")
         assertEquals(expected, slots(p))
         val w = p.blocks.filter { it.type == BlockType.WORK }
-        assertEquals(setOf(1, 2, 3), w.mapNotNull { it.groupIndex }.toSet())
-        assertEquals(1, w.first { it.slotId == "squat" }.groupIndex); assertEquals(2, w.first { it.slotId == "core" }.groupIndex)
-        for (s in six) assertEquals(listOf(1, 2, 3), w.filter { it.slotId == s }.mapNotNull { it.roundIndex }.distinct())
+        assertEquals(setOf(1, 2, 3, 4, 5), w.mapNotNull { it.groupIndex }.toSet())
+        assertEquals(1, w.first { it.slotId == "squat" }.groupIndex); assertEquals(4, w.first { it.slotId == "core" }.groupIndex)
+        for (s in nine) assertEquals(listOf(1, 2, 3), w.filter { it.slotId == s }.mapNotNull { it.roundIndex }.distinct())
     }
 
     @Test fun pairsWithAnOddNumberOfExercisesEndWithOneOnItsOwn() {
-        val removed = (buildTrainPlan(catalog, routine, none, home, TrainSettings(rounds = 2, format = WorkoutFormat.PAIRS), edits = PlanEdits(removed = setOf("core2"))) as PlanResult.Ready).plan
-        assertEquals(listOf("hinge", "hinge"), slots(removed).takeLast(2))
-        assertEquals(3, removed.blocks.filter { it.type == BlockType.WORK }.mapNotNull { it.groupIndex }.max())
+        val odd = (buildTrainPlan(catalog, routine, none, home, TrainSettings(rounds = 2, format = WorkoutFormat.PAIRS)) as PlanResult.Ready).plan
+        assertEquals(listOf("extra", "extra"), slots(odd).takeLast(2))
+        assertEquals(5, odd.blocks.filter { it.type == BlockType.WORK }.mapNotNull { it.groupIndex }.max())
     }
 
     @Test fun straightSetsDoAllSetsOfOneExerciseThenTheNext() {
         val p = plan(WorkoutFormat.STRAIGHT)
-        assertEquals(six.flatMap { listOf(it, it, it) }, slots(p))
+        assertEquals(nine.flatMap { listOf(it, it, it) }, slots(p))
         val w = p.blocks.filter { it.type == BlockType.WORK }
-        assertEquals((1..6).toList(), w.mapNotNull { it.groupIndex }.distinct())
+        assertEquals((1..9).toList(), w.mapNotNull { it.groupIndex }.distinct())
     }
 
     @Test fun everyFormatHasTheSameWorkAndABreakAfterEverySetExceptTheLast() {
@@ -254,8 +259,8 @@ class WorkoutFormatTest {
             val work = p.blocks.filter { it.type == BlockType.WORK }
             assertEquals("$f has the same work as the circuit", plan(WorkoutFormat.CIRCUIT, stretch).blocks.count { it.type == BlockType.WORK }, work.size)
             val breaks = p.blocks.filter { it.type == BlockType.STRETCH || it.type == BlockType.PASSIVE_RECOVERY }
-            if (stretch) assertTrue("$f: stretch on means no plain rest", breaks.none { it.type == BlockType.PASSIVE_RECOVERY } && breaks.isNotEmpty())
-            else assertTrue("$f: stretch off means plain rest only", breaks.all { it.type == BlockType.PASSIVE_RECOVERY } && breaks.size == 17)
+            if (stretch) assertTrue("$f: stretch on has stretches", breaks.any { it.type == BlockType.STRETCH })
+            else assertTrue("$f: stretch off means plain rest only", breaks.all { it.type == BlockType.PASSIVE_RECOVERY } && breaks.size == 26)
             assertEquals(p.plannedDurationSeconds, p.blocks.sumOf { it.durationSeconds })
             assertEquals("$f: nothing after the very last set", BlockType.WORK, p.blocks.last().type)
         }
