@@ -38,11 +38,11 @@ class PreviewTopTextTest {
         val firstTexts = first.notes.map { it.text }
         assertTrue(firstTexts.toString(), "New: Single-Leg Glute Bridge (per side), now that you finished Glute Bridge." in firstTexts)
         assertTrue(firstTexts.toString(), firstTexts.none { it.contains("finished every level") || it.contains("Each exercise keeps its own level") })
-        // after: every rotation in ONE line
+        // after: every rotation in ONE line (9.6 T04: side-plank rotates only lateral alternates, not Russian Twist)
         val rotation = first.notes.filter { it.kind == NoteKind.ROTATION }.map { it.text }
         assertEquals(listOf("Swapped in today: Uneven Push-Up (per side) (for Archer Push-Up), Plank Shoulder Taps (for Long-Lever (RKC) Plank), " +
-            "Russian Twist (for Side Plank (per side))."), rotation)
-        assertEquals(listOf("pushup-uneven", "plank-shoulder-tap", "russian-twist"), first.swaps.map { it.variationId })
+            "Side Plank Hip Raise (per side) (for Side Plank (per side))."), rotation)
+        assertEquals(listOf("pushup-uneven", "plank-shoulder-tap", "side-plank-hip-raise"), first.swaps.map { it.variationId })
         assertTrue(first.swaps.all { it.kind == SwapKind.ROTATED })
         assertEquals(rotation.single(), "${SwapKind.ROTATED.lineLabel}: " + first.swaps.joinToString { "${catalog.variation(it.variationId)!!.name} (for ${catalog.variation(it.replacedId)!!.name})" } + ".")
     }

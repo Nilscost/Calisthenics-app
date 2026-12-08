@@ -21,6 +21,8 @@ class SideModeTest {
         // 9.3 (docs/evidence/9.3-l1-side-modes.md)
         "walking-lunge", "russian-twist", "dead-bug", "dead-bug-single-leg", "bird-dog", "plank-arm-leg-reach", "plank-shoulder-tap",
         "windshield-wiper-floor", "windshield-wiper-bent-knee", "bird-dog-arm-raise", "bird-dog-leg-raise",
+        // 9.6 T04 (catalog review): lateral bounds alternate sides
+        "skater-bound", "jump-lateral",
     )
 
     @Test fun sideModeDerivesFromUnilateralUnlessExplicit() {

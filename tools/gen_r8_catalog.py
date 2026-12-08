@@ -47,6 +47,7 @@ ALTERNATING_ORIGINAL_IDS = (
 ALTERNATING_ADDED_IDS = (
     "walking-lunge", "russian-twist", "dead-bug", "dead-bug-single-leg", "bird-dog", "plank-arm-leg-reach", "plank-shoulder-tap",
     "windshield-wiper-floor", "windshield-wiper-bent-knee", "bird-dog-arm-raise", "bird-dog-leg-raise",
+    "skater-bound", "jump-lateral",
 )
 ALTERNATING_IDS = ALTERNATING_ORIGINAL_IDS + ALTERNATING_ADDED_IDS
 
@@ -86,15 +87,15 @@ def demonstration_is_held(variation_id: str, held_ids: set[str] | None = None) -
     """Whether a variation uses written teaching cues instead of its bundled clip."""
     return variation_id in (DEMONSTRATION_HOLD if held_ids is None else held_ids)
 
-# The six Explosive Calisthenics push-up variations are intentionally capped at
-# three reps per set. Other drills do not inherit this cap.
+# Explosive Calisthenics push-up variations: strictly rising low-rep ladders
+# (9.6 T04: replaced flat [1,2,3,3,3] with [2,3,4,5,6] pop-ups and [1,2,3,4,5] clap/chest-strike).
 EC_PUSHUP_CAPS = {
-    "pushup-pop-up-incline",
-    "pushup-kneeling-push-off",
-    "pushup-pop-up",
-    "pushup-pop-up-wide-close",
-    "pushup-clap",
-    "pushup-chest-strike",
+    "pushup-pop-up-incline": 6,
+    "pushup-kneeling-push-off": 6,
+    "pushup-pop-up": 6,
+    "pushup-pop-up-wide-close": 6,
+    "pushup-clap": 5,
+    "pushup-chest-strike": 5,
 }
 
 # This is the one comparable group confirmed by the owner. Other sibling edges
@@ -112,10 +113,8 @@ REVIEWED_ROTATION_GROUPS = CONFIRMED_EXERCISE_GROUPS + [
     {"id": "calf-step-bent-knee-level", "mainVariationId": "calf-raise-step", "alternativeVariationIds": ["calf-raise-step-bent-knee"]},
     {"id": "calf-step-single-bent-knee-level", "mainVariationId": "calf-raise-step-single", "alternativeVariationIds": ["calf-raise-step-single-bent-knee"]},
     {"id": "v-up-straddle-level", "mainVariationId": "v-up", "alternativeVariationIds": ["v-up-straddle"]},
-    {"id": "floor-legraise-entry-level", "mainVariationId": "leg-raise-lying", "alternativeVariationIds": ["seated-knee-raise", "reverse-crunch", "crunch", "sit-up", "rower-situp", "curl-up-mcgill"]},
     {"id": "crunch-flexion-level", "mainVariationId": "crunch", "alternativeVariationIds": ["sit-up", "rower-situp", "curl-up-mcgill"]},
     {"id": "core-rotation-level", "mainVariationId": "bicycle-crunch", "alternativeVariationIds": ["russian-twist"]},
-    {"id": "side-plank-core-variety", "mainVariationId": "side-plank", "alternativeVariationIds": ["bicycle-crunch", "russian-twist", "pallof-hold", "pallof-press", "bird-dog"]},
     {"id": "anti-rotation-plank-hold", "mainVariationId": "plank-long-lever", "alternativeVariationIds": ["plank-contralateral"]},
     {"id": "anti-rotation-plank-reps", "mainVariationId": "plank-shoulder-tap", "alternativeVariationIds": ["plank-arm-leg-reach"]},
 ]
@@ -127,26 +126,44 @@ REPS_BY_CLASS = {
     "strength_mid": [3, 4, 6, 8, 10],
     "unilateral_mid": [3, 4, 5, 6, 8],
     "dip_hard": [2, 3, 4, 6, 8],
+    "dip_straight": [2, 3, 5, 6, 8],
     "unilateral_hard": [2, 3, 4, 5, 6],
     "hard_strength": [1, 2, 3, 4, 5],
+    "squat_entry": [8, 10, 12, 15, 18],
+    "calf_flat": [20, 25, 30, 35, 40],
     "calf_step": [15, 20, 25, 30, 35],
+    "calf_single": [15, 18, 20, 22, 25],
     "calf_step_single": [10, 12, 15, 18, 20],
+    "jump_rope": [20, 30, 50, 75, 100],
     "core": [8, 9, 10, 11, 12],
     "prehab": [8, 10, 12, 15, 20],
+    "wrist_pushup": [3, 5, 6, 8, 10],
+    "wrist_pushup_knees": [5, 6, 8, 10, 12],
     "conditioning": [5, 8, 10, 12, 15],
     "pilates": [3, 5, 6, 8, 10],
     "negative": [1, 2, 3, 4, 5],
-    "power": [1, 2, 3, 3, 3],
+    "power_max": [1, 2, 3, 4, 5],
+    "power_mod": [2, 3, 4, 5, 6],
     "power_quality": [2, 3, 4, 5, 6],
     "power_hops": [3, 4, 5, 6, 8],
     "power_landing": [2, 3, 4, 5, 6],
 }
 HOLD_BY_CLASS = {
     "hold_short": [3, 5, 8, 10, 15],
+    "hold_planche_full": [2, 3, 5, 6, 8],
+    "hold_fl_full": [2, 3, 5, 8, 10],
+    "hold_fl_one_leg": [3, 5, 8, 12, 15],
+    "hold_grip_one_arm": [5, 8, 12, 20, 30],
+    "hold_grip_one_arm_towel": [3, 5, 8, 12, 20],
+    "hold_contralateral": [10, 15, 20, 25, 30],
     "hold_10": [5, 8, 10, 15, 20],
     "hold_15": [8, 10, 15, 20, 30],
     "hold_20": [10, 15, 20, 30, 45],
     "hold_long": [15, 20, 30, 45, 60],
+}
+TIMED_CONDITIONING_IDS = {
+    "four-square-hops", "high-knees", "butt-kicks", "bear-crawl",
+    "crab-walk", "lateral-shuffle", "carioca",
 }
 
 POWER_FAMILIES = {"plyo", "plyo-lateral", "plyo-box"}
@@ -168,11 +185,38 @@ TARGET_CLASS_OVERRIDES = {
     "pushup-one-arm-straight-body": "hard_strength",
     "pushup-single-leg": "unilateral_mid",
     # Anti-extension
+    "rollout-ramp": "strength_moderate",
     "rollout-standing": "hard_strength",
     "rollout-one-arm": "unilateral_hard",
-    # Calf
+    "plank-contralateral": "hold_contralateral",
+    # Calf (including all 4 bent-knee alternates)
+    "calf-raise-bent-knee": "calf_flat",
     "calf-raise-step": "calf_step",
+    "calf-raise-step-bent-knee": "calf_step",
+    "calf-raise-single-bent-knee": "calf_single",
     "calf-raise-step-single": "calf_step_single",
+    "calf-raise-step-single-bent-knee": "calf_step_single",
+    # Squat, bridge, dip, core flexion
+    "squat-assisted": "squat_entry",
+    "dip-straight-bar": "dip_straight",
+    "curl-up-mcgill": "unilateral_mid",
+    "bridge-wall-walkup": "unilateral_hard",
+    "bridge-closing": "hard_strength",
+    "bridge-stand-to-stand": "hard_strength",
+    # Conditioning & prehab fixes
+    "jump-rope": "jump_rope",
+    "shuttle-sprint": "unilateral_hard",
+    "crouch-run": "unilateral_hard",
+    "wrist-pushup": "wrist_pushup",
+    "wrist-pushup-knees": "wrist_pushup_knees",
+    # Hold overrides (front-lever, planche, grip, ring-support)
+    "front-lever-one-leg": "hold_fl_one_leg",
+    "front-lever": "hold_fl_full",
+    "planche-straddle": "hold_fl_full",
+    "planche-full": "hold_planche_full",
+    "grip-one-arm-hang": "hold_grip_one_arm",
+    "grip-one-arm-towel-hang": "hold_grip_one_arm_towel",
+    "ring-support-rto": "hold_20",
     # Hanging leg raise
     "hanging-leg-raise": "strength_entry",
     "toes-to-bar": "strength_mid",
@@ -238,6 +282,17 @@ TARGET_CLASS_OVERRIDES = {
 }
 RANK_OVERRIDES = {
     "pushup-one-arm-elevated": 53,
+    "calf-raise-step": 15,
+    "front-lever-one-leg": 58,
+    "front-lever-straddle": 62,
+    "grip-one-arm-hang": 55,
+    "ring-l-sit": 30,
+    "reverse-crunch": 12,
+}
+POWER_MAX_IDS = {
+    "pushup-clap", "pushup-chest-strike",
+    "box-jump-rebound", "depth-jump",
+    "jump-split-cycle", "jump-broad-consecutive",
 }
 
 # The target schedule is intentionally specific to the movement quality. Max
@@ -265,7 +320,12 @@ def _round_up_5(n: int) -> int:
 
 def _policy_class(exercise: dict[str, Any]) -> str:
     family = exercise["familyId"]
+    eid = exercise["id"]
+    if eid in TIMED_CONDITIONING_IDS:
+        return "hold_long"
     if exercise["kind"] == "HOLD":
+        if eid in TARGET_CLASS_OVERRIDES:
+            return TARGET_CLASS_OVERRIDES[eid]
         default = exercise.get("defaultSeconds", 10)
         if default <= 5:
             return "hold_short"
@@ -276,19 +336,23 @@ def _policy_class(exercise: dict[str, Any]) -> str:
         if default <= 20:
             return "hold_20"
         return "hold_long"
+    if eid in TARGET_CLASS_OVERRIDES:
+        return TARGET_CLASS_OVERRIDES[eid]
     if family in POWER_FAMILIES:
-        return POWER_TARGETS.get(exercise["id"], "power" if exercise["id"] in POWER_LOW_REP_IDS else "power_quality")
-    if exercise["id"] in EC_PUSHUP_CAPS:
-        return "power"
+        if eid in POWER_TARGETS:
+            return POWER_TARGETS[eid]
+        if eid in POWER_MAX_IDS:
+            return "power_max"
+        return "power_mod" if eid in POWER_LOW_REP_IDS else "power_quality"
+    if eid in EC_PUSHUP_CAPS:
+        return "power_max" if eid in POWER_MAX_IDS else "power_mod"
     if family in CONDITIONING_FAMILIES:
         return "conditioning"
     if family in PREHAB_FAMILIES:
         return "prehab"
     if family == "pilates":
         return "pilates"
-    if exercise["id"] in TARGET_CLASS_OVERRIDES:
-        return TARGET_CLASS_OVERRIDES[exercise["id"]]
-    if "negative" in exercise["id"] or "negative" in exercise["name"].lower():
+    if "negative" in eid or "negative" in exercise["name"].lower():
         return "negative"
     rank = exercise.get("difficultyRank") or 0
     if rank >= 50:
@@ -300,15 +364,15 @@ def _policy_class(exercise: dict[str, Any]) -> str:
 
 
 def _recovery_seconds(exercise: dict[str, Any], policy_class: str) -> int:
-    if policy_class in {"power", "conditioning"} and exercise["familyId"] in POWER_FAMILIES:
+    if policy_class in {"power_max", "power_mod", "conditioning"} and exercise["familyId"] in POWER_FAMILIES:
         return 120
-    if policy_class == "power":
+    if policy_class in {"power_max", "power_mod"}:
         return 120
-    if policy_class == "conditioning":
+    if policy_class == "conditioning" or exercise["id"] in TIMED_CONDITIONING_IDS:
         return 75
     if exercise["familyId"].startswith("ring-") or exercise["familyId"] in LONG_HOLD_FAMILIES:
         return 90
-    if policy_class == "prehab":
+    if policy_class in {"prehab", "wrist_pushup", "wrist_pushup_knees"}:
         return 45
     if policy_class == "pilates":
         return 45
@@ -316,7 +380,7 @@ def _recovery_seconds(exercise: dict[str, Any], policy_class: str) -> int:
 
 
 def _tier_targets(exercise: dict[str, Any], policy_class: str) -> list[dict[str, Any]]:
-    if exercise["kind"] == "HOLD":
+    if exercise["kind"] == "HOLD" or exercise["id"] in TIMED_CONDITIONING_IDS:
         values = HOLD_BY_CLASS[policy_class]
         return [{"type": "HOLD_SECONDS", "value": n} for n in values]
     values = REPS_BY_CLASS[policy_class]
@@ -362,7 +426,7 @@ def _policy(exercise: dict[str, Any], all_ids: set[str]) -> dict[str, Any]:
             for prerequisite in prereq_ids
         ]}
     if exercise["id"] in EC_PUSHUP_CAPS:
-        result["maxRepsPerSet"] = 3
+        result["maxRepsPerSet"] = EC_PUSHUP_CAPS[exercise["id"]]
     return result
 
 
@@ -394,9 +458,9 @@ def _exercise(exercise: dict[str, Any]) -> dict[str, Any]:
         "patterns": exercise["patterns"],
         "areas": exercise.get("areas", []),
         "stretchAreas": exercise.get("stretchAreas", []),
-        "kind": exercise["kind"],
+        "kind": "HOLD" if exercise["id"] in TIMED_CONDITIONING_IDS else exercise["kind"],
         "equipmentAlternatives": _requirement_sets(exercise),
-        "unilateral": exercise.get("unilateral", False),
+        "unilateral": False if exercise["id"] == "skater-bound" else exercise.get("unilateral", False),
         "position": exercise.get("position", "floor"),
         "instructions": exercise.get("instructions", []),
         "formCues": exercise.get("formCues", []),
@@ -810,6 +874,96 @@ def _apply_route_prerequisites(catalog: dict[str, Any], routes: list[dict[str, A
             rule["allOf"].append([dip_predicate])
 
 
+def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
+    """Apply reviewed Release 9.6 catalog content fixes (typos, equipment, prereq walls)."""
+    by_var = {v["id"]: v for v in catalog["variations"]}
+    by_pol = {p["variationId"]: p for p in catalog["policies"]}
+
+    # Fix copy-paste typos on prone I/T/Y/L/W raises.
+    for vid in ("prone-i-raise", "prone-t-raise", "prone-y-raise", "prone-l-raise", "prone-w-raise"):
+        v = by_var.get(vid)
+        if v:
+            v["instructions"] = [
+                s.replace("Place the arms arms ", "Place the arms ")
+                 .replace("Place the arms upper arms ", "Place the upper arms ")
+                for s in v["instructions"]
+            ]
+
+    # Fix rollout-ramp instruction (standing wall-stop/ramp rollout after kneeling rollout).
+    if "rollout-ramp" in by_var:
+        by_var["rollout-ramp"]["instructions"] = [
+            s.replace("from the knees", "from standing") for s in by_var["rollout-ramp"]["instructions"]
+        ]
+
+    # Fix ring-support-rto unsafe cue ("set the rings wider").
+    if "ring-support-rto" in by_var:
+        by_var["ring-support-rto"]["instructions"] = [
+            s.replace("set the rings wider as it gets easier", "turn the rings out further (45 to 90 degrees) as it gets easier")
+            for s in by_var["ring-support-rto"]["instructions"]
+        ]
+
+    # Mention light resistance band on cuban-press (already allows resistance-band equipment).
+    if "cuban-press" in by_var and by_var["cuban-press"]["instructions"]:
+        ins = list(by_var["cuban-press"]["instructions"])
+        ins[0] = ins[0].replace("very light weights", "very light weights (or a light resistance band)")
+        by_var["cuban-press"]["instructions"] = ins
+
+    # Equipment fixes: drop mat from rollout-negative, pushup-kneeling-push-off, hspu-wall-deficit;
+    # require dip-support only on knee-raise-supported; add high-bar on pullovers/kip-swing/hanging wipers;
+    # add OR rings on german-hang.
+    if "rollout-negative" in by_var:
+        by_var["rollout-negative"]["equipmentAlternatives"] = [
+            {k: ([n for n in v if n.get("equipmentId") != "mat"] if k == "needs" else v) for k, v in alt.items()}
+            for alt in by_var["rollout-negative"]["equipmentAlternatives"]
+        ]
+    if "pushup-kneeling-push-off" in by_var:
+        by_var["pushup-kneeling-push-off"]["equipmentAlternatives"] = [{}]
+    if "hspu-wall-deficit" in by_var:
+        by_var["hspu-wall-deficit"]["equipmentAlternatives"] = [
+            {"capabilities": ["wall"], "needs": [{"equipmentId": "parallettes"}]},
+            {"capabilities": ["wall"], "needs": [{"equipmentId": "box"}]},
+        ]
+    if "knee-raise-supported" in by_var:
+        by_var["knee-raise-supported"]["equipmentAlternatives"] = [{"needs": [{"equipmentId": "dip-support"}]}]
+    for vid in ("pullup-pullover", "pullup-kip-swing", "hanging-windshield-wiper", "hanging-windshield-wiper-half"):
+        if vid in by_var:
+            by_var[vid]["equipmentAlternatives"] = [{"needs": [{"equipmentId": "pullup-bar"}, {"equipmentId": "high-bar"}]}]
+    if "german-hang" in by_var:
+        alts = list(by_var["german-hang"]["equipmentAlternatives"])
+        if not any(any(n.get("equipmentId") == "rings" for n in a.get("needs", [])) for a in alts):
+            alts.append({"needs": [{"equipmentId": "rings"}]})
+        by_var["german-hang"]["equipmentAlternatives"] = alts
+
+    # Cross-equipment prerequisite walls -> OR with equipment-free predecessor.
+    if "calf-raise-single" in by_pol:
+        by_pol["calf-raise-single"]["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "calf-raise", "tier": 4}},
+            {"variationTierMet": {"variationId": "calf-raise-step", "tier": 3}},
+        ]]}
+    if "calf-raise-single-loaded" in by_pol:
+        by_pol["calf-raise-single-loaded"]["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "calf-raise-single", "tier": 4}},
+            {"variationTierMet": {"variationId": "calf-raise-step-single", "tier": 3}},
+        ]]}
+    if "rollout-knees" in by_pol:
+        by_pol["rollout-knees"]["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "body-saw", "tier": 3}},
+            {"variationTierMet": {"variationId": "plank-long-lever", "tier": 4}},
+        ]]}
+    if "hanging-knee-raise" in by_pol:
+        by_pol["hanging-knee-raise"].pop("prerequisiteRule", None)
+    if "pullup-l-sit" in by_pol:
+        by_pol["pullup-l-sit"]["prerequisiteRule"] = {"allOf": [
+            [{"variationTierMet": {"variationId": "pullup-full", "tier": 4}}],
+            [{"variationTierMet": {"variationId": "l-sit-floor", "tier": 2}}],
+        ]}
+    # Clear LIBRARY next pointers on demoted bench dips.
+    for vid in ("dip-bench-bent-knee", "dip-bench-feet-elevated"):
+        if vid in by_pol:
+            by_pol[vid].pop("mainSuccessorId", None)
+            by_pol[vid].pop("nextVariationIds", None)
+
+
 def _routine(routine: dict[str, Any]) -> dict[str, Any]:
     items = []
     for item in routine["items"]:
@@ -1001,6 +1155,7 @@ def import_contract(base: dict[str, Any], contract: dict[str, Any]) -> tuple[dic
     result["progressionRoutes"] = routes
     _apply_route_main_successors(result, routes)
     _apply_route_prerequisites(result, routes)
+    _apply_r96_content_fixes(result)
     updated_policies = {p["variationId"]: p for p in result["policies"]}
     route_next: dict[str, set[str]] = defaultdict(set)
     for route in routes:

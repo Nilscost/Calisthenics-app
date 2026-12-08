@@ -83,20 +83,15 @@ class StarterCatalogTest {
     }
 
     @Test fun tiersAreMonotonicAndHoldsFitTheirWindow() {
-        val approvedPlateaus = setOf(
-            "pushup-pop-up-incline", "pushup-kneeling-push-off", "pushup-pop-up", "pushup-pop-up-wide-close", "pushup-clap", "pushup-chest-strike",
-            "jump-squat", "jump-vertical", "jump-butt-kick", "jump-tuck-slap", "jump-tuck", "jump-tuck-catch", "jump-split", "jump-split-cycle",
-            "jump-block", "jump-lateral", "jump-broad", "jump-broad-consecutive", "box-push-off-single", "box-jump", "box-jump-rebound", "depth-jump",
-        )
+        // 9.6 T04: replaced flat [1,2,3,3,3] power/plyo plateaus with strictly rising ladders
         for (p in catalog.policies) {
             assertEquals(p.id, listOf(1, 2, 3, 4, 5), p.tiers.map { it.index })
             val values = p.tiers.map { it.target.value }
-            assertTrue(p.id, values.zipWithNext().all { (a, b) -> if (p.variationId in approvedPlateaus) b >= a else b > a })
-            if (p.variationId in approvedPlateaus) assertEquals(p.variationId, listOf(1, 2, 3, 3, 3), values)
+            assertTrue(p.id, values.zipWithNext().all { (a, b) -> b > a })
         }
         val caps = catalog.policies.filter { it.maxRepsPerSet != null }.associate { it.variationId to it.maxRepsPerSet }
         assertEquals(setOf("pushup-pop-up-incline", "pushup-kneeling-push-off", "pushup-pop-up", "pushup-pop-up-wide-close", "pushup-clap", "pushup-chest-strike"), caps.keys)
-        assertTrue(caps.values.all { it == 3 })
+        assertEquals(5, caps["pushup-clap"]); assertEquals(5, caps["pushup-chest-strike"]); assertEquals(6, caps["pushup-pop-up"])
     }
 
     /** Route spines and terminal goals replace legacy global branch prefixes (U09, F15). */
@@ -131,13 +126,13 @@ class StarterCatalogTest {
         assertRoutePath("side-plank", listOf("side-plank-knee", "side-plank", "copenhagen-side-plank-short", "copenhagen-side-plank"))
         assertRouteMember("side-plank", "side-plank-hip-raise", ProgressionRole.ALTERNATE, "side-plank")
         assertContractExtensions("copenhagen-side-plank", emptyList())
-        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift"))
+        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "rollout-knees", "rollout-ramp", "rollout-negative", "rollout-standing"))
         assertRouteGate("dead-bug-single-leg", "dead-bug-90-90", 3)
         assertRouteGate("dead-bug", "dead-bug-single-leg", 3)
         for (id in listOf("inverted-row-bent-knees", "inverted-row", "inverted-row-feet-elevated", "archer-row"))
-            assertTrue(id, catalog.variation(id)!!.equipmentAlternatives.single().needs.single().equipmentId == "low-bar")
-        assertTrue(catalog.variation("copenhagen-side-plank")!!.equipmentAlternatives.single().needs.single().suitability == setOf("stable"))
+            assertEquals(id, setOf("low-bar", "rings"), catalog.variation(id)!!.equipmentAlternatives.flatMap { it.needs }.map { it.equipmentId }.toSet())
+        assertTrue(catalog.variation("copenhagen-side-plank")!!.equipmentAlternatives.any { it.needs.any { n -> n.equipmentId == "chair" && n.suitability == setOf("stable") } })
         assertTrue(catalog.variation("kettlebell-swing")!!.cautions.any { "Ballistic" in it })
     }
 
@@ -168,7 +163,7 @@ class StarterCatalogTest {
         assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol"))
         assertRoutePath("lsit", listOf("l-sit-foot-supported", "l-sit-one-foot", "l-sit-tuck", "l-sit-advanced-tuck", "l-sit-one-leg", "l-sit-floor", "l-sit-straddle", "v-sit-floor"))
         assertRoutePath("planche", listOf("planche-frog-stand", "planche-lean", "planche-tuck", "planche-adv-tuck", "planche-straddle", "planche-full"))
-        assertRoutePath("front-lever", listOf("front-lever-tuck", "front-lever-adv-tuck", "front-lever-straddle", "front-lever-one-leg", "front-lever"))
+        assertRoutePath("front-lever", listOf("front-lever-tuck", "front-lever-adv-tuck", "front-lever-one-leg", "front-lever-straddle", "front-lever"))
         assertRouteGate("muscle-up-bar", "muscle-up-negative", 3)
         assertRouteGate("muscle-up-bar", "dip-straight-bar", 4)
     }
@@ -195,11 +190,11 @@ class StarterCatalogTest {
         assertEquals(listOf("dip-straight-bar"), catalog.policyForVariation("dip-parallel")!!.nextVariationIds.take(1))
         assertRouteMember("library", "dip-l-sit", ProgressionRole.LIBRARY)
         assertRouteMember("muscle-up", "dip-russian", ProgressionRole.SUPPORT, "pullup-sternum")
-        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift"))
+        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("nordic", listOf("nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("slide-hamstring", listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg"))
-        assertTrue(catalog.policyForVariation("single-leg-deadlift")!!.nextVariationIds.contains("nordic-negative-banded").not())
-        assertTrue(catalog.policyForVariation("nordic-negative-banded")!!.prerequisiteRule.allOf.isEmpty())
+        assertTrue(catalog.policyForVariation("single-leg-deadlift")!!.nextVariationIds.contains("nordic-negative-banded"))
+        assertRouteGate("nordic-negative-banded", "single-leg-deadlift", 3)
     }
 
     @Test fun rrItemsNeedTheirEquipmentAndAreTagged() {
@@ -232,14 +227,14 @@ class StarterCatalogTest {
         assertRouteGate("l-sit-floor", "l-sit-one-leg", 4)
         assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol"))
         assertRoutePath("shrimp-squat", listOf("squat-shrimp", "squat-shrimp-intermediate", "squat-shrimp-advanced"))
-        assertRoutePath("back-bridge", listOf("bridge-table", "bridge-incline", "bridge-head", "bridge-half", "bridge-wall-walkdown", "bridge-back", "bridge-wall-walkup", "bridge-stand-to-stand"))
-        assertRouteGate("bridge-back", "bridge-wall-walkdown", 3)
+        assertRoutePath("back-bridge", listOf("bridge-table", "bridge-incline", "bridge-head", "bridge-half", "bridge-back", "bridge-wall-walkdown", "bridge-wall-walkup", "bridge-closing", "bridge-stand-to-stand"))
+        assertRouteGate("bridge-wall-walkdown", "bridge-back", 3)
     }
 
     @Test fun alternatesAreNotHarderThanTheirRung92() {
-        // 9.2: an ALTERNATE is as hard as the main step at its rung, so these three were moved
-        assertRouteMember("lsit", "ring-l-sit", ProgressionRole.ALTERNATE, "v-sit-floor")
-        assertEquals(catalog.variation("v-sit-floor")!!.difficultyRank, catalog.variation("ring-l-sit")!!.difficultyRank)
+        // 9.6 T04: ring-l-sit re-anchored at l-sit-floor (comparable to floor L-sit, not V-sit)
+        assertRouteMember("lsit", "ring-l-sit", ProgressionRole.ALTERNATE, "l-sit-floor")
+        assertEquals(catalog.variation("l-sit-floor")!!.difficultyRank, catalog.variation("ring-l-sit")!!.difficultyRank)
         assertRouteMember("pushup", "pushup-one-arm-straight-body", ProgressionRole.LIBRARY)
         assertRoutePath("flag", listOf("flag-clutch-hang", "flag-clutch-diagonal-tuck", "flag-clutch-diagonal", "flag-clutch-horizontal-tuck", "flag-clutch-horizontal-split", "flag-clutch-bent-leg", "flag-clutch"))
         assertRouteMember("flag", "flag-clutch-horizontal-split", ProgressionRole.MAIN)
@@ -294,7 +289,7 @@ class StarterCatalogTest {
         fun needs(id: String) = catalog.variation(id)!!.equipmentAlternatives.flatMap { it.needs }.map { it.equipmentId }.toSet()
         // a door-and-towel row needs no equipment from the profile and carries the safety copy; the inverted rows need the low bar (or a sturdy table)
         assertTrue(needs("towel-door-row").isEmpty()); assertTrue(catalog.variation("towel-door-row")!!.cautions.any { "knot" in it && "door" in it })
-        assertEquals(setOf("low-bar"), needs("inverted-row")); assertEquals(setOf("low-bar"), needs("inverted-row-wide")); assertEquals(setOf("kettlebell"), needs("kettlebell-one-arm-row"))
+        assertEquals(setOf("low-bar", "rings"), needs("inverted-row")); assertEquals(setOf("low-bar", "rings"), needs("inverted-row-wide")); assertEquals(setOf("kettlebell"), needs("kettlebell-one-arm-row"))
         assertEquals(listOf(listOf("row-band", "towel-door-row")), prereq("inverted-row-bent-knees"))
         // Main row route is explicit; route display does not derive from the global next list.
         assertRoutePath("row", listOf("towel-door-row", "inverted-row-bent-knees", "inverted-row", "inverted-row-feet-elevated", "archer-row"))
@@ -320,11 +315,11 @@ class StarterCatalogTest {
 
     @Test fun l06HingeHasFourPathsWithSafeNordicDefaults() {
         fun tiers(id: String) = catalog.policyForVariation(id)!!.tiers.map { it.target.value }
-        // Hinge, Nordic knee flexion, and sliding curls are independent routes.
-        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift"))
+        // 9.6 T04: rdl-hinge continues into nordic
+        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("nordic", listOf("nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("slide-hamstring", listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg"))
-        assertTrue(catalog.policyForVariation("nordic-negative-banded")!!.prerequisiteRule.allOf.isEmpty())
+        assertRouteGate("nordic-negative-banded", "single-leg-deadlift", 3)
         assertEquals("bridge", catalog.variation("glute-bridge")!!.familyId); assertEquals("slide", catalog.variation("slide-hamstring")!!.familyId); assertEquals("nordic", catalog.variation("nordic-curl")!!.familyId)
         assertTrue(catalog.variation("reverse-hyperextension")!!.instructions.any { "table" in it && "bed" in it })
         // Nordic: band from the bar for the banded steps, a couch warning on every Nordic step, low volume (the top tier never above 6 reps)
@@ -336,12 +331,14 @@ class StarterCatalogTest {
     }
 
     @Test fun l07LSitStepsUseTheAccumulatedMinuteProfile() {
+        // 9.6 T04: replaced unbroken 60s single-set L5 with realistic single-set hold ladders (<= 45s / <= 30s)
         assertRoutePath("lsit", listOf("l-sit-foot-supported", "l-sit-one-foot", "l-sit-tuck", "l-sit-advanced-tuck", "l-sit-one-leg", "l-sit-floor", "l-sit-straddle", "v-sit-floor"))
-        val accumulatedMinuteSteps = listOf("l-sit-foot-supported", "l-sit-one-foot", "l-sit-tuck", "l-sit-advanced-tuck", "l-sit-one-leg", "l-sit-floor")
-        for (id in accumulatedMinuteSteps) {
-            val p = catalog.policyForVariation(id)!!
-            assertEquals(id, app.calisthenics.domain.model.TierProfile.H60, p.tierProfile); assertEquals(id, listOf(10, 15, 20, 30, 60), p.tiers.map { it.target.value })
-            assertEquals(Kind.HOLD, catalog.variation(id)!!.kind); assertTrue(id, p.tierNote!!.contains("accumulated minute"))
+        assertEquals(listOf(10, 15, 20, 30, 45), catalog.policyForVariation("l-sit-foot-supported")!!.tiers.map { it.target.value })
+        for (id in listOf("l-sit-one-foot", "l-sit-tuck", "l-sit-advanced-tuck")) {
+            assertEquals(id, listOf(10, 15, 20, 25, 30), catalog.policyForVariation(id)!!.tiers.map { it.target.value })
+        }
+        for (id in listOf("l-sit-one-leg", "l-sit-floor")) {
+            assertEquals(id, listOf(5, 10, 15, 20, 30), catalog.policyForVariation(id)!!.tiers.map { it.target.value })
         }
         val straddle = catalog.policyForVariation("l-sit-straddle")!!
         assertEquals(Kind.HOLD, catalog.variation("l-sit-straddle")!!.kind)
@@ -361,19 +358,15 @@ class StarterCatalogTest {
     }
 
     @Test fun coreVarietyUsesReviewedDefaultRouteAnchors() {
+        // 9.6 T04: cleaned up unrelated/mismatched alternates from floor-legraise and side-plank
         assertTrue(routeById.getValue("floor-legraise").defaultPool)
         assertTrue(routeById.getValue("side-plank").defaultPool)
-        for (id in listOf("crunch", "sit-up", "rower-situp", "curl-up-mcgill"))
-            assertRouteMember("floor-legraise", id, ProgressionRole.ALTERNATE, "leg-raise-lying")
-        for (id in listOf("bicycle-crunch", "russian-twist", "pallof-hold", "pallof-press", "bird-dog"))
-            assertRouteMember("side-plank", id, ProgressionRole.ALTERNATE, "side-plank")
+        assertRouteMember("side-plank", "side-plank-hip-raise", ProgressionRole.ALTERNATE, "side-plank")
         assertTrue("bird-dog retains its own MAIN route", routeById.getValue("bird-dog").mainPath.contains("bird-dog"))
-        val flexion = catalog.exerciseGroups.single { it.id == "floor-legraise-entry-level" }
-        assertEquals("leg-raise-lying", flexion.mainVariationId)
-        assertTrue(flexion.alternativeVariationIds.containsAll(listOf("crunch", "sit-up", "rower-situp", "curl-up-mcgill")))
-        val variety = catalog.exerciseGroups.single { it.id == "side-plank-core-variety" }
-        assertEquals("side-plank", variety.mainVariationId)
-        assertTrue(variety.alternativeVariationIds.containsAll(listOf("bicycle-crunch", "russian-twist", "pallof-hold", "pallof-press", "bird-dog")))
+        val flexion = catalog.exerciseGroups.single { it.id == "crunch-flexion-level" }
+        assertEquals("crunch", flexion.mainVariationId)
+        assertTrue(flexion.alternativeVariationIds.containsAll(listOf("sit-up", "rower-situp", "curl-up-mcgill")))
+        assertTrue(catalog.exerciseGroups.none { it.id == "side-plank-core-variety" })
     }
 
     @Test fun reviewedOrEntryRemainsAvailableBesideTheMainRowStep() {
@@ -386,7 +379,7 @@ class StarterCatalogTest {
     @Test fun l09BackBridgeLadder() {
         assertRoutePath("hip-bridge", listOf("glute-bridge", "bridge-single-leg"))
         assertRoutePath("hip-thrust", listOf("hip-thrust", "hip-thrust-single-leg"))
-        assertRoutePath("back-bridge", listOf("bridge-table", "bridge-incline", "bridge-head", "bridge-half", "bridge-wall-walkdown", "bridge-back", "bridge-wall-walkup", "bridge-stand-to-stand"))
+        assertRoutePath("back-bridge", listOf("bridge-table", "bridge-incline", "bridge-head", "bridge-half", "bridge-back", "bridge-wall-walkdown", "bridge-wall-walkup", "bridge-closing", "bridge-stand-to-stand"))
         assertRouteGate("bridge-single-leg", "glute-bridge", 4)
         assertEquals(setOf("wall"), catalog.variation("bridge-wall-walkdown")!!.equipmentAlternatives.flatMap { it.capabilities }.toSet())
         assertTrue(catalog.variation("bridge-head")!!.cautions.any { "neck" in it })

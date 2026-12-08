@@ -261,11 +261,11 @@ for _v in variations:
 
 # ---------------- push ----------------
 strength("pushup-incline", "Incline Push-Up", "pushup", ["PUSH_HORIZONTAL"], ["UPPER_BODY"], "REPS", "floor",
-         ["Hands on a wall or a stable raised surface, body in one straight line.", "Lower the chest toward the surface, elbows about 45° from the body.",
+         ["Hands on a sturdy chair, bench, or low step, body in one straight line.", "Lower the chest toward the surface, elbows about 45° from the body.",
           "Press back up to straight arms without sagging the hips.", "Count only full-range reps."],
          ["Straight line head to heels", "Elbows about 45°", "Full range"],
          reps_tiers([6, 8, 10, 12, 15], stretch="stretch-chest-door"), [S_CC, S_YG, S_NG], UP,
-         eq=[{"capabilities": ["wall"]}, {"needs": [need("chair", suitability=["stable"])]}],
+         eq=[{}],
          rank=10, nxt=["pushup-standard"], prereq={"allOf": [[vt("pushup-incline-high", 3)]]})
 strength("pushup-knee", "Knee Push-Up", "pushup", ["PUSH_HORIZONTAL"], ["UPPER_BODY", "CORE"], "REPS", "floor",
          ["Kneel on a mat, hands under the shoulders, body straight from head to knees.", "Lower the chest toward the floor, elbows about 45°.",
@@ -316,7 +316,7 @@ strength("glute-bridge", "Glute Bridge", "bridge", ["HINGE"], ["LOWER_BODY"], "R
          ["Ribs down, no arching the lower back", "Squeeze at the top"],
          reps_tiers([8, 10, 12, 15, 18]), [S_CC, S_YG, S_NG], ["stretch-hip-flexor", "stretch-back"], rank=10)
 strength("superman-hold", "Superman Hold", "superman", ["HINGE"], ["LOWER_BODY", "CORE"], "HOLD", "prone",
-         ["Lie face down with arms extended overhead.", "Lift arms, chest and legs a few centimetres off the floor, neck neutral.",
+         ["Lie face down with the arms resting by your sides, palms down.", "Lift the chest, arms and legs a few centimetres off the floor, neck neutral.",
           "Hold, breathing steadily, then lower with control."],
          ["Look at the floor, long neck", "Small lift is enough"],
          hold_tiers([10, 15, 20, 25, 30]), [S_OG, S_YG], ["stretch-back", "stretch-hip-flexor"], rank=10)
@@ -452,12 +452,12 @@ ex("bridge-head", "Head-Supported Bridge", "bridge", "HINGE", L, "HOLD", "supine
    hold_tiers([5, 10, 15, 20, 30]), [S_CC, S_GB, S_RR], ["stretch-hip-flexor", "stretch-back"], rank=27, nxt=["bridge-wall-walkdown"], prereq={"allOf": [[vt("bridge-incline", 4)]]},
    cautions=(CAUTION_STRENGTH, "Keep the weight on the feet and hands, not on the neck; stop on any neck, shoulder or lower-back pinching."))
 ex("bridge-wall-walkdown", "Wall Walk-Down Bridge", "bridge", "HINGE", L, "REPS", "standing",
-   ["Stand with your back about a foot from a wall, arms overhead.", "Lean back and place the hands on the wall, then walk them slowly down the wall as the back arches; walk back up the same way.", "A middle step before the full back bridge: the wall takes part of the weight. Stop when the back stops feeling even."],
-   reps_tiers([3, 4, 5, 6, 8]), [S_CC, S_GB, S_RR], ["stretch-hip-flexor", "stretch-back"], eq=[{"capabilities": ["wall"]}], rank=29, nxt=["bridge-back"], prereq={"allOf": [[vt("bridge-head", 3)]]},
+   ["Stand with your back about a foot from a wall, arms overhead.", "Lean back and place the hands on the wall, then walk them slowly down the wall to the floor, then lower safely onto your back.", "Follows the floor full back bridge: the wall takes part of the weight on the way down. Stop when the back stops feeling even."],
+   reps_tiers([2, 3, 4, 5, 6]), [S_CC, S_GB, S_RR], ["stretch-hip-flexor", "stretch-back"], eq=[{"capabilities": ["wall"]}], rank=32, nxt=["bridge-wall-walkup"], prereq={"allOf": [[vt("bridge-back", 3)]]},
    cautions=(CAUTION_STRENGTH, "Needs shoulder and spine mobility; stay in a range where the back arches evenly; stop on any pinching; keep a way to stand up (a partner or a sofa within reach)."))
 ex("bridge-back", "Full Back Bridge", "bridge", "HINGE", L, "HOLD", "supine",
    ["Lie on your back, hands by the ears, feet flat.", "Press up so arms and legs straighten and the back arches evenly.", "Hold, breathing steadily; lower slowly."],
-   hold_tiers([5, 10, 15, 20, 30]), [S_CC, S_GB], ["stretch-hip-flexor", "stretch-back"], rank=30, prereq={"allOf": [[vt("bridge-wall-walkdown", 3)]]},
+   hold_tiers([5, 10, 15, 20, 30]), [S_CC, S_GB], ["stretch-hip-flexor", "stretch-back"], rank=30, prereq={"allOf": [[vt("bridge-half", 3)]]},
    cautions=(CAUTION_STRENGTH, "Needs shoulder and spine mobility; stop on any pinching."))
 # core
 ex("hollow-tuck", "Tucked Hollow Hold", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "supine",
@@ -474,27 +474,27 @@ ex("hollow-hold", "Hollow Body Hold", "plank", "CORE_ANTI_EXTENSION", C, "HOLD",
    hold_tiers([10, 15, 20, 30, 40]), [S_GB, S_OG], CORE_ST, rank=22, prereq={"allOf": [[vt("hollow-one-leg", 4)]]}, nxt=["l-sit-foot-supported", "hollow-rocks"])
 ex("l-sit-foot-supported", "Foot-Supported L-Sit", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "seated",
    ["Sit with straight legs and the hands beside the hips, fingers forward, heels on the floor.", "Press down, lift the hips off the floor while the heels stay on it and carry some of the weight.", "Hold with straight arms and the shoulders pushed down."],
-   hold_tiers([10, 15, 20, 30, 60]), [S_OG, S_GB, S_RR], CORE_ST, rank=22, nxt=["l-sit-one-foot"], prereq={"allOf": [[vt("hollow-hold", 3)]]}, tier_profile="H60", tier_note="One accumulated minute: the numbers are the length of one hold (10 / 15 / 20 / 30 / 60 s); do as many holds as you need to add up to a minute, and make them longer over the weeks. The one-minute total is sourced for the L-sit (Antranik); applying it to every step is DRAFT.",
+   hold_tiers([10, 15, 20, 30, 45]), [S_OG, S_GB, S_RR], CORE_ST, rank=22, nxt=["l-sit-one-foot"], prereq={"allOf": [[vt("hollow-hold", 3)]]},
    cues=["Push the floor away", "Shoulders down", "Straight arms"])
 ex("l-sit-one-foot", "One-Foot L-Sit", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "seated",
    ["From the foot-supported L-sit, lift one leg off the floor and hold it straight in front of you; the other heel stays down.", "Switch the lifted leg between holds.", "Keep the arms straight and the shoulders pushed down."],
-   hold_tiers([10, 15, 20, 30, 60]), [S_OG, S_GB, S_RR], CORE_ST, rank=24, nxt=["l-sit-tuck"], prereq={"allOf": [[vt("l-sit-foot-supported", 4)]]}, tier_profile="H60", tier_note="One accumulated minute: the numbers are the length of one hold (10 / 15 / 20 / 30 / 60 s); do as many holds as you need to add up to a minute, and make them longer over the weeks. The one-minute total is sourced for the L-sit (Antranik); applying it to every step is DRAFT.",
+   hold_tiers([10, 15, 20, 25, 30]), [S_OG, S_GB, S_RR], CORE_ST, rank=24, nxt=["l-sit-tuck"], prereq={"allOf": [[vt("l-sit-foot-supported", 4)]]},
    cues=["Straight lifted leg", "Switch legs", "Shoulders down"])
 ex("l-sit-tuck", "Tuck L-Sit", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "seated",
    ["Sit with the knees bent and the hands beside the hips, fingers forward.", "Press down, lift the hips and the feet off the floor with the knees pulled in.", "Hold with straight arms; the shoulders stay pushed down."],
-   hold_tiers([10, 15, 20, 30, 60]), [S_OG, S_GB, S_RR], CORE_ST, rank=26, nxt=["l-sit-advanced-tuck"], prereq={"allOf": [[vt("l-sit-one-foot", 4)]]}, tier_profile="H60", tier_note="One accumulated minute: the numbers are the length of one hold (10 / 15 / 20 / 30 / 60 s); do as many holds as you need to add up to a minute, and make them longer over the weeks. The one-minute total is sourced for the L-sit (Antranik); applying it to every step is DRAFT.",
+   hold_tiers([10, 15, 20, 25, 30]), [S_OG, S_GB, S_RR], CORE_ST, rank=26, nxt=["l-sit-advanced-tuck"], prereq={"allOf": [[vt("l-sit-one-foot", 4)]]},
    cues=["Push the floor away", "Shoulders down", "Knees tight to the chest"])
 ex("l-sit-advanced-tuck", "Advanced Tuck L-Sit", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "seated",
    ["From the tuck L-sit, move the knees away from the chest so the thighs are close to level and the shins hang down.", "Keep the back upright and the arms straight.", "Hold, then lower with control."],
-   hold_tiers([10, 15, 20, 30, 60]), [S_OG, S_GB, S_RR], CORE_ST, rank=28, nxt=["l-sit-one-leg"], prereq={"allOf": [[vt("l-sit-tuck", 4)]]}, tier_profile="H60", tier_note="One accumulated minute: the numbers are the length of one hold (10 / 15 / 20 / 30 / 60 s); do as many holds as you need to add up to a minute, and make them longer over the weeks. The one-minute total is sourced for the L-sit (Antranik); applying it to every step is DRAFT.",
+   hold_tiers([10, 15, 20, 25, 30]), [S_OG, S_GB, S_RR], CORE_ST, rank=28, nxt=["l-sit-one-leg"], prereq={"allOf": [[vt("l-sit-tuck", 4)]]},
    cues=["Thighs level", "Straight arms", "Upright back"])
 ex("l-sit-one-leg", "One-Leg Extended L-Sit", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "seated",
    ["From the advanced tuck, straighten one leg in front of you while the other stays tucked.", "Switch legs between holds.", "Keep the arms straight and the shoulders pushed down."],
-   hold_tiers([10, 15, 20, 30, 60]), [S_OG, S_GB, S_RR], CORE_ST, rank=29, nxt=["l-sit-floor"], prereq={"allOf": [[vt("l-sit-advanced-tuck", 4)]]}, tier_profile="H60", tier_note="One accumulated minute: the numbers are the length of one hold (10 / 15 / 20 / 30 / 60 s); do as many holds as you need to add up to a minute, and make them longer over the weeks. The one-minute total is sourced for the L-sit (Antranik); applying it to every step is DRAFT.",
+   hold_tiers([5, 10, 15, 20, 30]), [S_OG, S_GB, S_RR], CORE_ST, rank=29, nxt=["l-sit-floor"], prereq={"allOf": [[vt("l-sit-advanced-tuck", 4)]]},
    cues=["Straight leg locked", "Switch legs", "Shoulders down"])
 ex("l-sit-floor", "L-Sit (floor)", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "seated",
    ["Sit with straight legs, hands beside the hips.", "Press down, lift the hips and legs off the floor.", "Hold with legs straight and locked."],
-   hold_tiers([10, 15, 20, 30, 60]), [S_OG, S_GB, S_CC, S_RR], CORE_ST, rank=30, nxt=["v-sit-floor"], prereq={"allOf": [[vt("l-sit-one-leg", 4)]]}, tier_profile="H60", tier_note="One accumulated minute: the numbers are the length of one hold (10 / 15 / 20 / 30 / 60 s); do as many holds as you need to add up to a minute, and make them longer over the weeks. The one-minute total is sourced for the L-sit (Antranik); applying it to every step is DRAFT.")
+   hold_tiers([5, 10, 15, 20, 30]), [S_OG, S_GB, S_CC, S_RR], CORE_ST, rank=30, nxt=["v-sit-floor"], prereq={"allOf": [[vt("l-sit-one-leg", 4)]]})
 ex("v-sit-floor", "V-Sit (floor)", "plank", "CORE_ANTI_EXTENSION", C, "HOLD", "seated",
    ["From an L-sit, lift the legs higher while leaning back slightly.", "Keep the arms straight and the legs locked.", "Hold; come down with control."],
    hold_tiers([3, 5, 8, 12, 15]), [S_OG, S_GB], CORE_ST, rank=40, prereq={"allOf": [[vt("l-sit-floor", 4)]]})
@@ -505,17 +505,18 @@ ex("v-up", "V-Up", "legraise", "CORE_ANTI_EXTENSION", C, "REPS", "supine",
    ["Lie flat with arms overhead.", "Lift legs and torso together, reaching hands toward the toes.", "Lower slowly; keep control."],
    reps_tiers([5, 7, 9, 12, 15]), [S_OG, S_YG], CORE_ST, rank=30)
 # front lever
+HIGH_BAR_OR_RINGS = HIGH_BAR + [{"needs": [need("rings")]}]
 ex("front-lever-tuck", "Tuck Front Lever", "lever", "PULL_VERTICAL", ["UPPER_BODY", "CORE"], "HOLD", "hang",
-   ["Hang from a bar, pull the shoulders down and back.", "Tuck the knees, raise the hips until the back is horizontal.", "Hold with straight arms."],
-   hold_tiers([3, 5, 8, 10, 15]), [S_OG, S_GB], UP, eq=HIGH_BAR, rank=40, nxt=["front-lever-adv-tuck"], prereq={"allOf": [[vt("pullup-full", 3)], [vt("hollow-hold", 3)], [vt("inverted-row-wide", 4)]]},
+   ["Hang from a bar or rings, pull the shoulders down and back.", "Tuck the knees, raise the hips until the back is horizontal.", "Hold with straight arms."],
+   hold_tiers([5, 8, 10, 15, 20]), [S_OG, S_GB], UP, eq=HIGH_BAR_OR_RINGS, rank=40, nxt=["front-lever-adv-tuck"], prereq={"allOf": [[vt("pullup-full", 3)], [vt("hollow-hold", 3)], [vt("inverted-row-wide", 4)]]},
    cautions=(CAUTION_STRENGTH, "Hard skill: stop on any elbow or shoulder pain; consider coaching."))
 ex("front-lever-adv-tuck", "Advanced Tuck Front Lever", "lever", "PULL_VERTICAL", ["UPPER_BODY", "CORE"], "HOLD", "hang",
    ["As the tuck lever, but open the hips so the thighs are about 90 degrees from the torso.", "Keep the back flat and horizontal.", "Hold."],
-   hold_tiers([3, 5, 8, 10, 15]), [S_OG, S_GB], UP, eq=HIGH_BAR, rank=50, nxt=["front-lever-straddle"], prereq={"allOf": [[vt("front-lever-tuck", 4)]]},
+   hold_tiers([5, 8, 10, 15, 20]), [S_OG, S_GB], UP, eq=HIGH_BAR_OR_RINGS, rank=50, nxt=["front-lever-one-leg"], prereq={"allOf": [[vt("front-lever-tuck", 4)]]},
    cautions=(CAUTION_STRENGTH, "Hard skill: stop on any elbow or shoulder pain."))
 ex("front-lever-straddle", "Straddle Front Lever", "lever", "PULL_VERTICAL", ["UPPER_BODY", "CORE"], "HOLD", "hang",
    ["Straddle the legs wide with the body horizontal.", "Arms straight, shoulders depressed.", "Hold."],
-   hold_tiers([2, 3, 5, 8, 10]), [S_OG, S_GB], UP, eq=HIGH_BAR, rank=60, prereq={"allOf": [[vt("front-lever-adv-tuck", 4)]]},
+   hold_tiers([3, 5, 8, 10, 12]), [S_OG, S_GB], UP, eq=HIGH_BAR_OR_RINGS, rank=62, prereq={"allOf": [[vt("front-lever-one-leg", 4)]]},
    cautions=(CAUTION_STRENGTH, "Hard skill: stop on any elbow or shoulder pain."))
 # planche
 ex("planche-lean", "Planche Lean", "planche", "PUSH_HORIZONTAL", ["UPPER_BODY", "CORE"], "HOLD", "floor",
@@ -524,43 +525,45 @@ ex("planche-lean", "Planche Lean", "planche", "PUSH_HORIZONTAL", ["UPPER_BODY", 
    cautions=(CAUTION_STRENGTH, "Wrist-heavy: warm up the wrists, stop on wrist pain."))
 ex("planche-tuck", "Tuck Planche", "planche", "PUSH_HORIZONTAL", ["UPPER_BODY", "CORE"], "HOLD", "floor",
    ["From the lean, lift the feet with knees tucked to the chest.", "Arms straight, hips level with the shoulders.", "Hold."],
-   hold_tiers([3, 5, 8, 10, 15], stretch="stretch-shoulder"), [S_OG, S_GB], UP, rank=50, nxt=["planche-adv-tuck"], prereq={"allOf": [[vt("planche-lean", 4)]]},
+   hold_tiers([5, 8, 10, 15, 20], stretch="stretch-shoulder"), [S_OG, S_GB], UP, rank=50, nxt=["planche-adv-tuck"], prereq={"allOf": [[vt("planche-lean", 4)]]},
    cautions=(CAUTION_STRENGTH, "Wrist-heavy: stop on wrist pain."))
 ex("planche-adv-tuck", "Advanced Tuck Planche", "planche", "PUSH_HORIZONTAL", ["UPPER_BODY", "CORE"], "HOLD", "floor",
    ["Open the hips so the back is flat and horizontal.", "Arms straight, shoulders forward.", "Hold."],
-   hold_tiers([2, 3, 5, 8, 10], stretch="stretch-shoulder"), [S_OG, S_GB], UP, rank=60, prereq={"allOf": [[vt("planche-tuck", 4)]]},
+   hold_tiers([3, 5, 8, 12, 15], stretch="stretch-shoulder"), [S_OG, S_GB], UP, rank=60, prereq={"allOf": [[vt("planche-tuck", 4)]]},
    cautions=(CAUTION_STRENGTH, "Wrist-heavy: stop on wrist pain."))
 # ---------------- U09: new progression chains (owner OK on plan 4.1, 2026-10-05; DRAFT numbers) ----------------
 LOWBAR = [{"needs": [need("low-bar")]}]
+LOWBAR_OR_RINGS = LOWBAR + [{"needs": [need("rings")]}]
 CHAIR_STABLE = [{"needs": [need("chair", suitability=["stable"])]}]
+COPENHAGEN_EQ = CHAIR_STABLE + [{"needs": [need("bench")]}, {"needs": [need("box")]}]
 KB = [{"needs": [need("kettlebell", minMassGrams=8000)]}]
 
 # horizontal pull: band row -> inverted rows -> archer row
 strength("inverted-row-bent-knees", "Inverted Row (knees bent)", "row", ["PULL_HORIZONTAL"], ["UPPER_BODY"], "REPS", "hang",
-         ["Lie under a low bar or a sturdy table edge, hands on it a little wider than the shoulders, knees bent, heels on the floor.", "Pull the chest to the bar, body in one line from the shoulders to the knees.",
+         ["Lie under a low bar, rings, or a sturdy table edge, hands on it a little wider than the shoulders, knees bent, heels on the floor.", "Pull the chest to the bar, body in one line from the shoulders to the knees.",
           "Lower slowly to straight arms.", "Make sure the bar or table cannot slide or tip."],
          ["Squeeze the shoulder blades", "Hips stay up", "Slow lowering"],
-         reps_tiers([5, 7, 9, 11, 13]), [S_OG, S_YG], UP, eq=LOWBAR, rank=20, nxt=["inverted-row"], prereq={"allOf": [[vt("row-band", 4), vt("towel-door-row", 4)]]},
+         reps_tiers([5, 7, 9, 11, 13]), [S_OG, S_YG], UP, eq=LOWBAR_OR_RINGS, rank=20, nxt=["inverted-row"], prereq={"allOf": [[vt("row-band", 4), vt("towel-door-row", 4)]]},
          cautions=(CAUTION_STRENGTH, "Check that the bar or table is stable before every set."))
 strength("inverted-row", "Inverted Row", "row", ["PULL_HORIZONTAL"], ["UPPER_BODY"], "REPS", "hang",
          ["Same set-up with straight legs, heels on the floor, body in a straight plank line.", "Pull the chest to the bar.", "Lower slowly to straight arms.", "Keep the hips from sagging."],
          ["Plank line", "Chest to the bar", "Slow lowering"],
-         reps_tiers([4, 6, 8, 10, 12]), [S_OG, S_YG, S_CC], UP, eq=LOWBAR, rank=30, nxt=["inverted-row-wide"], prereq={"allOf": [[vt("inverted-row-bent-knees", 4)]]},
+         reps_tiers([4, 6, 8, 10, 12]), [S_OG, S_YG, S_CC], UP, eq=LOWBAR_OR_RINGS, rank=30, nxt=["inverted-row-wide"], prereq={"allOf": [[vt("inverted-row-bent-knees", 4)]]},
          cautions=(CAUTION_STRENGTH, "Check that the bar or table is stable before every set."))
 strength("inverted-row-wide", "Wide Inverted Row", "row", ["PULL_HORIZONTAL"], ["UPPER_BODY"], "REPS", "hang",
          ["Set up like an inverted row with the hands about one and a half shoulder widths apart.", "Pull the chest to the bar, body in a straight line; the wide grip makes it harder.", "Lower slowly to straight arms. Three sets of eight is the gate for the front lever work."],
          ["Plank line", "Chest to the bar", "Slow lowering"],
-         reps_tiers([4, 6, 8, 10, 12]), [S_OG, S_RR], UP, eq=LOWBAR, rank=35, nxt=["inverted-row-feet-elevated"], prereq={"allOf": [[vt("inverted-row", 4)]]},
+         reps_tiers([4, 6, 8, 10, 12]), [S_OG, S_RR], UP, eq=LOWBAR_OR_RINGS, rank=35, nxt=["inverted-row-feet-elevated"], prereq={"allOf": [[vt("inverted-row", 4)]]},
          cautions=(CAUTION_STRENGTH, "Check that the bar or table is stable before every set."))
 strength("inverted-row-feet-elevated", "Inverted Row (feet elevated)", "row", ["PULL_HORIZONTAL"], ["UPPER_BODY"], "REPS", "hang",
          ["Rest the heels on a stable step or chair so the body is level or higher than the bar.", "Pull the chest to the bar.", "Lower slowly; keep the body straight."],
          ["Level body", "Controlled lowering"],
-         reps_tiers([4, 6, 8, 10, 12]), [S_OG, S_YG], UP, eq=LOWBAR, rank=40, nxt=["archer-row"], prereq={"allOf": [[vt("inverted-row-wide", 4)]]},
+         reps_tiers([4, 6, 8, 10, 12]), [S_OG, S_YG], UP, eq=LOWBAR_OR_RINGS, rank=40, nxt=["archer-row"], prereq={"allOf": [[vt("inverted-row-wide", 4)]]},
          cautions=(CAUTION_STRENGTH, "Check that the bar and the step are stable before every set."))
 strength("archer-row", "Archer Row (per side)", "row", ["PULL_HORIZONTAL"], ["UPPER_BODY"], "REPS", "hang",
-         ["Set up like an inverted row with a wide grip.", "Pull toward one hand while the other arm stays straight and helps a little.", "Lower slowly and alternate sides; count both sides as one rep."],
+         ["Set up like an inverted row with a wide grip.", "Pull toward one hand while the other arm stays straight and helps a little.", "Lower slowly, finish all reps on one side, then switch."],
          ["Straight assisting arm", "Slow lowering"],
-         reps_tiers([2, 3, 4, 6, 8]), [S_OG, S_GB], UP, eq=LOWBAR, unilateral=True, rank=50, prereq={"allOf": [[vt("inverted-row-feet-elevated", 4)]]},
+         reps_tiers([2, 3, 4, 6, 8]), [S_OG, S_GB], UP, eq=LOWBAR_OR_RINGS, unilateral=True, rank=50, prereq={"allOf": [[vt("inverted-row-feet-elevated", 4)]]},
          cautions=(CAUTION_STRENGTH, "Check that the bar is stable; stop on elbow or shoulder pain."))
 
 # back extension: superman -> Y arch hold -> arch rocks
@@ -581,14 +584,14 @@ strength("side-plank-leg-raise", "Side Plank with Leg Raise (per side)", "side-p
          ["Hips high", "Slow leg"],
          reps_tiers([4, 6, 8, 10, 12]), [S_OG, S_YG], CORE_ST, unilateral=True, rank=30, nxt=["copenhagen-side-plank-short"], prereq={"allOf": [[vt("side-plank", 4)]]})
 strength("copenhagen-side-plank-short", "Short-Lever Copenhagen Side Plank (per side)", "side-plank", ["CORE_ANTI_LATERAL"], ["CORE"], "HOLD", "floor",
-         ["Lie on your side, forearm on the floor, the top knee (not the foot) resting on a stable chair seat.", "Lift the hips so the body forms a line from the head to the knee; the lower leg hangs free or tucks.", "Hold, then switch sides. This short lever comes before the long one."],
+         ["Lie on your side, forearm on the floor, the top knee (not the foot) resting on a stable chair, bench, or box.", "Lift the hips so the body forms a line from the head to the knee; the lower leg hangs free or tucks.", "Hold, then switch sides. This short lever comes before the long one."],
          ["Straight line", "Hips high", "Knee on the seat"],
-         hold_tiers([5, 8, 12, 16, 20]), [S_OG, S_RR], CORE_ST, eq=CHAIR_STABLE, unilateral=True, rank=35, nxt=["copenhagen-side-plank"], prereq={"allOf": [[vt("side-plank-leg-raise", 4)]]},
+         hold_tiers([5, 8, 12, 16, 20]), [S_OG, S_RR], CORE_ST, eq=COPENHAGEN_EQ, unilateral=True, rank=35, nxt=["copenhagen-side-plank"], prereq={"allOf": [[vt("side-plank-leg-raise", 4)]]},
          cautions=(CAUTION_STRENGTH, "Stop on groin or inner-thigh pain; build up slowly; check that the chair is stable."))
 strength("copenhagen-side-plank", "Copenhagen Side Plank (long lever, per side)", "side-plank", ["CORE_ANTI_LATERAL"], ["CORE"], "HOLD", "floor",
-         ["Lie on your side, forearm on the floor, top leg resting on a stable chair seat.", "Lift the hips so the body forms a line; the lower leg hangs free or tucks.", "Hold, then switch sides."],
+         ["Lie on your side, forearm on the floor, top leg resting on a stable chair, bench, or box.", "Lift the hips so the body forms a line; the lower leg hangs free or tucks.", "Hold, then switch sides."],
          ["Straight line", "Hips high"],
-         hold_tiers([5, 8, 12, 16, 20]), [S_OG, S_GB], CORE_ST, eq=CHAIR_STABLE, unilateral=True, rank=40, prereq={"allOf": [[vt("copenhagen-side-plank-short", 4)]]},
+         hold_tiers([5, 8, 12, 16, 20]), [S_OG, S_GB], CORE_ST, eq=COPENHAGEN_EQ, unilateral=True, rank=40, prereq={"allOf": [[vt("copenhagen-side-plank-short", 4)]]},
          cautions=(CAUTION_STRENGTH, "Stop on groin or inner-thigh pain; build up slowly."))
 
 # kettlebell hinge: deadlift -> single-leg RDL -> swing (ballistic: only after the two before)
@@ -696,7 +699,7 @@ strength("single-leg-deadlift", "Single-Leg Deadlift (per side)", "rdl", ["HINGE
          ["Stand on one leg with a soft knee; hold a wall or chair with a fingertip if you need balance.", "Hinge forward, the free leg reaching straight behind you and the back flat.",
           "Return to standing by squeezing the glute. Do all reps on one side, then switch."],
          ["Hips square", "Flat back", "Free leg in line with the body"],
-         reps_tiers([4, 5, 6, 7, 8]), RR, HAM_ST, unilateral=True, rank=20, nxt=["nordic-negative-banded", "slide-negative"], prereq={"allOf": [[vt("rdl-bodyweight", 4)]]})
+         reps_tiers([5, 6, 8, 10, 12]), RR, HAM_ST, unilateral=True, rank=20, nxt=["nordic-negative-banded", "slide-negative"], prereq={"allOf": [[vt("rdl-bodyweight", 4)]]})
 NORDIC_NOTE = "Anchor the heels under something sturdy (a sofa or heavy furniture); the anchor point is about a fist away from the ankles. Pad the knees with a mat."
 COUCH_WARNING = "Couch anchor: check that the sofa is heavy, cannot slide or tip, and that the heels cannot slip out from under it. A partner holding the ankles also works. Keep the volume low: two or three sets of a few reps; the hamstrings need days to recover."
 NORDIC_BAND = "Band from the bar: loop a resistance band over the pull-up bar (or another high, sturdy anchor), hold it in both hands in front of you so it lifts you as you lower; a thicker band helps more, a thinner one less."
@@ -764,11 +767,11 @@ strength("reverse-hyperextension", "Reverse Hyperextension", "reverse-hyper", ["
          cautions=(CAUTION_STRENGTH, "Check that the table or counter is stable. Stop on any pinching in the lower back; arch raises (Arch Hold) are the floor alternative."))
 strength("plank-shoulder-tap", "Plank Shoulder Taps", "plank-tap", ["CORE_ANTI_EXTENSION"], ["CORE"], "REPS", "floor",
          ["Start in a high plank, hands under the shoulders, feet a little wider than hip width.", "Lift one hand and tap the opposite shoulder without letting the hips rock.",
-          "Put it back and tap with the other hand. Each tap counts as one rep."],
+          "Put it back and tap with the other hand. Alternate sides; the number shown counts each side."],
          ["Hips stay level", "Feet wider for balance", "Slow taps"],
          reps_tiers([5, 6, 7, 8, 10]), RR, CORE_ST, rank=25, prereq={"allOf": [[vt("plank", 2)]]})
 strength("walking-lunge", "Walking Lunge", "lunge", ["LUNGE"], ["LOWER_BODY"], "REPS", "standing",
-         ["Step forward into a lunge until both knees are bent at about a right angle.", "Push through the front foot and bring the back foot forward into the next step.", "Keep the chest up; each step counts as one rep."],
+         ["Step forward into a lunge until both knees are bent at about a right angle.", "Push through the front foot and bring the back foot forward into the next step.", "Keep the chest up; alternate legs, and the number shown counts each side."],
          ["Chest up", "Front knee over the foot", "Controlled steps"],
          reps_tiers([6, 8, 10, 12, 16]), RR, LOW, rank=15, prereq={"allOf": [[vt("squat-air", 3)]]})
 

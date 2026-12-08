@@ -1111,3 +1111,29 @@ Tests: added `Release96T03PushupAndTargetsTest` (4 tests); updated `StarterCatal
 NOT done: `:domain:wasmJsNodeTest` blocked by sandbox npm 403.
 
 Choices not in the plan: lowered `pushup-one-arm-elevated` `difficultyRank` from 57 to 53 so family-sorted pickers match the new main-path order.
+
+
+### 9.6 T04 · Catalog content fixes (catalog review) · 2026-12-08
+
+Worked through `work/reviews/2026-12-08-catalog.md` Part 6 top-15 and per-route tables in `tools/gen_starter_catalog.py`, `tools/progression_routes.py`, and `tools/gen_r8_catalog.py`:
+- **Default-pool routes:**
+  - `row`: added `OR rings` to `inverted-row-bent-knees`, `inverted-row`, `inverted-row-wide`, `inverted-row-feet-elevated`, and `archer-row`; aligned `archer-row` instruction with `SPLIT` (finish all reps on one side, then switch).
+  - `calf`: fixed all 4 bent-knee alternate endurance ladders (`[20..40]`, `[15..35]`, `[15..25]`, `[10..20]`); replaced the step/no-step AND prerequisite walls on `calf-raise-single` and `calf-raise-single-loaded` with OR groups; fixed `calf-raise-step` rank to 15.
+  - `anti-extension`: replaced sliders prerequisite wall on `rollout-knees` with `body-saw:L3 OR plank-long-lever:L4`; dropped `mat` from `rollout-negative`; fixed `rollout-ramp` instruction to standing wall-stop/ramp (`[4,5,6,8,10]`); aligned `plank-shoulder-tap` instruction with `ALTERNATING`; lowered `plank-contralateral` holds to `[10,15,20,25,30]` s/side.
+  - `hanging-legraise`: made `hanging-knee-raise` M1 (no prerequisite), demoted `knee-raise-supported` (`dip-support` only) to ALT@1, anchored `hanging-windshield-wiper` at `toes-to-bar` and `hanging-knee-raise-twisting` at `hanging-knee-raise`, added `high-bar` to hanging wipers.
+  - `floor-legraise` & `side-plank`: removed mismatched alternates (`crunch`, `sit-up`, `rower-situp`, `curl-up-mcgill` from `floor-legraise` and `floor-legraise-entry-level`; `bird-dog`, `bicycle-crunch`, `russian-twist`, `pallof-hold`, `pallof-press` from `side-plank` and `side-plank-core-variety`); moved `reverse-crunch` to ALT@`lying-bent-knee-raise`; fixed `curl-up-mcgill` to `[3,4,5,6,8]`; added `OR bench OR box` to Copenhagen side planks.
+  - `rdl-hinge`: bumped `single-leg-deadlift` to `[5,6,8,10,12]` and chained `rdl-hinge` mainPath into `nordic-negative-banded -> nordic-banded -> nordic-curl`.
+  - `extension`: differentiated `superman-hold` (arms by sides) from `arch-hold-y` (arms overhead in Y).
+  - `dip`: moved `dip-bench-bent-knee` and `dip-bench-feet-elevated` to `LIBRARY` (clearing LIBRARY `nextVariationIds`), promoted `dip-feet-supported` to ALT@`dip-support-hold`, fixed `dip-straight-bar` to `[2,3,5,6,8]`.
+  - `pushup` / `squat`: removed `wall` from `pushup-incline` (low raised surface cue, bodyweight-accessible), aligned `walking-lunge` instruction with `ALTERNATING`, raised `squat-assisted` to `[8,10,12,15,18]`.
+- **Typos, side flags, cues:** fixed `"arms arms"` / `"arms upper arms"` typos on all 5 `prone-i/t/y/l/w-raise`; flipped `skater-bound` and `jump-lateral` to `ALTERNATING`; fixed `ring-support-rto` unsafe `"set the rings wider"` cue and holds `[10..45]` s; dropped `mat` from `hspu-wall-deficit` and `pushup-kneeling-push-off`; added `high-bar` to `pullup-pullover` and `pullup-kip-swing`; added `OR rings` to `german-hang`; added band mention on `cuban-press`; lowered `wrist-pushup` (`[3..10]`) and `wrist-pushup-knees` (`[5..12]`). Confirmed `"belly to the wall"` on `hspu-wall-negative` is valid chest-to-wall technique and kept it unchanged.
+- **Order/hold fixes:** reordered `grip` (`towel -> twin-towel -> uneven -> one-arm -> uneven-towel -> one-arm-towel`, tapered one-arm holds); reordered `front-lever` (`one-leg` before `straddle`, tapered holds to `[2..10]` s, added `OR rings` on M1-M3); tapered `planche` holds (`planche-full [2,3,5,6,8]`); replaced 60 s unbroken `lsit` targets with realistic single-set holds (`<= 45 s` / `<= 30 s`), re-anchored `ring-l-sit` to `l-sit-floor`, moved `pullup-l-sit` to `pullup` SUPPORT with `l-sit-floor:L2`; reordered `back-bridge` (`bridge-back -> bridge-wall-walkdown -> bridge-wall-walkup -> bridge-closing -> bridge-stand-to-stand`, fixed `bridge-wall-walkdown` instruction and tiers).
+- **Plyo & conditioning:** eliminated all 22 flat `[1,2,3,3,3]` ladders (`[1,2,3,4,5]` max-intensity, `[2,3,4,5,6]` moderate plyo, updated EC push-up `maxRepsPerSet` to 5/6); converted 7 continuous cardio/agility drills (`four-square-hops`, `high-knees`, `butt-kicks`, `bear-crawl`, `crab-walk`, `lateral-shuffle`, `carioca`) to `HOLD [15,20,30,45,60]` s, `jump-rope` to `[20,30,50,75,100]` reps, and `shuttle-sprint` / `crouch-run` to `[2,3,4,5,6]` runs.
+
+Regenerated `content/starter/catalog.json`, `app/src/main/assets/catalog.json`, `docs/29-progression-routes.json`, and `docs/review/draft-numbers.md`.
+
+Tests: added `Release96T04CatalogFixesTest` (5 tests); updated `StarterCatalogTest`, `PreviewTopTextTest`, `SideModeTest`, and `SkillTreeTest` to match the reviewed catalog fixes. Ran `bash scripts/gen_catalog.sh`, `python3 tools/validate_content.py content/starter`, and `./gradlew :domain:jvmTest` (all 794 tests pass).
+
+NOT done: clip/pose re-renders (`german-hang`, `jefferson-curl`, `pushup-one-arm-negative` — need Mac Blender renders, out of scope for 9.6); `:domain:wasmJsNodeTest` blocked by sandbox npm 403.
+
+Choices not in the plan: kept `pushup-incline` bodyweight-accessible (`eq=[{}]`) with low-surface instruction cue (matching `pushup-incline-high`) so floor-only profiles without `chair` are not forced onto `bear-crawl`; kept `mountain-climber*` as `REPS` (required by `army-prt` fixed program) and kept 9.3 owner-reviewed `noneOnPurpose` side-mode decisions (`swimmer`, `pullup-commando`, `hanging-knee-raise-twisting`, `hanging-windshield-wiper-half`, `bounding-alternate`, `box-push-off-alternating`, `shoulder-roll`) intact.

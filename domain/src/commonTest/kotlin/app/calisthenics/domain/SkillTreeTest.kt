@@ -202,6 +202,6 @@ class SkillTreeTest {
         // the gates: power push-ups need a standard push-up, depth jumps need solid box jumps
         assertTrue(catalog.policyForVariation("pushup-pop-up")!!.prerequisiteRule!!.allOf.flatten().any { it.variationTierMet?.variationId == "pushup-standard" })
         assertTrue(catalog.policyForVariation("depth-jump")!!.prerequisiteRule!!.allOf.flatten().any { it.variationTierMet?.variationId == "box-jump" })
-        assertEquals(3, catalog.policyForVariation("pushup-clap")!!.maxRepsPerSet)
+        assertEquals(5, catalog.policyForVariation("pushup-clap")!!.maxRepsPerSet)
     }
 }
