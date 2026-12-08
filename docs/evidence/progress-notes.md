@@ -1076,3 +1076,19 @@ Tests: added `Release96T01PrerequisitesTest` (5 tests: side-plank L5 x3 handover
 NOT done: `:domain:wasmJsNodeTest` blocked by sandbox egress proxy (`403 Forbidden` on `registry.npmjs.org` for `@js-joda/timezone`).
 
 Choices not in the plan: for `front-lever-tuck` (a route entry step whose legacy gate referenced the alternate `inverted-row-wide` L4), kept `inverted-row-wide` alongside its main anchor `inverted-row` in an OR group rather than dropping horizontal-pull readiness completely.
+
+
+### 9.6 T02 · Today-only Preview edits expire (R3, R10, D8, D10) · 2026-12-08
+
+Added `PlanEdits.hasAnyEdits()` and `PreviewDraft.draftEpochDay` (default `0L`) plus `hasTodayEdits()`, `hasModeMetadata()`, `clearTodayEdits()`, and `expireTodayEdits(todayEpochDay)` in `domain`. Updated `PreviewDraftStore` (`data`) so:
+- `put` stamps `draftEpochDay = todayEpochDay` when today-only edits are present and clears/avoids saving completely empty drafts (no edits, no rest, no program, no mode metadata).
+- `get` expires all today-only edits (swaps, removed, added, stretch picks, round stretches, extra stretches, cool-down/warm-up/conditioning edits, rule, level overrides, rest, program) on a new day OR for legacy drafts with `draftEpochDay == 0L`, returning `null` if no mode metadata remains.
+- Added `clearTodayEdits(ctx, key, todayEpochDay)` called from `startPlan` (`TrainData.clearTodayDraftAfterStart`) so starting any workout clears all today-only Preview edits.
+
+Updated `PreviewScreen.kt`, `ProgramPreview.kt`, and `TrainScreen.kt` so opening Preview without edits does not write a draft, saved-routine edits are untouched by empty/mode-only drafts, `rememberTrainData(refresh)` reloads `routine` on refresh, and `SwapSheet` "Other types" honours the "Keep for next time" checkbox (`onPick(o.id, keep)`).
+
+Tests: added `Release96T02DraftExpiryTest` (5 domain tests), `PreviewDraftExpiryTest` (4 data tests), `PreviewScreenTest.swapOtherTypesHonoursKeepForNextTime`; updated `SettingsCompatibilityTest.aMixItUpIsForItsDayOnlyAndHandEditsStay` and `PreviewScreenTest.startingAMixedWorkoutUsesTheMixAndLeavesTheNextDraftUsual`. Ran `:domain:jvmTest`, `:data:testDebugUnitTest`, `:app:testDebugUnitTest` (318/323 pass; the 3 `QuestionnaireResetTest` Room SQLite cases fail with `Robolectric native runtime is not supported on Linux (aarch64)`, and `ProgressScreenTest.editModeSetsTheLevelByHandAndTheStarsFollow` passed on direct re-run), `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `convert_strings.py --check`, `validate_content.py content/starter`. Owner backup replay confirms all 3 legacy stuck swaps expire on load (`core2` -> `copenhagen-side-plank-short` L1, `ext-row` -> `inverted-row`, `push` unblocked).
+
+NOT done: `:domain:wasmJsNodeTest` / `:data:wasmJsNodeTest` blocked by sandbox npm 403; Room SQLite Robolectric tests unsupported on Linux aarch64.
+
+Choices not in the plan: `PreviewDraft` preserves `betweenSetMode` / `modeRevision` metadata separately from today-only edits (`hasModeMetadata()`) so existing Train/Preview between-set mode synchronization keeps working when today edits expire or clear on start.

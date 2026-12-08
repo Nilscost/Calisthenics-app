@@ -113,17 +113,24 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
     var addAfter by remember { mutableStateOf<Int?>(Int.MIN_VALUE) }   // MIN_VALUE = closed, -1 = at the start, else after that item
     var saveDialog by remember { mutableStateOf(false) }
     var savedNote by remember { mutableStateOf<String?>(null) }
+    val original = remember { mode.saved?.program ?: mode.base?.let(::programContentOf) }
     LaunchedEffect(content, preparationSeconds, betweenMode) {
-        val latest = PreviewDraftStore.get(ctx, key) ?: savedDraft ?: PreviewDraft(key)
-        PreviewDraftStore.put(ctx, latest.copy(program = content, preparationSeconds = preparationSeconds.coerceIn(1, 30)))
+        val hasProgramEdit = original != null && content != original
+        val latest = PreviewDraftStore.get(ctx, key)
+        if (!hasProgramEdit && latest == null) return@LaunchedEffect
+        if (!hasProgramEdit && latest != null) {
+            PreviewDraftStore.put(ctx, latest.clearTodayEdits().copy(preparationSeconds = preparationSeconds.coerceIn(1, 30)))
+            return@LaunchedEffect
+        }
+        val base = latest ?: savedDraft ?: PreviewDraft(key)
+        PreviewDraftStore.put(ctx, base.copy(program = content, preparationSeconds = preparationSeconds.coerceIn(1, 30)))
     }
     fun chooseBetween(mode: BetweenSetMode) {
-        val latest = PreviewDraftStore.get(ctx, key) ?: savedDraft ?: PreviewDraft(key, program = content, ruleDefaultVersion = 1)
+        val latest = PreviewDraftStore.get(ctx, key) ?: savedDraft ?: PreviewDraft(key, program = if (original != null && content != original) content else null, ruleDefaultVersion = 1)
         updateBetweenSetMode(ctx, TrainSettingsStore.load(ctx), latest, mode)
         betweenMode = mode
     }
     val names = remember(data) { data.catalog.variations.associate { it.id to it.name } }
-    val original = remember { mode.saved?.program ?: mode.base?.let(::programContentOf) }
     val result = remember(content, format, sets, betweenMode, preparationSeconds, profile) { buildProgramPlan(data.catalog, content, profile, betweenMode == BetweenSetMode.FLOW, sets, format, nowEpochMs(), betweenMode, preparationSeconds) }
     val plan = (result as? FixedProgramPlanResult.Ready)?.plan
     val live by SessionBus.state.collectAsState()

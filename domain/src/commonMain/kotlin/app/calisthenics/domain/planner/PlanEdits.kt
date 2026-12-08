@@ -58,6 +58,13 @@ data class PlanEdits(
     val mixEpochDay: Long = 0L,
 ) {
     fun isEmpty() = this == PlanEdits()
+    fun hasAnyEdits() =
+        swaps.isNotEmpty() || tierOverrides.isNotEmpty() || removed.isNotEmpty() || added.isNotEmpty() ||
+            stretchPicks.isNotEmpty() || extraStretches.isNotEmpty() || roundStretchPicks.isNotEmpty() ||
+            freeTargets.isNotEmpty() || rule != null || cooldownMinutes != null || cooldownStretches != null ||
+            cooldownRemoved.isNotEmpty() || cooldownAdded.isNotEmpty() || conditioningMinutes != null ||
+            conditioningRemoved.isNotEmpty() || warmupRemoved.isNotEmpty() || levelFiveTargets.isNotEmpty() ||
+            mixSwaps.isNotEmpty() || mixTaps != 0
     fun hasLevelOverrides() = tierOverrides.isNotEmpty() || levelFiveTargets.isNotEmpty() || freeTargets.isNotEmpty()
 }
 

@@ -62,21 +62,20 @@ class SettingsCompatibilityTest {
     }
 
     @Test fun draftKeyAndExplicitRuleSurviveAndUnrelatedKeyDoesNotLoad() {
-        val p = MemoryProvider(); val draft = PreviewDraft("general|-|-", edits = PlanEdits(rule = ProgressionRule(kind = RuleKind.REP_RANGE)), rest = mapOf("slot" to 73), ruleDefaultVersion = 1)
+        val p = MemoryProvider(); val draft = PreviewDraft("general|-|-", edits = PlanEdits(rule = ProgressionRule(kind = RuleKind.REP_RANGE)), rest = mapOf("slot" to 73), ruleDefaultVersion = 1, draftEpochDay = 20000)
         PreviewDraftStore.put(p, draft, 20000)
         assertEquals(draft, PreviewDraftStore.get(p, draft.key, 20000)); assertNull(PreviewDraftStore.get(p, "other", 20000))
         TrainSettingsStore.load(p, 20000)
         assertEquals(draft, PreviewDraftStore.get(p, draft.key, 20000))
     }
 
-    @Test fun aMixItUpIsForItsDayOnlyAndHandEditsStay() {   // 9.4 L4
+    @Test fun aMixItUpIsForItsDayOnlyAndHandEditsStay() {   // 9.6 D8/D10: all today-only edits expire on a new day
         val p = MemoryProvider()
         val edits = PlanEdits(swaps = mapOf("row" to "inverted-row", "side" to "superman-hold"), mixSwaps = mapOf("side" to "superman-hold"), mixTaps = 1, mixEpochDay = 20000)
-        val draft = PreviewDraft("general|-|-", edits = edits, ruleDefaultVersion = 1)
+        val draft = PreviewDraft("general|-|-", edits = edits, ruleDefaultVersion = 1, draftEpochDay = 20000)
         PreviewDraftStore.put(p, draft, 20000)
         assertEquals(draft, PreviewDraftStore.get(p, draft.key, 20000))
-        val next = PreviewDraftStore.get(p, draft.key, 20001)!!
-        assertEquals(PlanEdits(swaps = mapOf("row" to "inverted-row")), next.edits)
+        assertNull(PreviewDraftStore.get(p, draft.key, 20001))
     }
 
     @Test fun trainLegacyStringSetIsClearedAndVersionMarkersAreIdempotent() {

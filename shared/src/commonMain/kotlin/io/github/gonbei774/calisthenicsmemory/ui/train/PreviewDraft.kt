@@ -11,5 +11,6 @@ fun draftKey(s: TrainSettings) = app.calisthenics.domain.planner.draftKey(s)
 object PreviewDraftStore {
  fun get(ctx: PlatformContext, key: String) = app.calisthenics.data.settings.PreviewDraftStore.get(ctx.settingsProvider(), key, todayEpochDay())
  fun put(ctx: PlatformContext, draft: PreviewDraft) = app.calisthenics.data.settings.PreviewDraftStore.put(ctx.settingsProvider(), draft, todayEpochDay())
+ fun clearTodayEdits(ctx: PlatformContext, key: String) = app.calisthenics.data.settings.PreviewDraftStore.clearTodayEdits(ctx.settingsProvider(), key, todayEpochDay())
  fun clear(ctx: PlatformContext) = app.calisthenics.data.settings.PreviewDraftStore.clear(ctx.settingsProvider())
 }

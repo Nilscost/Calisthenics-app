@@ -281,7 +281,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
     // R8.1-T05 (F6): the edits made before survive going back to Train and returning; they belong to the objective
     val draftKey = remember { draftKey(stored) }
     // R7-T08 (D1): frozen when the Preview opens, so removing or adding an exercise here does not re-fill the list
-    val openingSettings = remember { withDefaultLength(data.catalog, resolved.routine, data.progress, profile, resolved.settings, edits = draft?.edits ?: resolved.edits) }
+    val openingSettings = remember { withDefaultLength(data.catalog, resolved.routine, data.progress, profile, resolved.settings, edits = draft?.takeIf { it.hasTodayEdits() }?.edits ?: resolved.edits) }
     // R8.1-T05 (F5): the set format and the number of sets are chosen here too; they are today's settings, so Train shows the same
     var format by remember { mutableStateOf(openingSettings.format) }
     var sets by remember { mutableStateOf(openingSettings.rounds) }
@@ -293,11 +293,20 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
     val settings = remember(format, sets, betweenMode, preparationSeconds, exerciseCount) { openingSettings.copy(format = format, rounds = sets, exercisesPerRound = exerciseCount, flow = betweenMode == BetweenSetMode.FLOW, stretchOn = betweenMode == BetweenSetMode.STRETCH, betweenSetMode = betweenMode, preparationSeconds = preparationSeconds) }
     // A Room progress refresh may replace TrainData while the Preview is open. Preserve the user's draft edits.
     var routine by remember { mutableStateOf(resolved.routine) }
-    var edits by remember { mutableStateOf(draft?.edits ?: resolved.edits) }
-    var restDurations by remember { mutableStateOf(selectedSaved?.restDurations.orEmpty() + draft?.rest.orEmpty()) }
+    val baseEdits = resolved.edits
+    val baseRest = selectedSaved?.restDurations.orEmpty()
+    var edits by remember { mutableStateOf(draft?.takeIf { it.hasTodayEdits() }?.edits ?: baseEdits) }
+    var restDurations by remember { mutableStateOf(baseRest + draft?.rest.orEmpty()) }
     LaunchedEffect(edits, restDurations, preparationSeconds, betweenMode, modeRevision) {
-        val latest = PreviewDraftStore.get(ctx, draftKey) ?: draft ?: PreviewDraft(draftKey)
-        PreviewDraftStore.put(ctx, latest.copy(edits = edits, rest = restDurations, preparationSeconds = preparationSeconds.coerceIn(1, 30), ruleDefaultVersion = 1))
+        val hasEdits = edits != baseEdits || restDurations != baseRest
+        val latest = PreviewDraftStore.get(ctx, draftKey)
+        if (!hasEdits && latest == null) return@LaunchedEffect
+        if (!hasEdits && latest != null) {
+            PreviewDraftStore.put(ctx, latest.clearTodayEdits().copy(preparationSeconds = preparationSeconds.coerceIn(1, 30), ruleDefaultVersion = 1))
+            return@LaunchedEffect
+        }
+        val base = latest ?: draft ?: PreviewDraft(draftKey)
+        PreviewDraftStore.put(ctx, base.copy(edits = edits, rest = restDurations, preparationSeconds = preparationSeconds.coerceIn(1, 30), ruleDefaultVersion = 1))
     }
     fun chooseBetween(mode: BetweenSetMode) {
         val latest = PreviewDraftStore.get(ctx, draftKey) ?: draft
@@ -718,7 +727,7 @@ private fun SwapSheet(family: List<ExerciseVariation>, others: List<Pair<app.cal
                     Column(groupMod.then(if (gi == 0) Modifier.bringIntoViewRequester(firstShown) else Modifier)) {
                         if (gi == 0) Text(stringResource(Res.string.preview_other_hint), Modifier.padding(horizontal = if (same) Spacing.m else 0.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         Caption(if (same) stringResource(Res.string.preview_same_family, tab.title) else tab.title, Modifier.padding(top = Spacing.s, start = if (same) Spacing.m else 0.dp).testTag(if (same) "swap_same_family_caption" else "swap_group_${tab.id}"))
-                        list.forEach { o -> SwapItem(o, catalog, false, onPick = { onPick(o.id, false) }, transparent = same) }
+                        list.forEach { o -> SwapItem(o, catalog, false, onPick = { onPick(o.id, keep) }, transparent = same) }
                     }
                 }
             }

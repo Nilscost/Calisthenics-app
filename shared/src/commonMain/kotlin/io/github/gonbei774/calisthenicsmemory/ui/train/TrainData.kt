@@ -45,7 +45,7 @@ fun loadCatalog(ctx: PlatformContext): Catalog = PersonalTargetStore.effective(c
 fun rememberTrainData(refresh: Int = 0): State<TrainData> {
     val ctx = currentPlatformContext()
     val catalog = remember(refresh) { loadCatalog(ctx) }
-    val routine = remember { RoutineStore.load(ctx) }
+    val routine = remember(refresh) { RoutineStore.load(ctx) }
     val data = remember { mutableStateOf(TrainData(catalog, routine, LevelStore.snapshot(catalog, LevelStore.load(ctx)))) }
     LaunchedEffect(refresh) {
         // History unreadable (or no SQLite, as in JVM UI tests) -> keep the self-assessed levels.
@@ -122,18 +122,18 @@ fun BetweenSetSelector(mode: BetweenSetMode, onModeChange: (BetweenSetMode) -> U
 
 /** Starts [plan] as a workout (one history snapshot per workout): used by the Train tab's START and by the Preview. */
 fun startPlan(ctx: PlatformContext, plan: app.calisthenics.domain.model.WorkoutPlan) {
-    dropMixAfterStart(ctx)
+    clearTodayDraftAfterStart(ctx)
     val p = plan.copy(id = newUuid())
     val json = kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(app.calisthenics.domain.model.WorkoutPlan.serializer(), p)
     io.github.gonbei774.calisthenicsmemory.ui.session.startWorkout(ctx, json, newUuid(), PrefsStore.load(ctx).audioEnabled)
 }
 
-/** 9.4 L4 (F7): a Mix it up is for this one workout; once it is started the saved draft is the usual plan again (a mix also expires with the day, see PreviewDraftStore). */
-fun dropMixAfterStart(ctx: PlatformContext) {
-    val draft = PreviewDraftStore.get(ctx, draftKey(TrainSettingsStore.load(ctx))) ?: return
-    if (draft.edits.mixSwaps.isEmpty() && draft.edits.mixTaps == 0) return
-    PreviewDraftStore.put(ctx, draft.copy(edits = draft.edits.withoutMix()))
+/** 9.6 (D8, D10): all today-only Preview edits clear when a workout starts (and expire on a new day). */
+fun clearTodayDraftAfterStart(ctx: PlatformContext) {
+    PreviewDraftStore.clearTodayEdits(ctx, draftKey(TrainSettingsStore.load(ctx)))
 }
+
+fun dropMixAfterStart(ctx: PlatformContext) = clearTodayDraftAfterStart(ctx)
 
 /** V22: the ready-made routines (built for the selected equipment profile) followed by the person's saved ones. */
 fun routinesFor(ctx: PlatformContext, catalog: Catalog): List<app.calisthenics.domain.routine.SavedRoutine> =

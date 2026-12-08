@@ -123,7 +123,7 @@ fun TrainScreen(
     val resolved = remember(currentSettings, data, saved) { resolveTrain(ctx, data.routine, currentSettings, data.catalog) }
     // R8.1-T05/T08: what was changed in the Preview belongs to the objective and also applies when the workout is started from here
     val programMode = remember(currentSettings, data, saved, draft) { resolveProgramMode(ctx, data.catalog, currentSettings, draft) }
-    val editsNow = effectivePlanEdits(draft?.edits ?: resolved.edits, currentModeRevision)
+    val editsNow = effectivePlanEdits(draft?.takeIf { it.hasTodayEdits() }?.edits ?: resolved.edits, currentModeRevision)
     // R7-T08 (D1): the default number of exercises per round (30 minutes at least) unless the person set one
     val eff = remember(resolved, data, profile, editsNow) { withDefaultLength(data.catalog, resolved.routine, data.progress, profile, resolved.settings, edits = editsNow) }
     val result: PlanResult = remember(eff, resolved, data, profile, editsNow, programMode, trainStrings) {

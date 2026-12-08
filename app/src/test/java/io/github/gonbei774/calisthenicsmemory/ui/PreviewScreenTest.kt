@@ -523,8 +523,18 @@ class PreviewScreenTest {
         val plan = Json { ignoreUnknownKeys = true }.decodeFromString(WorkoutPlan.serializer(), shadowOf(app).nextStartedService!!.getStringExtra(WorkoutSessionService.EXTRA_PLAN)!!)
         val catalog = io.github.gonbei774.calisthenicsmemory.ui.train.loadCatalog(app)
         assertEquals(mixedIds, plan.blocks.filter { it.type == BlockType.WORK }.mapNotNull { it.variationId }.distinct().mapNotNull { catalog.variation(it)?.name }.toSet().intersect(mixedIds))
-        val draft = io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)!!
-        assertTrue("the next workout is the usual plan again", draft.edits.mixSwaps.isEmpty() && draft.edits.swaps.isEmpty() && draft.edits.mixTaps == 0)
+        val draft = io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)
+        assertTrue("the next workout is the usual plan again", draft == null || (draft.edits.mixSwaps.isEmpty() && draft.edits.swaps.isEmpty() && draft.edits.mixTaps == 0))
+    }
+
+    @Test fun swapOtherTypesHonoursKeepForNextTime() {
+        show(); rule.waitForIdle()
+        openSwap("hinge")
+        rule.onNodeWithTag("swap_keep").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.onNodeWithTag("swap_other_types").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithTag("swap_option_kettlebell-deadlift").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        val saved = io.github.gonbei774.calisthenicsmemory.ui.screens.RoutineStore.load(app)
+        assertEquals("kettlebell-deadlift", saved.slots.first { it.id == "hinge" }.preferredVariationId)
     }
 
     @Test fun startLaunchesTheServiceWithAFreshPlanId() {
