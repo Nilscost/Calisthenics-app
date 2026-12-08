@@ -138,7 +138,10 @@ fun TrainScreen(
     val running = live?.takeIf { !it.isTerminal } != null   // a workout is running: START would be ignored by the service, so the button opens it
     // an emptied workout keeps its Preview reachable (add an exercise or undo); START stays off
     val emptied = plan == null && editsNow.removed.isNotEmpty()
-    val minutes = plan?.plannedDurationSeconds?.let { (it + 30) / 60 }
+    val minutes = plan?.let {
+        val secs = if (programMode != null) it.plannedDurationSeconds else estimateDurationSeconds(it, data.progress.sessionPace)
+        (secs + 30) / 60
+    }
 
     // Doc 17 §2.1: choices only; START WORKOUT and Workout preview stay at the bottom.
     Scaffold(

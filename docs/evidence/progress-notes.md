@@ -1204,3 +1204,35 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Choices not in the plan:**
   - Kept the rotating hips slot id as `"hinge"` (matching `StarterRoutine`) rather than `"hips"` so existing saved `RoutineStore` `"Keep for next time"` swaps and onboarding answers on `"hinge"` remain backwards-compatible.
   - On equipment profiles with no pull-up bar and no kettlebell/dumbbell (e.g., `travel`, `bare`), `pull` falls back to the `row` route (`towel-door-row`/`row-band`) and omits the duplicate `row` slot (8 distinct exercises) rather than picking a `prone-y-raise` prehab drill that conflicts with `push2` (`hspu`/`dip`) via `sharesLogicalRoute`.
+
+
+### 9.6 T08 · Time estimate from history (R9, D9) · 2026-12-08
+
+- **Changed:**
+  - `domain/.../planner/DurationEstimate.kt`: added pure `SessionPace`, `SessionTimingSample`, `baseRepBlockSeconds`, `computeSessionPace`, `estimateBlocksDurationSeconds`, and `estimateDurationSeconds(plan, pace)`.
+    - Cold-start rep work: `max(15, reps * (2 if alternating else 1) * 3.5 + 8)` s (timed mode keeps `block.durationSeconds` as-is); holds and non-work blocks (`PASSIVE_RECOVERY`, `STRETCH`, `TRANSITION`, `WARMUP`, `COOLDOWN`) use `block.durationSeconds` (`1.0×`). Live `block.durationSeconds` timer caps are never shortened.
+    - Personal calibration from the last 10 completed workouts with `wallSeconds >= 600` (10 min) and `wallSeconds <= 2 * plannedDurationSeconds`: Bayesian-shrunk `repFactor = (sumActualRep + 3600) / (sumBaseRep + 3600)` clamped to `[0.40, 1.80]`, `otherFactor = (sumActualOther + 4500) / (sumPlannedOther + 4500)` clamped to `[0.70, 1.25]`.
+  - `domain/.../progression/ProgressionEngine.kt`: added `ProgressSnapshot.sessionPace: SessionPace = SessionPace.DEFAULT`.
+  - `domain/.../planner/TrainPlan.kt`: `defaultExercisesPerRound` uses `estimateDurationSeconds(r.plan, progress.sessionPace)` instead of raw `plannedDurationSeconds`.
+  - `data/.../history/ProgressLoader.kt`: computes `sessionPace` during the single session scan (also removing the duplicate `dao.blockResults(s.sessionId)` read).
+  - `shared/.../TrainScreen.kt` & `PreviewScreen.kt`: display estimated minutes from `estimateDurationSeconds` / `estimateBlocksDurationSeconds` (Train keeps authored `plannedDurationSeconds` for fixed programs).
+- **Owner backup backtest (last 10 completed workouts >= 10 min, strictly causal expanding window):**
+  - `2026-11-12`: actual `45.1m`, est `42.5m` (`-2.6m`), raw `60.3m`
+  - `2026-11-14`: actual `37.5m`, est `37.7m` (`+0.2m`), raw `53.8m`
+  - `2026-11-16`: actual `43.4m`, est `44.7m` (`+1.3m`), raw `67.0m`
+  - `2026-11-18`: actual `42.0m`, est `41.6m` (`-0.4m`), raw `61.2m`
+  - `2026-11-20`: actual `40.7m`, est `45.9m` (`+5.2m`), raw `67.2m`
+  - `2026-11-23`: actual `45.2m`, est `43.9m` (`-1.4m`), raw `62.6m`
+  - `2026-11-25`: actual `47.6m`, est `45.4m` (`-2.1m`), raw `64.0m`
+  - `2026-11-27`: actual `46.6m`, est `45.7m` (`-0.9m`), raw `64.4m`
+  - `2026-11-30`: actual `46.9m`, est `47.8m` (`+0.9m`), raw `72.0m`
+  - `2026-12-07`: actual `46.6m`, est `47.9m` (`+1.4m`), raw `66.6m`
+  - **Last-10 MAE: `1.62 min`** (vs raw timer cap **`19.76 min`**); current pace (`n=10`): `repFactor = 0.820`, `otherFactor = 0.988`. Owner's next Session B (8 exercises): timer cap `60m 10s`, estimated real time `40m 25s` (`40 min`).
+- **Tests:**
+  - Added `Release96T08TimeEstimateTest.kt` (4 tests: cold-start formula & alternating & timed & untouched block caps, synthetic 10-session pace calibration + outlier filtering, factor clamping, `defaultExercisesPerRound` pace sensitivity) and `ProgressLoaderPaceTest.kt` (verifies `sessionPace` loading and single `blockResults` read per session).
+  - Updated `SessionLengthTest` and `FirstWorkoutAnswersTest` 30..45 min window checks to assert `estimateDurationSeconds`.
+  - Verified: `:domain:jvmTest` (all 802 pass), `:data:testDebugUnitTest` (all pass), `:app:testDebugUnitTest` (`TrainScreenTest` + `PreviewScreenTest`: all 81 pass), `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`.
+- **NOT done:** `:domain:wasmJsNodeTest` / `:data:wasmJsNodeTest` blocked by sandbox npm 403.
+- **Choices not in the plan:**
+  - Fixed catalog programs on Train keep their authored `plannedDurationSeconds` so Train, the objective dropdown summary, and `ProgramPreview` stay consistent.
+  - `ProgressLoader` collects completed-workout timing samples across all history even prior to a questionnaire `levelResetAtMs`, since physical lifting tempo is unaffected by a level reset.

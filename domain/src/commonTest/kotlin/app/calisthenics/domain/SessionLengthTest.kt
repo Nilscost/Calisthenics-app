@@ -85,7 +85,8 @@ class SessionLengthTest {
             val p = (buildTrainPlan(catalog, customBase, none, profile, eff) as PlanResult.Ready).plan
             val n = exercisesPerRoundOf(p)
             val mandatory = customBase.slots.count { !it.optional }
-            assertTrue("rounds=$rounds: ${p.plannedDurationSeconds / 60} min with $n exercises", p.plannedDurationSeconds in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS || n == mandatory)
+            val est = estimateDurationSeconds(p)
+            assertTrue("rounds=$rounds: ${est / 60} min with $n exercises", est in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS || n == mandatory)
         }
     }
 
@@ -96,16 +97,16 @@ class SessionLengthTest {
         val n = defaultExercisesPerRound(catalog, customBase, none, profile, s)!!
         assertEquals(mandatory, n)
         val p = (buildTrainPlan(catalog, customBase, none, profile, s.copy(exercisesPerRound = n)) as PlanResult.Ready).plan
-        assertTrue(p.plannedDurationSeconds > MAX_SESSION_SECONDS)
+        assertTrue(estimateDurationSeconds(p) > MAX_SESSION_SECONDS)
     }
 
     @Test fun theLargestCountInsideTheWindowWinsAndTheStepperCanGoHigher() {
         val customBase = StarterRoutine.routine.copy(id = "custom-length-test")
         val s = TrainSettings(goalId = "general", rounds = 3)
         val n = defaultExercisesPerRound(catalog, customBase, none, profile, s)!!
-        fun minutes(count: Int) = (buildTrainPlan(catalog, customBase, none, profile, s.copy(exercisesPerRound = count)) as PlanResult.Ready).plan.plannedDurationSeconds
-        assertTrue(minutes(n) in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
-        if (n < maxExercisesPerRound(catalog, customBase, setOf(StrengthFocus.FULL_BODY), profile, none)) assertTrue("one more is over 45 min", minutes(n + 1) > MAX_SESSION_SECONDS)
+        fun estimated(count: Int) = estimateDurationSeconds((buildTrainPlan(catalog, customBase, none, profile, s.copy(exercisesPerRound = count)) as PlanResult.Ready).plan)
+        assertTrue(estimated(n) in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
+        if (n < maxExercisesPerRound(catalog, customBase, setOf(StrengthFocus.FULL_BODY), profile, none)) assertTrue("one more is over 45 min", estimated(n + 1) > MAX_SESSION_SECONDS)
         val plusOne = (buildTrainPlan(catalog, customBase, none, profile, s.copy(exercisesPerRound = n + 1)) as PlanResult.Ready).plan
         assertEquals(n + 1, exercisesPerRoundOf(plusOne).coerceAtMost(n + 1))   // an explicit count is respected
     }

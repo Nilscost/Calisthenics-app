@@ -127,12 +127,12 @@ fun defaultExercisesPerRound(
     val stretchBetween = s.effectiveBetweenSetMode() == BetweenSetMode.STRETCH
     val top = maxExercisesPerRound(catalog, routine, focus, profile, progress, stretchBetween)
     fun build(n: Int) = planFor(catalog, baseRoutine, progress, profile, s, swaps, 0L, 0, prefs, edits, n)
-    val lengths = mutableListOf<Pair<Int, Int>>()   // count to planned seconds
+    val lengths = mutableListOf<Pair<Int, Int>>()   // count to estimated seconds (9.6 D9)
     for (n in fewest..maxOf(base, top)) {
         val r = build(n)
         if (r !is PlanResult.Ready) break   // a filler the planner cannot place: keep the counts before it
         val held = exercisesPerRoundOf(r.plan)   // what the plan really holds: the planner may leave a requested slot out
-        if (lengths.none { it.first == held }) lengths += held to r.plan.plannedDurationSeconds
+        if (lengths.none { it.first == held }) lengths += held to estimateDurationSeconds(r.plan, progress.sessionPace)
     }
     if (lengths.isEmpty()) return base
     lengths.filter { it.second in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS }.maxByOrNull { it.first }?.let { return it.first }

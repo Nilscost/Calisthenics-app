@@ -138,14 +138,16 @@ class FirstWorkoutAnswersTest {
             val progress = ProgressionEngine(catalog).replay(emptyList(), levels.map { selfAssessmentFor(it.variationId, it.storedTier) })
             val settings = withDefaultLength(catalog, routine, progress, profile, TrainSettings(goalId = "general", profileId = profile.id, rounds = rounds))
             val p = (buildTrainPlan(catalog, routine, progress, profile, settings) as PlanResult.Ready).plan
-            assertTrue("${profile.id} rounds=$rounds case=$i: ${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
+            val est = estimateDurationSeconds(p, progress.sessionPace)
+            assertTrue("${profile.id} rounds=$rounds case=$i: ${est / 60} min", est in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
         }
     }
 
     @Test fun skillGoalsAreInTheWindowWheneverThePoolAllows() {
         for (goal in listOf("front-lever", "muscle-up", "planche", "hspu", "handstand", "l-sit", "one-arm-pushup")) for (profile in listOf(home, bar)) {
             val p = first(emptyMap(), profile, goal).plan
-            assertTrue("$goal ${profile.id}: ${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
+            val est = estimateDurationSeconds(p)
+            assertTrue("$goal ${profile.id}: ${est / 60} min", est in MIN_SESSION_SECONDS..MAX_SESSION_SECONDS)
         }
     }
 
@@ -156,7 +158,8 @@ class FirstWorkoutAnswersTest {
         val routine = routineFromLevels(catalog, StarterRoutine.routine, levels)
         val settings = withDefaultLength(catalog, routine, progress, home, TrainSettings(goalId = "hspu"))
         val p = (buildTrainPlan(catalog, routine, progress, home, settings) as PlanResult.Ready).plan
-        assertTrue("${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds <= MAX_SESSION_SECONDS)
+        val est = estimateDurationSeconds(p, progress.sessionPace)
+        assertTrue("${est / 60} min", est <= MAX_SESSION_SECONDS)
     }
 
     // ---- 3. no pull equipment: floor back work, not a push ----

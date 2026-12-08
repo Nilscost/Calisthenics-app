@@ -5,6 +5,8 @@ import app.calisthenics.domain.feedback.*
 import app.calisthenics.domain.feedback.FeedbackRow as DomainFeedbackRow
 import app.calisthenics.domain.model.Catalog
 import app.calisthenics.domain.model.WorkoutPlan
+import app.calisthenics.domain.planner.SessionTimingSample
+import app.calisthenics.domain.planner.computeSessionPace
 import app.calisthenics.domain.progression.*
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
@@ -17,17 +19,24 @@ object ProgressLoader {
     /** [excludeSessionId]: replay as if that session had not happened (the end screen compares the progress before and after a session). */
     suspend fun load(dao: HistoryRepository, catalog: Catalog, zone: TimeZone, resetAtMs: Long, actions: List<UserAction>, autoProgression: Boolean, excludeSessionId: String? = null): ProgressSnapshot {
         val evidence = mutableListOf<SessionEvidence>()
+        val timingSamples = mutableListOf<SessionTimingSample>()
         val lastNumbers = mutableMapOf<String, List<Int>>()   // V21: per exercise, the numbers of the last session (unlogged sets count as these)
         for (s in dao.sessions().sortedBy { it.startedAtEpochMs }) {
-            if (s.startedAtEpochMs < resetAtMs) continue
             if (s.sessionId == excludeSessionId) continue
             if (s.status != "COMPLETED" && s.status != "PARTIAL_FINISHED") continue
             val plan = dao.plan(s.planId)?.let { try { json.decodeFromString(WorkoutPlan.serializer(), it.planJson) } catch (_: Exception) { null } } ?: continue
-            val exec = dao.blockResults(s.sessionId).associate { r ->
+            val blockRows = dao.blockResults(s.sessionId)
+            // 9.6 D9: collect completed-workout timing samples across history (even before a level reset) for personal pace calibration
+            if (s.status == "COMPLETED" && s.endedAtEpochMs != null && s.endedAtEpochMs > s.startedAtEpochMs) {
+                val wallSec = ((s.endedAtEpochMs - s.startedAtEpochMs) / 1000L).toInt()
+                timingSamples += SessionTimingSample(plan, wallSec, blockRows.associate { it.blockId to it.actualSeconds })
+            }
+            if (s.startedAtEpochMs < resetAtMs) continue
+            val exec = blockRows.associate { r ->
                 r.blockId to when (r.outcome) { "MET" -> Execution.COMPLETED; "PARTIAL" -> Execution.PARTIAL; "SKIPPED" -> Execution.SKIPPED; else -> Execution.NOT_STARTED }
             }
             // V04a: per-round corrections (feedback revisions with a blockId) are applied by the domain; the original per-round numbers are the block results.
-            val achieved = dao.blockResults(s.sessionId).filter { it.outcome == "MET" || it.outcome == "PARTIAL" }.associate { it.blockId to it.achievedValue }
+            val achieved = blockRows.filter { it.outcome == "MET" || it.outcome == "PARTIAL" }.associate { it.blockId to it.achievedValue }
             val fbRows = dao.feedbackForSession(s.sessionId).map { f ->
                 DomainFeedbackRow(f.variationId, f.blockId, f.revision, runCatching { Rating.valueOf(f.rating) }.getOrNull(), f.discomfort, f.actualReps, f.actualHoldSeconds)
             }
@@ -76,5 +85,6 @@ object ProgressLoader {
                 })
         }
         return ProgressionEngine(catalog).replay(evidence, actions, autoProgression)
+            .copy(sessionPace = computeSessionPace(timingSamples))
     }
 }

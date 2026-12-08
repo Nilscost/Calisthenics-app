@@ -392,7 +392,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                     }
                     val set = 1
                     Text(
-                        stringResource(Res.string.preview_header, io.github.gonbei774.calisthenicsmemory.ui.components.countText(Res.plurals.count_rounds, p.rounds), (p.plannedDurationSeconds + 30) / 60, stringResource(if (p.timed) Res.string.style_timed else Res.string.style_reps)),
+                        stringResource(Res.string.preview_header, io.github.gonbei774.calisthenicsmemory.ui.components.countText(Res.plurals.count_rounds, p.rounds), (estimateDurationSeconds(p, data.progress.sessionPace) + 30) / 60, stringResource(if (p.timed) Res.string.style_timed else Res.string.style_reps)),
                         style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("preview_header"),
                     )
                     generalSessionSummary(p, data.catalog)?.let { summary ->
@@ -485,7 +485,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                         }
                     }
                     // R7.2-T01 (F1): one round view for all sets (the edits apply to every set), no set tabs; the full timeline below lists every set
-                    Text(stringResource(Res.string.preview_all_sets, (p.blocks.filter { it.roundIndex == set }.sumOf { it.durationSeconds } + 30) / 60), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("all_sets_header").padding(top = Spacing.xs))
+                    Text(stringResource(Res.string.preview_all_sets, (estimateBlocksDurationSeconds(p.blocks.filter { it.roundIndex == set }, p.timed, data.progress.sessionPace) + 30) / 60), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("all_sets_header").padding(top = Spacing.xs))
                     Caption(stringResource(Res.string.preview_applies_to_all))
                     AddButton({ addAfter = null }, Modifier.align(Alignment.End).testTag("add_start"))
                     circuitOf(p, set).forEachIndexed { i, e -> Tile(i, e, set, "", null, false) }

@@ -162,6 +162,8 @@ data class ProgressSnapshot(
     val lastAnyWorkoutDay: Int? = null,
     /** 9.6 D5: chronological completed workout ordinal (1..K) when each variation was last trained. */
     val lastSessionOrdByVariation: Map<String, Int> = emptyMap(),
+    /** 9.6 D9: personal pace factors calibrated from the last 10 completed workouts (>= 10 min). */
+    val sessionPace: app.calisthenics.domain.planner.SessionPace = app.calisthenics.domain.planner.SessionPace.DEFAULT,
 ) {
     fun tierFor(variationId: String): Int? = variations[variationId]?.tier
     fun holdFor(familyId: String): FamilyHold? = holds[familyId]
