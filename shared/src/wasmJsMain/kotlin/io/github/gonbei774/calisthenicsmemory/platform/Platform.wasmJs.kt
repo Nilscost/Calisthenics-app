@@ -32,7 +32,7 @@ actual fun PlatformContext.readCatalogText(): String =
 
 actual fun PlatformContext.readPrivacyText(): String = PlatformContext.privacyMarkdown ?: ""
 
-actual fun PlatformContext.appVersionName(): String = "web"
+actual fun PlatformContext.appVersionName(): String = "0.12.6-r9"
 
 @JsFun("() => performance.now()")
 private external fun performanceNow(): Double

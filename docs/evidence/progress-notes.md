@@ -1277,3 +1277,45 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
   - Verified: `:app:testDebugUnitTest` (`HistorySettingsTest`, `AccessibilityTest`, `FontScaleReachTest`, `PreviewScreenTest`, `TrainScreenTest`), `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `convert_strings.py --check`.
 - **NOT done:** nothing skipped for T10.
 - **Choices not in the plan:** kept the Reps/Timed segmented switch inside the `setsCard` directly under the rounds stepper so it stays next to rounds at both normal and enlarged font scales without adding a separate card.
+
+
+### 9.6 T11 · Release candidate 0.12.6-r9 (code 25) · 2026-12-08
+
+- **Changed:**
+  - `app/build.gradle.kts`: bumped `versionCode` `24 -> 25`, `versionName` `"0.12.5-r9" -> "0.12.6-r9"`.
+  - `shared/src/wasmJsMain/kotlin/io/github/gonbei774/calisthenicsmemory/platform/Platform.wasmJs.kt`: updated `appVersionName()` from `"web"` to `"0.12.6-r9"`.
+  - `STATUS.md`: added Release 9.6 section at top with full owner phone checklist covering D1–D11 (including conditional setup instructions for the 14-day break check, fresh-install backup restore, and web PWA update).
+- **Android APK candidate:**
+  - Built with `:app:lintDebug :app:assembleDebug -Pcalisthenics.debugKeystore=/Users/nils/Documents/hermes/Apps/calisthenics/keys/calisthenics-debug.jks` (BUILD SUCCESSFUL) and copied to `/Users/nils/Documents/hermes/Apps/calisthenics/builds/Calisthenics-9.6.apk` (`28,033,749` bytes).
+  - `aapt2 dump badging`: `package: name='app.calisthenics.personal' versionCode='25' versionName='0.12.6-r9'`.
+  - `apksigner verify --print-certs`: `CN=Calisthenics Debug, O=Personal, C=CH`, SHA-256 `8638d15f7e5327d0a4f3197dad470e70b1425dfcb00a6bfc4bbcdc96a63bd940` — identical to `Calisthenics-9.5.apk`.
+- **Verification (`scripts/verify.sh` & individual suites):**
+  - Passed:
+    - `:domain:jvmTest`: 803/803 passed (616/616 domain baseline preserved).
+    - `:data:testDebugUnitTest`: 24/24 passed.
+    - `:app:testDebugUnitTest`: 318/323 passed (290/290 app baseline test names present).
+    - `:shared:compileKotlinWasmJs` and `:web:compileKotlinWasmJs`: passed.
+    - `:app:lintDebug` and `:app:assembleDebug`: passed.
+    - `tools/convert_strings.py --check` (`634 resources`), `tools/validate_content.py content/starter`, `tools/check_migration_sql.py` (`9/9`): passed.
+  - Pending Mac/CI (sandbox environment blockers, not code failures):
+    - `scripts/verify.sh` exits 1 at `:kotlinWasmNpmInstall` (`npm error code E403 - GET https://registry.npmjs.org/@js-joda/timezone/-/timezone-2.23.0.tgz`), which blocks `:domain:wasmJsNodeTest`, `:data:wasmJsNodeTest`, `:web:wasmJsBrowserDistribution`, `tools/check_kmp_test_parity.py`, and `tools/browser-tests/web-pwa-test.cjs` in this sandbox.
+    - 5 Room-backed Robolectric tests (3 in `QuestionnaireResetTest`, 2 in `ProgressScreenTest`) fail on Linux aarch64 with `Robolectric native runtime is not supported on Linux (aarch64)` (also causing `tools/check_app_test_preservation.py` to reject nonzero failure count until re-run on Mac/x86_64).
+- **Final owner backup replay (with 9.6 code, 9 exercises / Pairs):**
+  - **Next workout (1) — Session B** (timer cap `64m 39s`, estimated `44m 51s` / `45 min`; with saved `exPerRound=8`, drops `extra` and estimates `40m 25s` / `40 min` vs `60m 10s` cap):
+    - Top line: `Session B: Pike Push-Up, Romanian Deadlift (bodyweight), Hanging Knee Raise, Pallof Press (per side), Superman Hold.`
+    - Notes: `[ROTATION] Swapped in today: Chin-Up (for Pull-Up).` (zero `"Back after 2 weeks"` notes).
+    - Pair 1: `pull` = `chinup-full` (Chin-Up) L3 `5 reps` · `squat` = `split-squat` (Split Squat per side) L5 `12 reps`
+    - Pair 2: `push2` = `pike-pushup` (Pike Push-Up) L3 `8 reps` · `hinge` = `rdl-bodyweight` (Romanian Deadlift) L1 `8 reps`
+    - Pair 3: `row` = `inverted-row` (Inverted Row) L4 `6 reps` · `push` = `pushup-one-arm-elevated` (Hands-Elevated One-Arm Push-Up per side) L1 `3 reps`
+    - Pair 4: `core` = `hanging-knee-raise` (Hanging Knee Raise) L1 `8 reps` · `core2` = `pallof-press` (Pallof Press per side) L3 `10 reps`
+    - Pair 5: `extra` = `superman-hold` (Superman Hold) L4 `25s hold`
+  - **Following workout (2) — Session A** (timer cap `66m 27s`, estimated `47m 5s` / `47 min`):
+    - Top line: `Session A: Dip, Single-Leg Glute Bridge (per side), Long-Lever (RKC) Plank, Short-Lever Copenhagen Side Plank (per side), Calf Raise.`
+    - Notes: `[ROTATION] Swapped in today: Deep Step-Up (chair height) (for Bulgarian Split Squat (per side)).`, `[INFO] New: Short-Lever Copenhagen Side Plank (per side), now that you finished Side Plank (per side).` (zero `"Back after 2 weeks"` notes).
+    - Pair 1: `pull` = `pullup-full` (Pull-Up) L3 `6 reps` · `squat` = `step-up-deep` (Deep Step-Up) L1 `5 reps`
+    - Pair 2: `push2` = `dip-parallel` (Dip) L4 `9 reps` · `hinge` = `bridge-single-leg` (Single-Leg Glute Bridge per side) L5 `12 reps`
+    - Pair 3: `row` = `inverted-row` (Inverted Row) L4 `6 reps` · `push` = `pushup-one-arm-elevated` (Hands-Elevated One-Arm Push-Up per side) L1 `3 reps`
+    - Pair 4: `core` = `plank-long-lever` (Long-Lever RKC Plank) L5 `45s hold` · `core2` = `copenhagen-side-plank-short` (Short-Lever Copenhagen Side Plank per side) L1 `5s hold`
+    - Pair 5: `extra` = `calf-raise` (Calf Raise) L3 `31 reps`
+- **NOT done:** `:web:wasmJsBrowserDistribution` production web bundle and Playwright PWA check (pending Mac/CI due to sandbox npm 403); no git push and no live deployment per handoff rules.
+- **Choices not in the plan:** also updated `shared/src/wasmJsMain/.../Platform.wasmJs.kt` `appVersionName()` to `"0.12.6-r9"` so the web Settings footer displays the exact release version alongside Android.
