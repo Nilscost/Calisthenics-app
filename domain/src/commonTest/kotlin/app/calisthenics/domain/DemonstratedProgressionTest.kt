@@ -297,9 +297,10 @@ class DemonstratedProgressionTest {
     }
 
     @Test fun adoptionAndConsolidationUseAnInclusiveFourteenCalendarDayWindow() {
+        // 9.6 D6: window expanded to 28 calendar days (days 1, 15, 28 advance; 1, 15, 29 do not).
         val p = plan(3)
         val actual = List(3) { policy.tier(3).target.value }
-        assertEquals(3, replay(evidence(p, 1, actual), evidence(p, 8, actual), evidence(p, 15, actual)).tier)
-        assertEquals(4, replay(evidence(p, 1, actual), evidence(p, 8, actual), evidence(p, 14, actual)).tier)
+        assertEquals(3, replay(evidence(p, 1, actual), evidence(p, 15, actual), evidence(p, 29, actual)).tier)
+        assertEquals(4, replay(evidence(p, 1, actual), evidence(p, 15, actual), evidence(p, 28, actual)).tier)
     }
 }

@@ -962,6 +962,44 @@ def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
         if vid in by_pol:
             by_pol[vid].pop("mainSuccessorId", None)
             by_pol[vid].pop("nextVariationIds", None)
+    # 9.6 T06 (D2): flag hard full-bodyweight REPS exercises with pace = SLOW_STEP.
+    slow_step_ids = {
+        # Pull-up family & muscle-ups
+        "pullup-full", "chinup-full", "pullup-chest-to-bar", "pullup-sternum",
+        "pullup-commando", "pullup-archer", "pullup-typewriter", "pullup-uneven",
+        "pullup-l-sit", "pullup-one-arm-assisted", "pullup-one-arm-negative", "pullup-one-arm",
+        "muscle-up-negative", "muscle-up-bar", "ring-muscle-up-negative", "ring-muscle-up",
+        "weighted-pullup",
+        # Dips
+        "dip-parallel", "dip-straight-bar", "ring-dip", "ring-dip-l", "ring-dip-rto",
+        "dip-l-sit", "dip-forward-lean", "dip-russian", "dip-korean", "weighted-dip",
+        # One-arm push-up steps & hard ring push-ups
+        "pushup-archer", "pushup-one-arm-elevated", "pushup-half-one-arm",
+        "pushup-one-arm-negative", "pushup-one-arm", "pushup-one-arm-straight-body",
+        "ring-pushup-rto-archer", "ring-pppu-40", "ring-pppu-60",
+        # HSPU
+        "pike-pushup-elevated", "hspu-wall-negative", "hspu-wall",
+        "hspu-wall-deficit", "hspu-free-head", "hspu-free",
+        # Pistol & shrimp squats
+        "squat-pistol-assisted", "squat-pistol-box", "squat-pistol-counterbalance",
+        "squat-pistol-negative", "squat-pistol-elevated", "squat-pistol",
+        "squat-shrimp", "squat-shrimp-intermediate", "squat-shrimp-advanced",
+        "squat-shrimp-two-hand", "squat-shrimp-deficit",
+        # Nordic
+        "nordic-negative-banded", "nordic-banded", "nordic-curl",
+        # Archer / one-arm / front-lever rows
+        "archer-row", "row-one-arm-straddle", "row-one-arm",
+        "front-lever-row-tuck", "front-lever-row-adv-tuck", "front-lever-row-straddle",
+        "front-lever-row-hang", "front-lever-row",
+        # Dragon flag & hard rollouts / toes-to-bar
+        "dragon-flag-negative", "dragon-flag",
+        "rollout-negative", "rollout-standing", "rollout-one-arm", "toes-to-bar",
+    }
+    for vid in slow_step_ids:
+        pol = by_pol.get(vid)
+        if pol and pol.get("tiers") and pol["tiers"][0]["target"]["type"] == "REPS":
+            pol["pace"] = "SLOW_STEP"
+
 
 
 def _routine(routine: dict[str, Any]) -> dict[str, Any]:

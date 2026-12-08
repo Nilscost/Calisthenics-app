@@ -24,10 +24,10 @@ class ProgressionEngineTest {
         assertEquals(1, p.earnedStars().let { if (p.baselineTier == 2) 1 else it }.coerceAtLeast(1))
     }
 
-    // R8.1-T04 (F4, owner decision 2026-10-17): was "days 0 2 6 do not advance" (needed a 7-day span); three sessions in 14 days advance now
+    // R8.1-T04 / 9.6 D6: three sessions in 28 calendar days advance; spread >= 28 days does not
     @Test fun `days 0 2 6 are three sessions in one 14-day window and advance`() {
         assertEquals(3, engine.replay(listOf(ev(0), ev(2), ev(6)), listOf(start)).tierFor(V))
-        assertEquals(2, engine.replay(listOf(ev(0), ev(7), ev(14)), listOf(start)).tierFor(V))   // once a week is too slow for the window
+        assertEquals(2, engine.replay(listOf(ev(0), ev(14), ev(28)), listOf(start)).tierFor(V))   // 28 days apart is outside the 28-day window
     }
 
     @Test fun `no advancement from calendar passage alone`() {

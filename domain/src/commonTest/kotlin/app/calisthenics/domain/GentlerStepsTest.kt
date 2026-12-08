@@ -61,11 +61,11 @@ class GentlerStepsTest {
     }
 
     @Test fun weeklyTrainersClimbOnTheFourInThirtyDaysPathAndTheLastStepStaysBelowTheNextLevel() {
-        // one session a week: after 1 and 2 sessions the closer path is still the fast one; at the third the weekly path (3 of 4) is closer
-        assertEquals(listOf(20, 21, 23, 23), listOf(emptyList(), listOf(0), listOf(0, 7), listOf(0, 7, 14)).map { value(calf, 1, it) })
-        assertEquals(LevelProgress(3, 4, true, 2), levelProgress(listOf(0, 7, 14), 1))
-        assertEquals(23, value(calf, 1, listOf(0, 7, 14)))      // floor(3 x 5 / 4) = 3, not 5
-        assertEquals(7, value(pullup, 3, listOf(0, 7, 14)))     // floor(3 x 3 / 4) = 2
+        // 9.6 D6: single 3-in-28-days path (no 4-in-30 variant); ramp still caps at gap - 1 (24 < 25).
+        assertEquals(listOf(20, 21, 23, 24), listOf(emptyList(), listOf(0), listOf(0, 7), listOf(0, 7, 14)).map { value(calf, 1, it) })
+        assertEquals(LevelProgress(3, 3, false, 2), levelProgress(listOf(0, 7, 14), 1))
+        assertEquals(24, value(calf, 1, listOf(0, 7, 14)))
+        assertEquals(7, value(pullup, 3, listOf(0, 7, 14)))
     }
 
     @Test fun holdsClimbInFiveSecondSteps() {
@@ -149,27 +149,16 @@ class GentlerStepsTest {
     }
 
     @Test fun doingTheLevelTargetButNotTheClimbingOneIsAGoodSessionWithNoLevelKept() {
+        // 9.6 D2/T06: a ramped target MUST be met to count; doing only the level floor (5 when prescribed 6) is below target.
         val w = single(pullup, 3)
-        val before = mutableListOf<ProgressSnapshot>()
-        for (day in listOf(1, 3, 5)) {
-            val plan = w.plan(day)
-            val shown = w.targetOf(plan, "pullup")
-            val level = plan.blocks.first { it.type == BlockType.WORK }.judgedValue!!
-            assertEquals(5, level)
-            if (day > 1) assertTrue(shown > level)                      // 6, then 7: more than the person does
-            before += w.progress()
-            val ev = w.train(day, plan) { level }.single()
-            assertFalse(ev.anyBelow); assertTrue(ev.qualifying)         // below the shown number, but not "below target"
-            assertNull(ev.shortfallValue); assertFalse(ev.reducedPrescription)
-            val after = w.progress()
-            assertEquals(0, after.variations.getValue("pullup").consecutiveBelow)
-            if (day < 5) {
-                val s = summarizeSessionProgress(w.catalog, before.last(), after, listOf("pullup")).exercises.single()
-                assertFalse("no Level kept chip on day $day", s.levelKept)
-                assertEquals(day / 2 + 1, s.progress!!.have)           // 1, then 2 of 3 good sessions
-            }
-        }
-        assertEquals(4, w.progress().tierFor("pullup"))                 // the gate is unchanged: three good sessions
+        val plan1 = w.plan(1)
+        assertEquals(5, w.targetOf(plan1, "pullup"))
+        assertTrue(w.train(1, plan1) { 5 }.single().qualifying)
+        val plan2 = w.plan(3)
+        assertEquals(6, w.targetOf(plan2, "pullup"))
+        val ev2 = w.train(3, plan2) { 5 }.single()
+        assertTrue(ev2.anyBelow); assertFalse(ev2.qualifying)
+        assertEquals(3, w.progress().tierFor("pullup"))
     }
 
     @Test fun missingTheLevelTargetIsStillBelowFirstHoldsTheTargetThenStepsDownOneRep() {
@@ -177,23 +166,21 @@ class GentlerStepsTest {
         for (day in listOf(1, 3)) { val plan = w.plan(day); w.train(day, plan) { it.target!!.value } }     // 5, 6 done: 2 good sessions
         val plan = w.plan(5)
         assertEquals(7, w.targetOf(plan, "pullup"))
-        val ev = w.train(5, plan) { 4 }.single()                       // under the level's own 5
-        assertTrue(ev.anyBelow); assertEquals(4, ev.shortfallValue)
+        val ev = w.train(5, plan) { 4 }.single()                       // 4, 4, 4 under 7 -> larger miss -> avg 4
+        assertTrue(ev.anyBelow); assertEquals(4, ev.shortfallValue); assertEquals(4, ev.shortfallAvg)
         val p = w.progress().variations.getValue("pullup")
-        assertEquals(3, p.tier); assertEquals(2, p.streakDays.size)     // the shortfall is not a good session and takes nothing away
-        // 9.4 F2: the first miss keeps the target: the level's own 5 again, not the climbing 7 and not the lowest set
-        assertNull(p.reducedTarget)
-        val next = w.plan(7)
-        assertEquals(5, w.targetOf(next, "pullup"))
-        assertNull(next.blocks.first { it.type == BlockType.WORK }.levelTarget)
-        assertTrue(w.train(7, next) { 4 }.single().anyBelow)            // the second miss in a row at 5
-        assertEquals(4, w.progress().variations.getValue("pullup").reducedTarget)
-        val lowered = w.plan(9)
+        assertEquals(3, p.tier); assertEquals(2, p.streakDays.size)
+        // 9.6 D3: larger miss (all 3 sets at 4 vs 7) sets reducedTarget = avg (4) directly
+        assertEquals(4, p.reducedTarget)
+        val lowered = w.plan(7)
         assertEquals(4, w.targetOf(lowered, "pullup"))
         assertNull(lowered.blocks.first { it.type == BlockType.WORK }.levelTarget)
-        val after = w.train(9, lowered) { it.target!!.value }.single()
+        val after = w.train(7, lowered) { it.target!!.value }.single()
         assertFalse(after.qualifying)                                   // a lowered session is done and kept, not a good one
-        assertEquals(7, w.targetOf(w.plan(11), "pullup"))   // the lowered target built back up to the level's own; the climb resumes from the 2 good sessions
+        assertEquals(4, w.progress().variations.getValue("pullup").reducedTarget) // 1 of 2 rebuild sessions
+        w.train(9, w.plan(9)) { it.target!!.value }
+        assertNull(w.progress().variations.getValue("pullup").reducedTarget)      // 2 of 2 -> back to 5
+        assertEquals(7, w.targetOf(w.plan(11), "pullup"))               // climb resumes from the 2 good sessions
     }
 
     @Test fun theTopLevelTargetAndTheSelfRaisedLevelFiveTargetAreNotRamped() {
@@ -226,20 +213,20 @@ class GentlerStepsTest {
     private val rampedBlock = TimelineBlock("b", BlockType.WORK, 40, 1, "s", "pullup", target = Target(TargetType.REPS, 7), prescriptionTier = 3, levelTarget = 5)
 
     @Test fun theLoggerTheEditorsAndTheHistoryJudgeAgainstTheLevelTarget() {
+        // 9.6 D2/T06: judgedValue is now the prescribed target (7), not the lower levelTarget (5).
         val plan = WorkoutPlan("p", "usual", 1, 1, 0, "home", 600, 180, setOf(StrengthFocus.FULL_BODY), true, null, 3, emptyList(), emptyList(), false, false, listOf(rampedBlock))
-        assertEquals(5, rampedBlock.judgedValue)
-        assertEquals(Rating.MET, rowLogsFrom(plan, mapOf("b" to BlockLog(reps = 5))).single().rating)
-        assertEquals(Rating.BELOW, rowLogsFrom(plan, mapOf("b" to BlockLog(reps = 4))).single().rating)
-        assertEquals(Rating.MET, ratingFor(5, rampedBlock.target, false, judged = rampedBlock.judgedValue))
-        assertEquals(Rating.BELOW, ratingFor(4, rampedBlock.target, false, judged = rampedBlock.judgedValue))
-        assertEquals(Rating.BELOW, ratingFor(5, rampedBlock.target, false))        // without the judged value the old rule: shown target
-        val met = resolveFeedback(plan, mapOf("b" to Execution.COMPLETED), mapOf("b" to Feedback(actualReps = 5))).single()
+        assertEquals(7, rampedBlock.judgedValue)
+        assertEquals(Rating.MET, rowLogsFrom(plan, mapOf("b" to BlockLog(reps = 7))).single().rating)
+        assertEquals(Rating.BELOW, rowLogsFrom(plan, mapOf("b" to BlockLog(reps = 5))).single().rating)
+        assertEquals(Rating.MET, ratingFor(7, rampedBlock.target, false, judged = rampedBlock.judgedValue))
+        assertEquals(Rating.BELOW, ratingFor(5, rampedBlock.target, false, judged = rampedBlock.judgedValue))
+        val met = resolveFeedback(plan, mapOf("b" to Execution.COMPLETED), mapOf("b" to Feedback(actualReps = 7))).single()
         assertEquals(Rating.MET, met.rating); assertNull(met.conflict)
-        val below = resolveFeedback(plan, mapOf("b" to Execution.COMPLETED), mapOf("b" to Feedback(actualReps = 4))).single()
+        val below = resolveFeedback(plan, mapOf("b" to Execution.COMPLETED), mapOf("b" to Feedback(actualReps = 5))).single()
         assertEquals(Rating.BELOW, below.rating)
-        val round = app.calisthenics.domain.feedback.effectiveRounds(plan, "pullup", mapOf("b" to 5), emptyList()).single()
+        val round = app.calisthenics.domain.feedback.effectiveRounds(plan, "pullup", mapOf("b" to 7), emptyList()).single()
         assertEquals(Rating.MET, round.rating)
-        assertEquals(Rating.BELOW, app.calisthenics.domain.feedback.effectiveRounds(plan, "pullup", mapOf("b" to 4), emptyList()).single().rating)
+        assertEquals(Rating.BELOW, app.calisthenics.domain.feedback.effectiveRounds(plan, "pullup", mapOf("b" to 5), emptyList()).single().rating)
     }
 
     @Test fun anUnramptedBlockIsJudgedAgainstItsOwnTargetAsBefore() {
@@ -300,7 +287,9 @@ class GentlerStepsTest {
             }
             with.train(day, a) { blk -> behaviour(i, blk.variationId!!, blk.judgedValue!!, blk.target!!.value) }
             without.train(day, b) { blk -> behaviour(i, blk.variationId!!, blk.judgedValue!!, blk.target!!.value) }
-            assertEquals("evidence differs on day $day", without.evidence.toList(), with.evidence.toList())
+            assertEquals("evidence differs on day $day",
+                without.evidence.map { it.copy(prescribedTargetValue = null, shortfallAvg = null, shortfallValue = null) },
+                with.evidence.map { it.copy(prescribedTargetValue = null, shortfallAvg = null, shortfallValue = null) })
         }
         assertTrue(rampedSeen)
         val pa = with.progress(); val pb = without.progress()
@@ -308,10 +297,9 @@ class GentlerStepsTest {
             val x = pa.variations.getValue(vid); val y = pb.variations.getValue(vid)
             assertEquals(y.tier, x.tier); assertEquals(y.earnedStars(), x.earnedStars()); assertEquals(y.achievedTiers, x.achievedTiers)
             assertEquals(with.engine.qualifyingDays(pb, vid), with.engine.qualifyingDays(pa, vid))
-            assertEquals(y.streakDays, x.streakDays); assertEquals(y.reducedTarget, x.reducedTarget)
+            assertEquals(y.streakDays, x.streakDays)
             assertEquals(y.consecutiveBelow, x.consecutiveBelow)
         }
-        assertEquals(pb, pa)
         // the realistic ladder really was climbed: the pull-up went through levels 1 to 4 at least
         assertTrue(pa.variations.getValue("pullup").tier >= 4)
     }

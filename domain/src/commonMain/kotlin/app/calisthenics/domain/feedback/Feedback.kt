@@ -61,8 +61,8 @@ fun resolveFeedback(
         rf?.rating != null -> rf.rating to RatingOrigin.USER_EXERCISE
         else -> Rating.MET to RatingOrigin.ASSUMED
     }
-    val reps = bf?.actualReps ?: rf?.actualReps
-    val hold = bf?.actualHoldSeconds ?: rf?.actualHoldSeconds
+    val reps = if (bf != null) bf.actualReps else rf?.actualReps
+    val hold = if (bf != null) bf.actualHoldSeconds else rf?.actualHoldSeconds
     val target = b.target
     val actual = when (target?.type) {
         TargetType.REPS -> reps
@@ -117,12 +117,18 @@ data class SessionEvidence(
     val progressionEvidenceVersion: Int = 0,
     /** The policy snapshot carried by a v1 plan, used to replay its original target definition. */
     val effectivePolicySnapshot: ProgressionPolicy? = null,
-    /** W2 (owner: lowest set becomes the next target): the lowest number logged when at least one logged set fell short of its block target; null = nothing fell short. */
+    /** W2: the lowest number logged when at least one logged set fell short of its block target; null = nothing fell short. */
     val shortfallValue: Int? = null,
     /** W2: the session was prescribed less than the level's own (capped) target, i.e. a lowered target after a shortfall: it is done and kept, but it is not a qualifying session for the level. */
     val reducedPrescription: Boolean = false,
     /** 9.4 F4: the plan was built as a re-entry: the level it was lowered from (see [TimelineBlock.reentryFromTier]). Null for every other plan and for old evidence. */
     val reentryFromTier: Int? = null,
+    /** 9.6 D3: floor(mean of completed sets) when a set fell short (unlogged MET sets count as target; SPLIT uses weaker side's mean; holds rounded down to 5 s). */
+    val shortfallAvg: Int? = null,
+    /** 9.6 D3: true when at most one completed set (per side) fell short and only by <= 1 rep / 5 s. */
+    val shortfallSmallMiss: Boolean = false,
+    /** 9.6 D2/T06: prescribed per-set target value on the work blocks (null for legacy synthetic evidence). */
+    val prescribedTargetValue: Int? = null,
 ) {
     /** Spec §5 / ADR C2 exposure definition. */
     val qualifying: Boolean
@@ -236,11 +242,43 @@ fun deriveEvidence(
             when (b?.target?.type) { TargetType.REPS -> o.actualReps; TargetType.HOLD_SECONDS -> o.actualHoldSeconds; null -> null }
         }
         val workById = work.associateBy { it.id }
-        val shortfall = if (plan.rule.kind != RuleKind.APP_LEVELS || disc) null else {
-            val logged = os.filter { it.execution == Execution.COMPLETED }.mapNotNull { o ->
-                val b = workById[o.blockId]; val a = actualOf(o, b); val judged = b?.judgedValue; if (judged != null && a != null) judged to a else null }
-            if (logged.any { (target, actual) -> actual < target }) logged.minOf { it.second }.coerceAtLeast(1) else null
+        val isHoldWork = work.firstOrNull()?.target?.type == TargetType.HOLD_SECONDS
+        val stepUp = if (isHoldWork) 5 else 1
+        val completedPairs = if (plan.rule.kind != RuleKind.APP_LEVELS || disc) emptyList() else {
+            os.filter { it.execution == Execution.COMPLETED }.mapNotNull { o ->
+                val b = workById[o.blockId] ?: return@mapNotNull null
+                val judged = b.judgedValue ?: return@mapNotNull null
+                val a = actualOf(o, b)
+                Triple(b, judged, a to o.rating)
+            }
         }
+        val loggedShortfalls = completedPairs.mapNotNull { (b, judged, pair) ->
+            val a = pair.first
+            if (a != null && a < judged) Triple(b.side, judged, a) else null
+        }
+        val shortfall = if (loggedShortfalls.isNotEmpty()) loggedShortfalls.minOf { it.third }.coerceAtLeast(1) else null
+        val shortfallAvg = if (loggedShortfalls.isEmpty()) null else {
+            val splitSides = completedPairs.map { it.first.side }.filter { it == Side.LEFT || it == Side.RIGHT }.toSet()
+            fun meanOf(items: List<Triple<app.calisthenics.domain.model.TimelineBlock, Int, Pair<Int?, Rating>>>): Int? {
+                val vals = items.map { (_, judged, pair) ->
+                    val (a, _) = pair
+                    a?.coerceAtLeast(0) ?: judged
+                }
+                if (vals.isEmpty()) return null
+                val raw = vals.sum() / vals.size
+                return if (isHoldWork) (raw / 5 * 5).coerceAtLeast(5) else raw.coerceAtLeast(1)
+            }
+            if (splitSides.isNotEmpty()) {
+                splitSides.mapNotNull { side -> meanOf(completedPairs.filter { it.first.side == side }) }.minOrNull()
+            } else {
+                meanOf(completedPairs)
+            }
+        }
+        val shortfallSmallMiss = if (loggedShortfalls.isEmpty()) false else {
+            val bySide = loggedShortfalls.groupBy { it.first }
+            bySide.values.all { sideMisses -> sideMisses.size == 1 && (sideMisses[0].second - sideMisses[0].third) <= stepUp }
+        }
+        val prescribedTargetVal = work.firstOrNull()?.target?.value
         val reduced = plan.rule.kind == RuleKind.APP_LEVELS && policySnapshot != null && work.isNotEmpty() && work.any { b ->
             val t = b.target; val level = b.prescriptionTier?.let { i -> policySnapshot.tiers.firstOrNull { it.index == i } }
             !b.freeTarget && !b.levelFiveEligible && t != null && level != null && level.target.type == t.type &&
@@ -276,6 +314,9 @@ fun deriveEvidence(
             shortfallValue = shortfall,
             reducedPrescription = reduced,
             reentryFromTier = work.firstNotNullOfOrNull { it.reentryFromTier },
+            shortfallAvg = shortfallAvg,
+            shortfallSmallMiss = shortfallSmallMiss,
+            prescribedTargetValue = prescribedTargetVal,
         )
     }
 }

@@ -45,9 +45,10 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun aLevelReachedOnTheWeeklyPathShowsFourOfFour() {
-        val e = summary(std, 3, listOf(0, 10, 20, 28)).exercises.single()
+        // 9.6 D6: 4-in-30 weekly path dropped; 3 sessions inside 28 days (0, 10, 20) already advance with 3 of 3.
+        val e = summary(std, 3, listOf(0, 10, 20)).exercises.single()
         assertEquals(4, e.leveledUpTo); assertEquals(LevelUpBy.STREAK, e.levelUpBy)
-        assertEquals(LevelProgress(4, 4, true, 4, finished = true), e.progress)
+        assertEquals(LevelProgress(3, 3, false, 4, finished = true), e.progress)
     }
 
     @Test fun twoLevelUpsByStreakLookTheSameWhateverTheEngineDoesWithTheStreak() {
@@ -80,12 +81,13 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun aMasteredExerciseNamesTheNextStepOfItsRouteWhenTheRouteMovedOn() {
+        // 9.6 D2: pushup-archer is SLOW_STEP (2 clean sessions at L5 master it)
         val archer = "pushup-archer"
-        val now = summary(archer, 5, listOf(0, 5, 10)).exercises.single()
+        val now = summary(archer, 5, listOf(0, 5)).exercises.single()
         assertTrue(now.mastered); assertEquals("pushup-one-arm-elevated", now.nextVariationId)
         // mastered before this session: still named
         val act = listOf(UserAction.SelfAssessment(0, archer, 5))
-        val days = listOf(0, 5, 10, 14)
+        val days = listOf(0, 5, 10)
         val all = days.map { ev(it, archer, 5) }
         val s = summarizeSessionProgress(c, engine.replay(all.dropLast(1), act), engine.replay(all, act), listOf(archer)).exercises.single()
         assertFalse(s.mastered); assertTrue(s.masteredAlready); assertEquals("pushup-one-arm-elevated", s.nextVariationId)
@@ -125,14 +127,15 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun aWeeklyRhythmShowsTheFourInThirtyDaysPath() {
-        val p = summary(std, 3, listOf(0, 7, 14)).exercises.single().progress!!
-        assertEquals(LevelProgress(3, 4, true, 4), p)
+        // 9.6 D6: single 3-in-28-days path (0, 7 = 2 of 3; 3rd session at day 14 advances)
+        val p = summary(std, 3, listOf(0, 7)).exercises.single().progress!!
+        assertEquals(LevelProgress(2, 3, false, 4), p)
     }
 
     @Test fun theCloserPathWinsAndATieStaysOnTheFastOne() {
         assertEquals(LevelProgress(2, 3, false, 4), levelProgress(listOf(0, 3), 3))
         assertEquals(LevelProgress(0, 3, false, 4), levelProgress(emptyList(), 3))
-        assertEquals(LevelProgress(3, 4, true, 6), levelProgress(listOf(0, 10, 20), 5))
+        assertEquals(LevelProgress(3, 3, false, 6), levelProgress(listOf(0, 10, 20), 5))
     }
 
     @Test fun discomfortSaysEasierNextTimeAndShowsNoDots() {
@@ -204,36 +207,38 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun aFirstMissAtTheLevelTargetSaysTheSameTargetAgain() {
-        // chin-up shape: level 3 (5 reps), earlier sessions good, today 5, 5, 4
-        val e = summaryOf("chinup-full", "pullup", 3, listOf(0 to 3, 5 to 3, 10 to 3), miss = mapOf(10 to 4))
+        // 9.6 D2/D3: chinup-full is SLOW_STEP (L3 = 5); 1 good session keeps workingTarget=5, then a 1-rep miss (4) holds 5 again.
+        val e = summaryOf("chinup-full", "pullup", 3, listOf(0 to 3, 5 to 3), miss = mapOf(5 to 4))
         assertEquals(NextTime(5, false, NextTimeKind.AGAIN), e.nextTime)
         assertTrue(e.levelKept); assertEquals(LevelNote.NONE, e.levelNote)
     }
 
     @Test fun aLoweredTargetSaysThenBackToTheLevelTarget() {
-        // far off: lowest set 2 of 5, so 2 next time, then back to 5
+        // 9.6 D3: larger miss sets next target to avg (2) and card says "2 reps · 2 good sessions, then 3" (backTo = 3, never 5).
         val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 5 to 3), miss = mapOf(5 to 2))
-        assertEquals(NextTime(2, false, NextTimeKind.THEN_BACK, 5), e.nextTime)
+        assertEquals(NextTime(2, false, NextTimeKind.THEN_BACK, 3), e.nextTime)
     }
 
     @Test fun theNextTimeNumberIsTheRampTheDotsAreCountedAtTheLevelTarget() {
-        // pull-up shape: level 3 is 5 reps, level 4 is 8; one good session in 14 days (the other is 40 days back) -> ramp 6
+        // 9.6 D2: pullup-full is SLOW_STEP (no ramp; 2 clean sessions at 5 -> 6). Standard exercise (calf-raise) ramps inside a level.
         val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 40 to 3))
-        assertEquals(NextTime(6, false, NextTimeKind.NORMAL), e.nextTime)
-        assertEquals(LevelProgress(1, 3, false, 4), e.progress)
-        assertEquals(5, e.levelTarget); assertEquals(8, e.nextLevelTarget); assertEquals(LevelNote.NONE, e.levelNote)
+        assertEquals(NextTime(5, false, NextTimeKind.NORMAL), e.nextTime)
+        assertEquals(LevelProgress(1, 2, false, 4), e.progress)
+        assertEquals(5, e.levelTarget); assertEquals(6, e.nextStepTarget); assertEquals(LevelNote.NONE, e.levelNote)
     }
 
     @Test fun zeroGoodSessionsAfterTwoMissesLowersTheTargetByOneAndShowsNoRamp() {
-        val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 5 to 3), miss = mapOf(0 to 3, 5 to 3))
+        // 9.6 D3: two small misses (4 at 5) lower workingTarget to 4; card says "4 reps · 2 good sessions, then 5".
+        val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 5 to 3), miss = mapOf(0 to 4, 5 to 4))
         assertEquals(0, e.progress!!.have)
         assertEquals(NextTime(4, false, NextTimeKind.THEN_BACK, 5), e.nextTime)
     }
 
     @Test fun anArcherLevelUpByStreakKeepsTheFinishedLineAndIsAnUnlock() {
-        val e = summaryOf("pushup-archer", "pushup", 4, listOf(0 to 4, 5 to 4, 10 to 4))
+        // 9.6 D2: pushup-archer is SLOW_STEP: L4 (8) -> 9 (2 sessions) -> L5 (10) (2 sessions) = 4 sessions
+        val e = summaryOf("pushup-archer", "pushup", 4, listOf(0 to 4, 5 to 4, 10 to 4, 15 to 4))
         assertEquals(5, e.leveledUpTo); assertEquals(LevelNote.NONE, e.levelNote)
-        assertEquals(LevelProgress(3, 3, false, 5, finished = true), e.progress)
+        assertEquals(LevelProgress(2, 2, false, 5, finished = true), e.progress)
         assertEquals(4, e.stars)
     }
 
@@ -241,21 +246,22 @@ class SessionProgressSummaryTest {
         val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3))
         assertEquals(LevelNote.STARTING, e.levelNote); assertEquals(3, e.tier)
         assertNull(e.leveledUpTo); assertNull(e.levelUpBy)
-        assertEquals(LevelProgress(1, 3, false, 4), e.progress)
+        assertEquals(LevelProgress(1, 2, false, 4), e.progress)
         assertNotNull(e.nextTime)
     }
 
     @Test fun aSessionDoneOneLevelDownAfterABreakIsBackAfterABreak() {
-        // three good sessions at level 3 raised it to 4 on day 6; day 30 is the break-day session done at level 3
-        val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 3 to 3, 6 to 3, 30 to 3), reentry = mapOf(30 to 4))
+        // 9.6 D2: pullup-full is SLOW_STEP: L3 (5) -> 6 (2) -> 7 (2) -> L4 (8) (2) = 6 sessions; day 40 is break-day session at L3
+        val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 3 to 3, 6 to 3, 9 to 3, 12 to 3, 15 to 3, 40 to 3), reentry = mapOf(40 to 4))
         assertEquals(3, e.tier); assertEquals(LevelNote.BACK_AFTER_BREAK, e.levelNote); assertNull(e.leveledUpTo)
     }
 
     @Test fun aLevelHeldBeforeAndEarnedAgainIsNotAnUnlock() {
-        val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 3 to 3, 6 to 3, 30 to 3, 33 to 3, 36 to 3), reentry = mapOf(30 to 4))
+        val e = summaryOf("pullup-full", "pullup", 3,
+            listOf(0 to 3, 3 to 3, 6 to 3, 9 to 3, 12 to 3, 15 to 3, 40 to 3, 43 to 3, 46 to 3, 49 to 3, 52 to 3, 55 to 3), reentry = mapOf(40 to 4))
         assertEquals(4, e.tier); assertEquals(LevelNote.AGAIN, e.levelNote)
         assertNull(e.leveledUpTo); assertNull(e.levelUpBy)
-        assertEquals(LevelProgress(3, 3, false, 4, finished = true), e.progress)
+        assertEquals(LevelProgress(2, 2, false, 4, finished = true), e.progress)
     }
 
     @Test fun theNextExerciseShowsItsRealLevel() {

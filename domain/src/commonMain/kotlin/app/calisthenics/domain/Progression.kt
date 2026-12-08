@@ -70,23 +70,22 @@ data class AdvancementInput(
     }
 }
 
-/** R8.1-T04 (F4, owner decision 2026-10-17): a level rises after this many qualifying sessions ... */
+/** R8.1-T04 / 9.6 D6: a level rises after this many qualifying sessions ... */
 const val LEVEL_UP_SESSIONS = 3
-/** ... that fall inside any rolling window of this many days (a window holds 14 calendar days, so the first and the last session are at most 13 days apart). */
-const val LEVEL_UP_WINDOW_DAYS = 14
-/** Slower path for once-a-week trainers (owner decision): this many qualifying sessions (distinct days) ... */
-const val LEVEL_UP_SLOW_SESSIONS = 4
-/** ... inside any rolling window of this many days (first and last at most 29 days apart). */
-const val LEVEL_UP_SLOW_WINDOW_DAYS = 30
+/** ... that fall inside any rolling window of this many days (28 calendar days: first and last at most 27 days apart). */
+const val LEVEL_UP_WINDOW_DAYS = 28
+/** 9.6 D2: clean sessions at the working target before +1 rep on SLOW_STEP exercises (single constant; owner may move to 3). */
+const val SLOW_STEP_SESSIONS = 2
+/** 9.6 D6: rolling window (calendar days) for SLOW_STEP clean sessions. */
+const val SLOW_STEP_WINDOW_DAYS = 35
+/** 9.6 D3: clean sessions at a lowered target before stepping back up by +1 rep / +5 s. */
+const val REBUILD_CONFIRM_SESSIONS = 2
 
 /**
- * Evaluate advancement under the owner decision of 2026-10-17 (R8.1-T04, F4), which supersedes ADR 0002 §C3 ("3 exposures spanning at
- * least 7 days, one advancement per 7 days, 7 days at the tier"):
- *  - a level rises after [LEVEL_UP_SESSIONS] qualifying sessions (distinct days) inside any rolling [LEVEL_UP_WINDOW_DAYS]-day window;
- *  - or, additively, [LEVEL_UP_SLOW_SESSIONS] qualifying sessions inside any rolling [LEVEL_UP_SLOW_WINDOW_DAYS]-day window (weekly cadence levels up after about a month);
+ * Evaluate advancement under Release 9.6 (D6):
+ *  - a level rises after [LEVEL_UP_SESSIONS] qualifying sessions (distinct days) inside any rolling [LEVEL_UP_WINDOW_DAYS]-day window (3 in 28 days);
  *  - sessions before the day the tier was enrolled do not count; a longer gap between sessions never costs anything already earned;
  *  - ABOVE ratings, extra rounds and same-day sessions never accelerate this (each day counts once).
- * [AdvancementInput.lastAutoAdvancementDay] is kept for callers but no longer limits the pace.
  */
 fun evaluateAdvancement(input: AdvancementInput): AdvancementResult {
     val p = input.policy
@@ -94,7 +93,7 @@ fun evaluateAdvancement(input: AdvancementInput): AdvancementResult {
 
     val days = input.exposures.filter { it.variationId == p.variationId && it.day >= input.enrolledAtDay }.map { it.day }.distinct().sorted()
     fun within(n: Int, window: Int) = (0..days.size - n).any { days[it + n - 1] - days[it] < window }
-    val inWindow = within(LEVEL_UP_SESSIONS, LEVEL_UP_WINDOW_DAYS) || within(LEVEL_UP_SLOW_SESSIONS, LEVEL_UP_SLOW_WINDOW_DAYS)
+    val inWindow = within(LEVEL_UP_SESSIONS, LEVEL_UP_WINDOW_DAYS)
     if (!inWindow) return AdvancementResult.NoChange
     return AdvancementResult.Advance(input.currentTier, next, days)
 }

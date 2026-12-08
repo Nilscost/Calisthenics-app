@@ -160,9 +160,9 @@ class EndScreenTest {
         val a = vids[0]; val b = vids[1]
         show(finished(), progressWith(
             ExerciseProgress(a, true, tier = 3, stars = 2, nextTime = NextTime(6, false)),
-            ExerciseProgress(b, true, tier = 3, stars = 2, nextTime = NextTime(4, false, NextTimeKind.THEN_BACK, 5))))
+            ExerciseProgress(b, true, tier = 3, stars = 2, nextTime = NextTime(6, false, NextTimeKind.THEN_BACK, 7))))
         rule.onNodeWithTag("end_next_time_$a").assertTextEquals("Next time: 6 reps")
-        rule.onNodeWithTag("end_next_time_$b").assertTextEquals("Next time: 4 reps, then back to 5")
+        rule.onNodeWithTag("end_next_time_$b").assertTextEquals("Next time: 6 reps · 2 good sessions, then 7")
     }
 
     @Test fun holdsSaySecondsInBothLines() {
@@ -179,10 +179,10 @@ class EndScreenTest {
         val a = vids[0]; val b = vids[1]; val c = vids[2]
         show(finished(), progressWith(
             ExerciseProgress(a, true, tier = 3, stars = 2, progress = LevelProgress(1, 3, false, 4), levelTarget = 5, nextLevelTarget = 8),
-            ExerciseProgress(b, true, tier = 3, stars = 2, progress = LevelProgress(2, 4, true, 4), levelTarget = 5, nextLevelTarget = 8),
+            ExerciseProgress(b, true, tier = 3, stars = 2, progress = LevelProgress(1, 2, false, 4), levelTarget = 6, nextLevelTarget = 8, nextStepTarget = 7),
             ExerciseProgress(c, true, tier = 5, stars = 4, progress = LevelProgress(0, 3, false, 6), levelTarget = 8)))
         rule.onNodeWithTag("end_progress_$a").assertTextContains("1 of 3 good sessions at 5+ reps → Level 4 (8 reps)")
-        rule.onNodeWithTag("end_progress_$b").assertTextContains("2 of 4 weekly sessions at 5+ reps → Level 4 (8 reps)")
+        rule.onNodeWithTag("end_progress_$b").assertTextContains("1 of 2 good sessions at 6+ reps → 7 reps")
         rule.onNodeWithTag("end_progress_$c").assertTextContains("0 of 3 good sessions at 8+ reps → mastered")
     }
 

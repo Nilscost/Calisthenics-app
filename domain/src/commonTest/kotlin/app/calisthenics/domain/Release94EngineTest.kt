@@ -24,8 +24,9 @@ class Release94EngineTest {
 
     // (a) the archer push-up and the abandoned half one-arm push-up plan
     @Test fun anAbandonedPlanOfALaterExerciseDoesNotMakeTheArcherMastered() {
+        // 9.6 D2: pushup-archer is SLOW_STEP: L4 (8) -> 9 (2 sessions) -> L5 (10) (2 sessions) = 4 sessions
         val abandoned = ev(0, "pushup-half-one-arm", 1, completed = 0, partial = true)
-        val s = engine.replay(listOf(abandoned) + listOf(0, 3, 8).map { ev(it, "pushup-archer", 4) }, listOf(UserAction.SelfAssessment(0, "pushup-archer", 4)))
+        val s = engine.replay(listOf(abandoned) + listOf(0, 3, 6, 9).map { ev(it, "pushup-archer", 4) }, listOf(UserAction.SelfAssessment(0, "pushup-archer", 4)))
         val archer = s.variations.getValue("pushup-archer")
         assertEquals(5, archer.tier)
         assertEquals(4, archer.earnedStars())
@@ -180,10 +181,11 @@ class Release94EngineTest {
     }
 
     @Test fun aFarOffMissGoesToTheLowestSetAtOnce() {
+        // 9.6 D3: larger miss (> 1 rep short on synthetic evidence) sets reducedTarget to avg; 1 rep short holds target once.
         val p = at("row", 4, miss(1, "row", 4, 3))                  // 3 3 3 at target 10
         assertEquals(3, p.reducedTarget); assertNull(p.missedTarget)
-        assertEquals(5, at("row", 4, miss(1, "row", 4, 5)).reducedTarget)   // exactly half counts as far off
-        assertNull(at("row", 4, miss(1, "row", 4, 6)).reducedTarget)         // one more is an ordinary miss
+        assertEquals(5, at("row", 4, miss(1, "row", 4, 5)).reducedTarget)
+        assertNull(at("row", 4, miss(1, "row", 4, 9)).reducedTarget)         // 1 rep short is a small miss (holds 10)
     }
 
     @Test fun theStepDownNeverGoesBelowThePreviousLevelsTarget() {
@@ -232,7 +234,10 @@ class Release94EngineTest {
     }
 
     @Test fun buildingBackUpFromALoweredTargetIsUnchanged() {
-        val p = at("chin", 3, miss(1, "chin", 3, 4), miss(2, "chin", 3, 4), good(3, "chin", 3, reduced = true))
+        // 9.6 D3: rebuilding requires 2 clean sessions at the lowered target before +1.
+        val p1 = at("chin", 3, miss(1, "chin", 3, 4), miss(2, "chin", 3, 4), good(3, "chin", 3, reduced = true))
+        assertEquals(4, p1.reducedTarget)
+        val p = at("chin", 3, miss(1, "chin", 3, 4), miss(2, "chin", 3, 4), good(3, "chin", 3, reduced = true), good(5, "chin", 3, reduced = true))
         assertNull(p.reducedTarget)                                                  // 4 + 1 reaches the level's own 5
         assertNull(p.missedTarget)
     }

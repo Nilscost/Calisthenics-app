@@ -13,15 +13,20 @@ package app.calisthenics.domain.progression
 import app.calisthenics.domain.AdvancementInput
 import app.calisthenics.domain.AdvancementResult
 import app.calisthenics.domain.QualifyingExposure
+import app.calisthenics.domain.REBUILD_CONFIRM_SESSIONS
+import app.calisthenics.domain.SLOW_STEP_SESSIONS
+import app.calisthenics.domain.SLOW_STEP_WINDOW_DAYS
 import app.calisthenics.domain.evaluateAdvancement
 import app.calisthenics.domain.feedback.SessionEvidence
 import app.calisthenics.domain.load.formatKg
 import app.calisthenics.domain.load.isLoaded
 import app.calisthenics.domain.model.Catalog
+import app.calisthenics.domain.model.ProgressionPace
 import app.calisthenics.domain.model.ProgressionPolicy
 import app.calisthenics.domain.model.ProgressionRole
 import app.calisthenics.domain.model.ProgressionRoute
 import app.calisthenics.domain.model.Target
+import app.calisthenics.domain.model.TargetType
 import app.calisthenics.domain.Tier as SeedTier
 import app.calisthenics.domain.ProgressionPolicy as SeedPolicy
 
@@ -123,6 +128,10 @@ data class VariationProgress(
      * or the choice itself. The end screen says "back after a break" for the session whose day equals this. Null = never.
      */
     val backFromBreakDay: Int? = null,
+    /** 9.6 D2: active per-set rep target for SLOW_STEP exercises (null for STANDARD exercises or until initialized). */
+    val workingTarget: Int? = null,
+    /** 9.6 D3: clean sessions completed at the current [reducedTarget] before stepping +1 rep / +5 s (STANDARD exercises). */
+    val rebuildCleanCount: Int = 0,
 ) {
     /** Highest consecutive achieved tier counted from the tier the variation was started at; levels below an engine-reached level count too ([starsFloor], 9.4 F8). */
     fun earnedStars(): Int {
@@ -186,6 +195,20 @@ private fun priorGlobalWorkoutDays(evidence: List<SessionEvidence>): Map<Pair<In
 class ProgressionEngine(private val catalog: Catalog) {
 
     private fun policy(vid: String): ProgressionPolicy? = catalog.policyForVariation(vid)
+    private fun isSlowStep(vid: String, pol: ProgressionPolicy? = null): Boolean {
+        val catPol = policy(vid)
+        val effective = pol ?: catPol
+        val pace = catPol?.pace ?: effective?.pace ?: ProgressionPace.STANDARD
+        return pace == ProgressionPace.SLOW_STEP && effective?.tiers?.firstOrNull()?.target?.type == TargetType.REPS
+    }
+    private fun cappedTierTarget(pol: ProgressionPolicy, tier: Int): Int =
+        app.calisthenics.domain.planner.cappedTarget(pol.tier(tier.coerceIn(1, 5)).target, pol).value
+    private fun milestoneTierFor(pol: ProgressionPolicy, targetValue: Int): Int =
+        (pol.tiers.filter { app.calisthenics.domain.planner.cappedTarget(it.target, pol).value <= targetValue }.maxOfOrNull { it.index } ?: 1).coerceIn(1, 5)
+    private fun slowStepReady(days: List<Int>): Boolean {
+        val d = days.distinct().sorted()
+        return d.size >= SLOW_STEP_SESSIONS && (0..d.size - SLOW_STEP_SESSIONS).any { d[it + SLOW_STEP_SESSIONS - 1] - d[it] < SLOW_STEP_WINDOW_DAYS }
+    }
     private fun family(vid: String): String = catalog.variation(vid)?.familyId ?: vid
     private fun selectedRoute(vid: String, routeId: String? = null) = catalog.routeById(routeId)?.takeIf { vid in it.mainPath || it.members.any { m -> m.variationId == vid } }
         ?: catalog.mainRouteFor(vid)
@@ -241,13 +264,16 @@ class ProgressionEngine(private val catalog: Catalog) {
         return (listOf(group.mainVariationId) + group.alternativeVariationIds).filter { it != vid }
     }
 
-    /** The qualifying days that count for [p]: its own and the ones of its same-rung exercises since the level was enrolled or last advanced. */
+    /** The qualifying days that count for [p]: its own and (for STANDARD exercises) the ones of its same-rung exercises since the level was enrolled or last advanced. */
     private fun pooledDays(p: VariationProgress, vars: Map<String, VariationProgress>, routeId: String?, strictLevelMatch: Boolean = false): List<Int> {
-        val floor = maxOf(p.enrolledAtDay, (p.lastAutoAdvanceDay ?: Int.MIN_VALUE).let { if (it == Int.MIN_VALUE) it else it + 1 })
         val ownPolicy = p.effectivePolicySnapshot ?: policy(p.variationId)
+        // 9.6 D2: SLOW_STEP exercises never pool qualifying sessions across exercises (e.g. chin-up does not count for pull-up).
+        if (isSlowStep(p.variationId, ownPolicy)) return p.streakDays.distinct().sorted()
+        val floor = maxOf(p.enrolledAtDay, (p.lastAutoAdvanceDay ?: Int.MIN_VALUE).let { if (it == Int.MIN_VALUE) it else it + 1 })
         val others = rungMates(p.variationId, routeId).flatMap { id ->
             val other = vars[id]
             val otherPolicy = other?.effectivePolicySnapshot ?: policy(id)
+            if (isSlowStep(id, otherPolicy)) return@flatMap emptyList()
             val mine = ownPolicy?.tiers?.firstOrNull { it.index == p.tier }
             val theirs = otherPolicy?.tiers?.firstOrNull { it.index == p.tier }
             val compatible = mine != null && theirs != null && mine.target == theirs.target &&
@@ -281,11 +307,13 @@ class ProgressionEngine(private val catalog: Catalog) {
             }
 
         // Timeline items: sessions at their day; late discomfort reports at the report day;
-        // actions at their day. Stable order: day, then sessions before actions, then ids.
+        // actions at their day. Stable order: day, then sessions before actions, then start time (D10) before session id.
         data class Item(val day: Int, val order: Int, val key: String, val run: () -> Unit)
         val items = mutableListOf<Item>()
 
-        for (ev in evidence) items += Item(ev.day, 0, ev.sessionId + ev.variationId) {
+        fun tsKey(ms: Long): String = ms.coerceAtLeast(0L).toString().padStart(16, '0')
+
+        for (ev in evidence) items += Item(ev.day, 0, tsKey(ev.recordedAtEpochMs) + ":" + ev.sessionId + ":" + ev.variationId) {
             val vid = ev.variationId
             // 9.4 F1: evidence with no completed work (fully skipped or abandoned) creates no progress record; for an existing one it leaves "last trained" alone.
             if (ev.completedWorkBlocks == 0 && vid !in vars) return@Item
@@ -301,9 +329,14 @@ class ProgressionEngine(private val catalog: Catalog) {
             if (isNew && initialTier > 1) p = p.copy(starsFloor = initialTier - 1)
             if (p.targetRevision != ev.targetRevision) p = p.copy(targetRevision = ev.targetRevision, streakDays = emptyList(), streakAssumed = 0, consecutiveAbove = 0, raiseSuggested = false,
                 demonstratedTier = null, demonstratedTargetRevision = null,
-                reducedTarget = null, reducedTargetTier = null, topTarget = null, missedTarget = null, missedTargetTier = null)
+                reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, workingTarget = null, topTarget = null, missedTarget = null, missedTargetTier = null)
             if (ev.progressionEvidenceVersion >= 1 && ev.effectivePolicySnapshot != null) {
                 p = p.copy(effectivePolicySnapshot = ev.effectivePolicySnapshot)
+            }
+            val activePol = p.effectivePolicySnapshot ?: policy(vid)
+            val slowStep = activePol != null && isSlowStep(vid, activePol)
+            if (slowStep && p.workingTarget == null) {
+                p = p.copy(workingTarget = cappedTierTarget(activePol!!, p.tier))
             }
             // 9.4 F4 / 9.6 D1: a session from a plan built as a re-entry (carrying [SessionEvidence.reentryFromTier] == current level)
             // applies after a real global break of >= GLOBAL_BREAK_DAYS (keeps historical marked sessions deterministic).
@@ -313,9 +346,10 @@ class ProgressionEngine(private val catalog: Catalog) {
                 ev.reentryFromTier == p.tier && ev.prescribedTier == p.tier - 1 &&
                 lastBreakRef != null && ev.day - lastBreakRef >= GLOBAL_BREAK_DAYS && holds[p.familyId] == null) {
                 val was = p.tier
+                val reentryWorking = if (slowStep) cappedTierTarget(activePol!!, ev.prescribedTier) else null
                 p = p.copy(tier = ev.prescribedTier, enrolledAtDay = ev.day, streakDays = emptyList(), streakAssumed = 0, reentryResolvedDay = ev.day, backFromBreakDay = ev.day,
                     consecutiveBelow = 0, lowerTargetSuggested = false, consecutiveAbove = 0, raiseSuggested = false,
-                    reducedTarget = null, reducedTargetTier = null, topTarget = null, missedTarget = null, missedTargetTier = null)
+                    reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, workingTarget = reentryWorking, topTarget = null, missedTarget = null, missedTargetTier = null)
                 events += ProgressEvent(ev.day, vid, "Welcome back. You restart at level ${p.tier} (it was $was). Your stars are kept.")
             }
             if (ev.completedWorkBlocks > 0) p = p.copy(lastTrainedDay = maxOf(p.lastTrainedDay ?: ev.day, ev.day))
@@ -348,6 +382,8 @@ class ProgressionEngine(private val catalog: Catalog) {
                     p = p.copy(tier = 1, baselineTier = null, achievedTiers = emptySet(), enrolledAtDay = ev.day,
                         lastAutoAdvanceDay = null, streakDays = emptyList(), streakAssumed = 0, consecutiveBelow = 0,
                         lowerTargetSuggested = false, loadGrams = load, starsFloor = 0, missedTarget = null, missedTargetTier = null,
+                        reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0,
+                        workingTarget = if (slowStep) cappedTierTarget(activePol!!, 1) else null,
                         demonstratedTier = null, demonstratedTargetRevision = null,
                         starsByLoad = p.starsByLoad + (recorded to maxOf(kept, p.starsByLoad[recorded] ?: 0)))
                     events += ProgressEvent(ev.day, vid,
@@ -372,6 +408,7 @@ class ProgressionEngine(private val catalog: Catalog) {
                     !staleDefinition && hold == null && !p.autoPaused && adoptedTier != null
                 if (canAdopt) {
                     val adopted = adoptedTier!!
+                    val adoptedWorking = if (slowStep) maxOf(cappedTierTarget(activePol!!, adopted), ev.prescribedTargetValue ?: 0) else null
                     p = p.copy(
                         tier = adopted,
                         baselineTier = maxOf(p.baselineTier ?: 1, adopted),
@@ -385,12 +422,14 @@ class ProgressionEngine(private val catalog: Catalog) {
                         ruleAbove = false,
                         demonstratedTier = maxOf(p.demonstratedTier ?: 0, adopted),
                         demonstratedTargetRevision = ev.targetRevision,
-                        reducedTarget = null, reducedTargetTier = null, topTarget = null, missedTarget = null, missedTargetTier = null,
+                        reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0,
+                        workingTarget = adoptedWorking, topTarget = null, missedTarget = null, missedTargetTier = null,
                         starsFloor = maxOf(p.starsFloor, adopted - 1),
                         levelUpBy = LevelUpBy.DEMONSTRATED,
                     )
+                    val need = if (slowStep) SLOW_STEP_SESSIONS else app.calisthenics.domain.LEVEL_UP_SESSIONS
                     events += ProgressEvent(ev.day, vid,
-                        "You met the level $adopted targets, so level $adopted is now your level. 1 of 3 good workouts toward the next level.")
+                        "You met the level $adopted targets, so level $adopted is now your level. 1 of $need good workouts toward the next step.")
                 } else when {
                 staleDefinition -> Unit
                 unknownWeightOnTrack -> Unit
@@ -402,7 +441,46 @@ class ProgressionEngine(private val catalog: Catalog) {
                         if (autoProgression && days.size >= ev.ruleSessions) p = moveOnByRule(p, ev.day, events, active, vars, ev.progressionRouteId)
                     } else if (!ev.ruleMet) p = p.copy(streakDays = emptyList(), streakAssumed = 0)
                 }
-                (if (v1) {
+                // 9.6 D2: SLOW_STEP exercises progress +1 rep after SLOW_STEP_SESSIONS clean sessions within SLOW_STEP_WINDOW_DAYS, with no ramp and no cross-exercise pooling.
+                slowStep && hold == null && !p.autoPaused && !heavierTrackReset && !unknownWeightOnTrack &&
+                    ev.completedWorkBlocks >= ev.minQualifyingBlocks && !ev.skippedOrPartial && !ev.anyBelow && !ev.discomfort && !ev.easierOverride -> {
+                    val pol = activePol!!
+                    val curTarget = p.workingTarget ?: cappedTierTarget(pol, p.tier)
+                    val ownTierVal = cappedTierTarget(pol, p.tier)
+                    val demonstratedCurrent = ev.demonstratedQualifying && (ev.demonstratedTier ?: 0) >= p.tier && curTarget < ownTierVal
+                    val sessionTarget = ev.prescribedTargetValue ?: curTarget
+                    when {
+                        demonstratedCurrent -> {
+                            p = p.copy(workingTarget = ownTierVal, streakDays = listOf(ev.day), streakAssumed = 0,
+                                consecutiveBelow = 0, lowerTargetSuggested = false, missedTarget = null, missedTargetTier = null)
+                        }
+                        sessionTarget > curTarget && ev.inferredStartTier == null -> {
+                            // Clean session at a higher target than current workingTarget (e.g. stepped up in Preview or historical higher prescription).
+                            val newTier = maxOf(p.tier, milestoneTierFor(pol, sessionTarget))
+                            val earned = if (newTier > p.tier) (p.tier until newTier).toSet() else emptySet()
+                            p = p.copy(
+                                tier = newTier, workingTarget = sessionTarget,
+                                enrolledAtDay = if (newTier > p.tier) ev.day else p.enrolledAtDay,
+                                achievedTiers = p.achievedTiers + earned,
+                                starsFloor = maxOf(p.starsFloor, newTier - 1),
+                                streakDays = listOf(ev.day), streakAssumed = if (ev.confirmedBlocks == 0) 1 else 0,
+                                consecutiveBelow = 0, lowerTargetSuggested = false, missedTarget = null, missedTargetTier = null,
+                            )
+                        }
+                        sessionTarget == curTarget -> {
+                            val days = (p.streakDays + ev.day).distinct().sorted()
+                            p = p.copy(workingTarget = curTarget, streakDays = days,
+                                streakAssumed = p.streakAssumed + if (ev.confirmedBlocks == 0) 1 else 0,
+                                consecutiveBelow = 0, lowerTargetSuggested = false, missedTarget = null, missedTargetTier = null)
+                            if (autoProgression && slowStepReady(days)) {
+                                p = advanceSlowStep(p, pol, curTarget, ev.day, events, active, vars, ev.progressionRouteId,
+                                    levelFiveCompletion = ev.levelFiveEligible, demonstratedLevelFive = v1 && ev.demonstratedTier == 5)
+                            }
+                        }
+                        else -> Unit // clean session at an easier/lower target than workingTarget does not advance workingTarget
+                    }
+                }
+                !slowStep && (if (v1) {
                     (ev.qualifying && ev.prescribedTier == p.tier) || (ev.demonstratedQualifying && ev.demonstratedTier != null && ev.demonstratedTier >= p.tier)
                 } else {
                     ev.qualifying && (ev.prescribedTier == p.tier || (ev.levelFiveEligible && ev.prescribedTier == 5))
@@ -419,7 +497,7 @@ class ProgressionEngine(private val catalog: Catalog) {
                         vars[vid] = p
                         val snapshot = vars.toMap()
                         val mates = rungMates(vid, ev.progressionRouteId).mapNotNull { mate ->
-                            val m = snapshot[mate]?.takeIf { !it.autoPaused && holds[it.familyId] == null && it.targetRevision == p.targetRevision && (!v1 || it.tier == p.tier) && (!ev.levelFiveEligible || it.tier == 5) } ?: return@mapNotNull null
+                            val m = snapshot[mate]?.takeIf { !isSlowStep(mate, it.effectivePolicySnapshot) && !it.autoPaused && holds[it.familyId] == null && it.targetRevision == p.targetRevision && (!v1 || it.tier == p.tier) && (!ev.levelFiveEligible || it.tier == 5) } ?: return@mapNotNull null
                             mate to tryAdvance(m, ev.day, events, active, snapshot, ev.progressionRouteId, pooledDays(m, snapshot, ev.progressionRouteId, strictLevelMatch = v1))
                         }
                         p = tryAdvance(p, ev.day, events, active, snapshot, ev.progressionRouteId,
@@ -430,7 +508,7 @@ class ProgressionEngine(private val catalog: Catalog) {
                     }
                 }
                 ev.anyBelow && !ev.discomfort -> {
-                    // R8.1-T04 (F4): a session below target is simply not a qualifying one; it no longer wipes the qualifying sessions already inside the 14-day window
+                    // R8.1-T04 (F4): a session below target is simply not a qualifying one; it no longer wipes the qualifying sessions already inside the window
                     val below = p.consecutiveBelow + 1
                     p = p.copy(consecutiveBelow = below)
                     if (below >= BELOW_SUGGEST_AFTER && !p.lowerTargetSuggested && p.tier > 1) {
@@ -452,61 +530,130 @@ class ProgressionEngine(private val catalog: Catalog) {
                     demonstratedTargetRevision = ev.targetRevision,
                 )
             }
-            // W2 (owner): when logged sets fell short of the target, the lowest logged value is the target for the next session, then it builds back up (+1 rep / +5 s per clean session) to the level's own target.
+            // 9.6 D3: missed-set rule for ALL exercises (both SLOW_STEP and STANDARD).
+            // Small miss (one set short by 1 rep / 5 s): holds target once, 2nd consecutive steps down -1 (-5 s) floored at previous level.
+            // Larger miss: next target = floor(mean of sets) clamped to [stepUp, target - stepUp] (holds rounded down to 5 s).
+            // Rebuilding requires REBUILD_CONFIRM_SESSIONS (2) clean sessions before +1 rep / +5 s.
             if (ev.ruleMet == null && !ev.discomfort && !staleDefinition && !lighter && !unknownWeightOnTrack && !heavierTrackReset) {
                 val pol = p.effectivePolicySnapshot ?: policy(vid)
                 val levelTarget = pol?.tiers?.firstOrNull { it.index == p.tier }?.target
                 val own = if (levelTarget != null) app.calisthenics.domain.planner.cappedTarget(levelTarget, pol).value else null
-                val stepUp = if (levelTarget?.type == app.calisthenics.domain.model.TargetType.HOLD_SECONDS) 5 else 1
-                val unit = if (levelTarget?.type == app.calisthenics.domain.model.TargetType.HOLD_SECONDS) " s" else " reps"
+                val isHold = levelTarget?.type == TargetType.HOLD_SECONDS
+                val stepUp = if (isHold) 5 else 1
+                val unit = if (isHold) " s" else " reps"
                 val topInForce = p.tier == 5 && (p.topTarget ?: 0) > 0
+                fun clampAvg(raw: Int, cap: Int): Int {
+                    val hi = (cap - stepUp).coerceAtLeast(stepUp)
+                    val clamped = raw.coerceIn(stepUp, hi)
+                    return if (isHold) (clamped / 5 * 5).coerceAtLeast(5) else clamped
+                }
                 when {
-                    p.tier != start.tier -> p = p.copy(reducedTarget = null, reducedTargetTier = null, missedTarget = null, missedTargetTier = null)
-                    ev.shortfallValue != null && own != null && ev.prescribedTier == p.tier && topInForce -> {
-                        // the raised level-5 target of the top of a route keeps the W2 rule: the lowest set becomes the target
-                        val low = ev.shortfallValue
-                        if (low < own) {
-                            p = p.copy(reducedTarget = low, reducedTargetTier = p.tier, topTarget = null, missedTarget = null, missedTargetTier = null)
-                            events += ProgressEvent(ev.day, vid, "Your lowest set was $low. That is your target next time ($low per set), then it builds back up to $own.")
-                        } else if (low < p.topTarget!!) {
-                            p = p.copy(topTarget = low.takeIf { it > own })
-                            events += ProgressEvent(ev.day, vid, "Your lowest set was $low. That is your level 5 target next time.")
-                        }
-                    }
-                    // 9.4 F2: a session that is not good (a set below the level's own target, or below the lowered target in force).
-                    // First miss at T: T again. Second miss in a row at the same T: one rep (5 s) less, never below the previous level's own target. Far off (lowest set at most half of T): the lowest set at once.
-                    ev.shortfallValue != null && own != null && ev.prescribedTier == p.tier -> {
-                        val target = if (p.reducedTarget != null && p.reducedTargetTier == p.tier) minOf(p.reducedTarget!!, own) else own
-                        val low = minOf(ev.shortfallValue, target).coerceAtLeast(1)
-                        val previous = pol?.tiers?.firstOrNull { it.index == p.tier - 1 }?.target?.let { app.calisthenics.domain.planner.cappedTarget(it, pol).value }
-                        val floor = previous ?: stepUp   // level 1: never below 1 rep / 5 s
-                        val again = p.missedTarget == target && p.missedTargetTier == p.tier
-                        when {
-                            low * 2 <= target -> {
-                                p = p.copy(reducedTarget = low, reducedTargetTier = p.tier, missedTarget = null, missedTargetTier = null)
-                                events += ProgressEvent(ev.day, vid, "Your lowest set was $low, far below $target. That is your target next time ($low$unit per set), then it builds back up to $own.")
-                            }
-                            again -> {
-                                val next = minOf(target, maxOf(target - stepUp, floor))
-                                if (next < target) {
-                                    p = p.copy(reducedTarget = next, reducedTargetTier = p.tier, missedTarget = null, missedTargetTier = null)
-                                    events += ProgressEvent(ev.day, vid, "Below $target$unit twice in a row. Your target next time is $next$unit per set, then it builds back up to $own.")
+                    p.tier != start.tier -> p = p.copy(reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, missedTarget = null, missedTargetTier = null)
+                    slowStep && pol != null && ev.shortfallValue != null &&
+                        (ev.prescribedTier == null || ev.prescribedTier >= p.tier || ev.prescribedTargetValue == p.workingTarget) -> {
+                        val curWorking = p.workingTarget ?: own ?: 1
+                        val sessionTarget = ev.prescribedTargetValue ?: curWorking
+                        val previous = pol.tiers.firstOrNull { it.index == p.tier - 1 }?.target?.let { app.calisthenics.domain.planner.cappedTarget(it, pol).value }
+                        val floor = previous ?: 1
+                        val smallMiss = if (ev.shortfallAvg != null) ev.shortfallSmallMiss else (sessionTarget - ev.shortfallValue) <= 1
+                        if (smallMiss) {
+                            if (sessionTarget == curWorking) {
+                                val again = p.missedTarget == curWorking && p.missedTargetTier == p.tier
+                                if (again) {
+                                    val next = minOf(curWorking, maxOf(curWorking - 1, floor))
+                                    if (next < curWorking) {
+                                        p = p.copy(workingTarget = next, streakDays = emptyList(), streakAssumed = 0, missedTarget = null, missedTargetTier = null)
+                                        events += ProgressEvent(ev.day, vid, "Below $curWorking reps twice in a row. Next time: $next reps · $SLOW_STEP_SESSIONS good sessions, then ${next + 1}.")
+                                    } else {
+                                        p = p.copy(workingTarget = curWorking, missedTarget = curWorking, missedTargetTier = p.tier)
+                                        events += ProgressEvent(ev.day, vid, "Below $curWorking reps again. That is as low as this level goes: your target next time stays $curWorking reps.")
+                                    }
                                 } else {
-                                    p = p.copy(missedTarget = target, missedTargetTier = p.tier)
-                                    events += ProgressEvent(ev.day, vid, "Below $target$unit again. That is as low as this level goes: your target next time stays $target$unit.")
+                                    p = p.copy(workingTarget = curWorking, missedTarget = curWorking, missedTargetTier = p.tier)
+                                    events += ProgressEvent(ev.day, vid, "A set was below $curWorking reps. Your target next time is $curWorking reps again.")
                                 }
+                            } else {
+                                // Historical plan prescribed above curWorking with a 1-rep miss: hold curWorking.
+                                p = p.copy(workingTarget = curWorking)
                             }
-                            else -> {
-                                p = p.copy(missedTarget = target, missedTargetTier = p.tier)
-                                events += ProgressEvent(ev.day, vid, "A set was below $target$unit. Your target next time is $target$unit again. Missing it a second time in a row lowers it by $stepUp${if (stepUp == 1) " rep" else " s"}.")
+                        } else {
+                            val avg = clampAvg(ev.shortfallAvg ?: ev.shortfallValue, sessionTarget)
+                            p = p.copy(workingTarget = avg, streakDays = emptyList(), streakAssumed = 0, missedTarget = null, missedTargetTier = null)
+                            events += ProgressEvent(ev.day, vid, "Next time: $avg reps · $SLOW_STEP_SESSIONS good sessions, then ${avg + 1}.")
+                        }
+                    }
+                    !slowStep && ev.shortfallValue != null && own != null && ev.prescribedTier == p.tier && topInForce -> {
+                        val topT = p.topTarget!!
+                        val smallMiss = if (ev.shortfallAvg != null) ev.shortfallSmallMiss else (topT - ev.shortfallValue) <= stepUp
+                        if (smallMiss) {
+                            val again = p.missedTarget == topT && p.missedTargetTier == p.tier
+                            if (again) {
+                                val next = maxOf(topT - stepUp, own)
+                                p = p.copy(topTarget = next.takeIf { it > own }, missedTarget = null, missedTargetTier = null)
+                                events += ProgressEvent(ev.day, vid, "Below $topT$unit twice in a row. Your level 5 target next time is $next$unit.")
+                            } else {
+                                p = p.copy(missedTarget = topT, missedTargetTier = p.tier)
+                                events += ProgressEvent(ev.day, vid, "A set was below $topT$unit. Your target next time is $topT$unit again.")
+                            }
+                        } else {
+                            val avg = clampAvg(ev.shortfallAvg ?: ev.shortfallValue, topT)
+                            if (avg < own) {
+                                p = p.copy(reducedTarget = avg, reducedTargetTier = p.tier, rebuildCleanCount = 0, topTarget = null, missedTarget = null, missedTargetTier = null)
+                                events += ProgressEvent(ev.day, vid, "Next time: $avg$unit · $REBUILD_CONFIRM_SESSIONS good sessions, then ${avg + stepUp}$unit.")
+                            } else {
+                                p = p.copy(topTarget = avg.takeIf { it > own }, missedTarget = null, missedTargetTier = null)
+                                events += ProgressEvent(ev.day, vid, "Your level 5 target next time is $avg$unit.")
                             }
                         }
                     }
-                    p.reducedTarget != null && p.reducedTargetTier == p.tier && ev.shortfallValue == null && ev.completedWorkBlocks > 0 && !ev.skippedOrPartial && ev.prescribedTier == p.tier -> {
-                        val next = p.reducedTarget!! + stepUp
+                    !slowStep && ev.shortfallValue != null && own != null && ev.prescribedTier == p.tier -> {
+                        val inForce = if (p.reducedTarget != null && p.reducedTargetTier == p.tier) minOf(p.reducedTarget!!, own) else own
+                        val sessionTarget = ev.prescribedTargetValue ?: inForce
+                        val previous = pol?.tiers?.firstOrNull { it.index == p.tier - 1 }?.target?.let { app.calisthenics.domain.planner.cappedTarget(it, pol).value }
+                        val floor = previous ?: stepUp
+                        val smallMiss = if (ev.shortfallAvg != null) ev.shortfallSmallMiss else (sessionTarget - ev.shortfallValue) <= stepUp
+                        if (smallMiss) {
+                            val holdT = minOf(sessionTarget, inForce)
+                            val again = p.missedTarget == holdT && p.missedTargetTier == p.tier
+                            if (again) {
+                                val next = minOf(holdT, maxOf(holdT - stepUp, floor))
+                                if (next < holdT) {
+                                    p = p.copy(reducedTarget = next, reducedTargetTier = p.tier, rebuildCleanCount = 0, missedTarget = null, missedTargetTier = null)
+                                    events += ProgressEvent(ev.day, vid, "Below $holdT$unit twice in a row. Next time: $next$unit · $REBUILD_CONFIRM_SESSIONS good sessions, then ${next + stepUp}$unit.")
+                                } else {
+                                    p = p.copy(missedTarget = holdT, missedTargetTier = p.tier)
+                                    events += ProgressEvent(ev.day, vid, "Below $holdT$unit again. That is as low as this level goes: your target next time stays $holdT$unit.")
+                                }
+                            } else {
+                                p = p.copy(missedTarget = holdT, missedTargetTier = p.tier)
+                                events += ProgressEvent(ev.day, vid, "A set was below $holdT$unit. Your target next time is $holdT$unit again. Missing it a second time in a row lowers it by $stepUp${if (stepUp == 1) " rep" else " s"}.")
+                            }
+                        } else {
+                            val avg = clampAvg(ev.shortfallAvg ?: ev.shortfallValue, sessionTarget)
+                            if (avg < own) {
+                                p = p.copy(reducedTarget = avg, reducedTargetTier = p.tier, rebuildCleanCount = 0, missedTarget = null, missedTargetTier = null)
+                                events += ProgressEvent(ev.day, vid, "Next time: $avg$unit · $REBUILD_CONFIRM_SESSIONS good sessions, then ${avg + stepUp}$unit.")
+                            } else {
+                                // Missed a ramped target above `own`, but average still >= own: keep level's own target without ramp.
+                                p = p.copy(missedTarget = own, missedTargetTier = p.tier)
+                                events += ProgressEvent(ev.day, vid, "A set was below $sessionTarget$unit. Your target next time is $own$unit.")
+                            }
+                        }
+                    }
+                    !slowStep && p.reducedTarget != null && p.reducedTargetTier == p.tier && ev.shortfallValue == null && ev.completedWorkBlocks > 0 && !ev.skippedOrPartial && ev.prescribedTier == p.tier -> {
                         val demonstrated = ev.demonstratedQualifying && (ev.demonstratedTier ?: 0) >= p.tier
-                        p = if (own == null || next >= own || demonstrated) p.copy(reducedTarget = null, reducedTargetTier = null, consecutiveBelow = 0, lowerTargetSuggested = false)
-                            else p.copy(reducedTarget = next, consecutiveBelow = 0, lowerTargetSuggested = false)
+                        if (demonstrated) {
+                            p = p.copy(reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, consecutiveBelow = 0, lowerTargetSuggested = false)
+                        } else {
+                            val cleans = p.rebuildCleanCount + 1
+                            if (cleans >= REBUILD_CONFIRM_SESSIONS) {
+                                val next = p.reducedTarget!! + stepUp
+                                p = if (own == null || next >= own) p.copy(reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, consecutiveBelow = 0, lowerTargetSuggested = false)
+                                    else p.copy(reducedTarget = next, rebuildCleanCount = 0, consecutiveBelow = 0, lowerTargetSuggested = false)
+                            } else {
+                                p = p.copy(rebuildCleanCount = cleans, consecutiveBelow = 0, lowerTargetSuggested = false)
+                            }
+                        }
                     }
                 }
                 // 9.4 F2: a session with work and no miss ends a pending first miss ("in a row")
@@ -525,7 +672,7 @@ class ProgressionEngine(private val catalog: Catalog) {
         }
         for (ev in evidence.filter { it.discomfort }) {
             val reportDay = ev.discomfortReportedDay ?: ev.day
-            items += Item(reportDay, 1, "d" + ev.sessionId + ev.variationId) {
+            items += Item(reportDay, 1, "d:" + tsKey(ev.recordedAtEpochMs) + ":" + ev.sessionId + ":" + ev.variationId) {
                 val fam = family(ev.variationId)
                 val cur = vars[ev.variationId]
                 // W2 (owner): discomfort automatically steps the prescription one level easier (never harder), without anything to accept.
@@ -534,8 +681,11 @@ class ProgressionEngine(private val catalog: Catalog) {
                 val step = easierStep(catalog, ev.variationId, base, ev.progressionRouteId)
                 val target = vars[step.variationId] ?: ensure(step.variationId, reportDay, step.tier)
                 val tier = if (step.variationId == ev.variationId) step.tier else minOf(target.tier, step.tier)
+                val stepPol = target.effectivePolicySnapshot ?: policy(step.variationId)
+                val stepWorking = if (stepPol != null && isSlowStep(step.variationId, stepPol)) cappedTierTarget(stepPol, tier) else null
                 vars[step.variationId] = target.copy(tier = tier, enrolledAtDay = reportDay, streakDays = emptyList(), streakAssumed = 0, consecutiveBelow = 0,
-                    lowerTargetSuggested = false, consecutiveAbove = 0, raiseSuggested = false, reducedTarget = null, reducedTargetTier = null, topTarget = null, missedTarget = null, missedTargetTier = null)
+                    lowerTargetSuggested = false, consecutiveAbove = 0, raiseSuggested = false, reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0,
+                    workingTarget = stepWorking, topTarget = null, missedTarget = null, missedTargetTier = null)
                 val before = holds[fam]
                 holds[fam] = FamilyHold(fam, reportDay, tier, step.variationId, (before?.steps ?: 0) + 1)
                 val name = catalog.variation(step.variationId)?.name ?: step.variationId
@@ -547,31 +697,35 @@ class ProgressionEngine(private val catalog: Catalog) {
         // A dated hand edit of a level (SelfAssessment) is applied BEFORE the sessions of its own day: the person raises the level and then trains, so that day's
         // session is the first good session at the new level (it used to run first and the edit's restart wiped it). Every other action still follows the sessions of its day.
         for ((i, a) in actions.withIndex()) items += Item(a.day, if (a is UserAction.SelfAssessment && a.day > 0) -1 else 2, "a" + i.toString().padStart(6, '0')) {
+            fun slowWorkingFor(vid: String, tier: Int): Int? {
+                val pol = policy(vid) ?: return null
+                return if (isSlowStep(vid, pol)) cappedTierTarget(pol, tier) else null
+            }
             when (a) {
                 is UserAction.SelfAssessment -> {
                     // W2: a dated (day > 0) hand edit / questionnaire answer restarts this exercise from its day: earlier evidence neither raises it above the answer nor leaves stale streaks or suggestions.
                     if (a.day > 0) vars[a.variationId]?.let { old -> vars[a.variationId] = old.copy(achievedTiers = emptySet(), lastAutoAdvanceDay = null, streakDays = emptyList(), streakAssumed = 0,
                         consecutiveBelow = 0, lowerTargetSuggested = false, consecutiveAbove = 0, raiseSuggested = false, ruleAbove = false, demonstratedTier = null,
-                        demonstratedTargetRevision = null, reducedTarget = null, reducedTargetTier = null, topTarget = null, autoPaused = false, missedTarget = null, missedTargetTier = null, starsFloor = 0) }
+                        demonstratedTargetRevision = null, reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, workingTarget = null, topTarget = null, autoPaused = false, missedTarget = null, missedTargetTier = null, starsFloor = 0) }
                     val top = policy(a.variationId)?.tiers?.maxOfOrNull { it.index } ?: 5
                     if (a.tier > top) {
                         // R7-T04 (B1): above the top step: the top step is achieved too (five stars) and the successor is active at level 1
                         val p = ensure(a.variationId, a.day, top, top)
-                        vars[a.variationId] = p.copy(tier = top, baselineTier = top, enrolledAtDay = a.day, achievedTiers = (1..top).toSet())
+                        vars[a.variationId] = p.copy(tier = top, baselineTier = top, enrolledAtDay = a.day, achievedTiers = (1..top).toSet(), workingTarget = slowWorkingFor(a.variationId, top))
                         raiseActive(active, p.familyId, a.variationId, null, true)
                         val next = if (isRotationAlternative(a.variationId)) null else mainSuccessor(a.variationId)?.takeIf { catalog.variation(it) != null && prerequisitesMet(it, vars) }
                         if (next != null) {
-                            if (!vars.containsKey(next)) vars[next] = VariationProgress(next, family(next), 1, a.day, null, emptySet(), null, emptyList(), 0, 0, false, false, null, null)
+                            if (!vars.containsKey(next)) vars[next] = VariationProgress(next, family(next), 1, a.day, null, emptySet(), null, emptyList(), 0, 0, false, false, null, null, workingTarget = slowWorkingFor(next, 1))
                             active[p.familyId] = next
                         }
                     } else if (a.achievedUpTo > 0) {
                         // R7-T11 (D5): set by hand: levels 1..achievedUpTo are done, [tier] is the one trained next
                         val p = ensure(a.variationId, a.day, a.tier, 1)
-                        vars[a.variationId] = p.copy(tier = a.tier, baselineTier = 1, enrolledAtDay = a.day, achievedTiers = (1..a.achievedUpTo).toSet())
+                        vars[a.variationId] = p.copy(tier = a.tier, baselineTier = 1, enrolledAtDay = a.day, achievedTiers = (1..a.achievedUpTo).toSet(), workingTarget = slowWorkingFor(a.variationId, a.tier))
                         raiseActive(active, p.familyId, a.variationId, null, true)
                     } else {
                         val p = ensure(a.variationId, a.day, a.tier, a.tier)
-                        vars[a.variationId] = p.copy(tier = a.tier, baselineTier = a.tier, enrolledAtDay = a.day)
+                        vars[a.variationId] = p.copy(tier = a.tier, baselineTier = a.tier, enrolledAtDay = a.day, workingTarget = slowWorkingFor(a.variationId, a.tier))
                         raiseActive(active, p.familyId, a.variationId, null, true)
                     }
                 }
@@ -580,21 +734,23 @@ class ProgressionEngine(private val catalog: Catalog) {
                     // R7.2-T06 (F7): the levels jumped over count as done (stars), the same way the hand edit (D5) does
                     val skipped = if (a.tier > p.tier) (p.tier until a.tier).toSet() else emptySet()
                     vars[a.variationId] = p.copy(tier = a.tier, enrolledAtDay = a.day, streakDays = emptyList(),
-                        streakAssumed = 0, consecutiveAbove = 0, raiseSuggested = false, ruleAbove = false, achievedTiers = p.achievedTiers + skipped)
+                        streakAssumed = 0, consecutiveAbove = 0, raiseSuggested = false, ruleAbove = false, achievedTiers = p.achievedTiers + skipped,
+                        workingTarget = slowWorkingFor(a.variationId, a.tier), reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0)
                     events += ProgressEvent(a.day, a.variationId, "You moved up to level ${a.tier}.")
                 }
                 is UserAction.AcceptNextExercise -> {
                     val p = ensure(a.variationId, a.day)
                     val top = policy(a.variationId)?.tiers?.maxOfOrNull { it.index } ?: 5
                     vars[a.variationId] = p.copy(achievedTiers = (1..top).toSet(), streakDays = emptyList(), streakAssumed = 0, consecutiveAbove = 0, raiseSuggested = false, ruleAbove = false)
-                    if (!vars.containsKey(a.toVariationId)) vars[a.toVariationId] = VariationProgress(a.toVariationId, family(a.toVariationId), 1, a.day, null, emptySet(), null, emptyList(), 0, 0, false, false, null, null)
+                    if (!vars.containsKey(a.toVariationId)) vars[a.toVariationId] = VariationProgress(a.toVariationId, family(a.toVariationId), 1, a.day, null, emptySet(), null, emptyList(), 0, 0, false, false, null, null, workingTarget = slowWorkingFor(a.toVariationId, 1))
                     if (!isRotationAlternative(a.variationId)) active[p.familyId] = a.toVariationId
                     events += ProgressEvent(a.day, a.variationId, "You accepted the next exercise: ${catalog.variation(a.toVariationId)?.name ?: a.toVariationId} (level 1).")
                 }
                 is UserAction.AcceptEasier -> {
                     val p = ensure(a.variationId, a.day)
                     vars[a.variationId] = p.copy(tier = a.tier, enrolledAtDay = a.day, streakDays = emptyList(),
-                        streakAssumed = 0, consecutiveBelow = 0, lowerTargetSuggested = false)
+                        streakAssumed = 0, consecutiveBelow = 0, lowerTargetSuggested = false,
+                        workingTarget = slowWorkingFor(a.variationId, a.tier), reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0)
                     holds[p.familyId]?.let { holds[p.familyId] = it.copy(easierAcceptedTier = a.tier, easierVariationId = a.variationId) }
                     events += ProgressEvent(a.day, a.variationId, "You moved down to level ${a.tier}.")
                 }
@@ -608,14 +764,16 @@ class ProgressionEngine(private val catalog: Catalog) {
                 is UserAction.ReentryChoice -> {
                     val p = ensure(a.variationId, a.day)
                     vars[a.variationId] = p.copy(tier = a.tier, enrolledAtDay = a.day, streakDays = emptyList(),
-                        streakAssumed = 0, reentryResolvedDay = a.day, backFromBreakDay = a.day)
+                        streakAssumed = 0, reentryResolvedDay = a.day, backFromBreakDay = a.day,
+                        workingTarget = slowWorkingFor(a.variationId, a.tier), reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0)
                     events += ProgressEvent(a.day, a.variationId, "Welcome back. You restart at level ${a.tier}. Your stars are kept.")
                 }
                 is UserAction.ManualOverride -> {
                     val p = ensure(a.variationId, a.day)
                     val easier = a.tier < p.tier
                     vars[a.variationId] = p.copy(tier = a.tier, enrolledAtDay = a.day, streakDays = emptyList(),
-                        streakAssumed = 0, autoPaused = easier)
+                        streakAssumed = 0, autoPaused = easier,
+                        workingTarget = slowWorkingFor(a.variationId, a.tier), reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0)
                     events += ProgressEvent(a.day, a.variationId,
                         if (easier) "You chose an easier level (level ${a.tier}). Moving up is paused until you go back to normal."
                         else "You chose a harder level (level ${a.tier}).")
@@ -775,10 +933,93 @@ class ProgressionEngine(private val catalog: Catalog) {
         }
     }
 
+    /** 9.6 D2: advance a SLOW_STEP exercise by +1 rep (unlocking milestone levels or mastering at L5). */
+    private fun advanceSlowStep(
+        p0: VariationProgress,
+        pol: ProgressionPolicy,
+        curTarget: Int,
+        day: Int,
+        events: MutableList<ProgressEvent>,
+        active: MutableMap<String, String>,
+        vars: Map<String, VariationProgress>,
+        routeId: String?,
+        levelFiveCompletion: Boolean = false,
+        demonstratedLevelFive: Boolean = false,
+    ): VariationProgress {
+        val topVal = cappedTierTarget(pol, 5)
+        val assumedNote = if (p0.streakAssumed > 0) " ${p0.streakAssumed} of ${p0.streakDays.size} results were assumed (no feedback given)." else ""
+        if (curTarget < topVal) {
+            val nextTarget = curTarget + 1
+            val newTier = maxOf(p0.tier, milestoneTierFor(pol, nextTarget))
+            return if (newTier > p0.tier) {
+                val earned = (p0.tier until newTier).toSet()
+                events += ProgressEvent(day, p0.variationId,
+                    "Level ${p0.tier} done after $SLOW_STEP_SESSIONS good workouts at $curTarget reps. Next: level $newTier, target $nextTarget reps.$assumedNote")
+                p0.copy(
+                    tier = newTier, workingTarget = nextTarget, enrolledAtDay = day,
+                    achievedTiers = p0.achievedTiers + earned, lastAutoAdvanceDay = day,
+                    streakDays = emptyList(), streakAssumed = 0, levelUpBy = LevelUpBy.STREAK,
+                    starsFloor = maxOf(p0.starsFloor, newTier - 1),
+                    reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0,
+                )
+            } else {
+                events += ProgressEvent(day, p0.variationId,
+                    "Target rises to $nextTarget reps after $SLOW_STEP_SESSIONS good workouts at $curTarget reps.$assumedNote")
+                p0.copy(
+                    workingTarget = nextTarget, lastAutoAdvanceDay = day,
+                    streakDays = emptyList(), streakAssumed = 0,
+                    reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0,
+                )
+            }
+        }
+        // At or above L5 target: mastery & successor handover
+        val returning = p0.tier == 5 && 5 in p0.achievedTiers && active[p0.familyId] == p0.variationId && !isRotationAlternative(p0.variationId, routeId) &&
+            mainSuccessor(p0.variationId, routeId)?.takeIf { prerequisitesMet(it, vars) } != null
+        if (5 !in p0.achievedTiers || returning) {
+            val earnedAtTop = when {
+                demonstratedLevelFive -> setOf(5)
+                levelFiveCompletion -> (1..5).toSet()
+                else -> (p0.tier..5).toSet()
+            }
+            val achieved = p0.copy(tier = 5, workingTarget = curTarget, achievedTiers = p0.achievedTiers + earnedAtTop,
+                starsFloor = maxOf(p0.starsFloor, 4), lastAutoAdvanceDay = day, streakDays = emptyList(), streakAssumed = 0)
+            val successor = if (isRotationAlternative(p0.variationId, routeId)) null else mainSuccessor(p0.variationId, routeId)?.takeIf { prerequisitesMet(it, vars + (p0.variationId to achieved)) }
+            val name = catalog.variation(p0.variationId)?.name ?: p0.variationId
+            val loaded = catalog.variation(p0.variationId)?.isLoaded() == true
+            val at = p0.loadGrams?.let { " at ${formatKg(it)} kg" }.orEmpty()
+            val heavier = if (loaded) " Or keep $name with a heavier kettlebell: set the new weight in your equipment profile and it starts again at level 1." else ""
+            if (successor != null) {
+                active[achieved.familyId] = successor
+                events += ProgressEvent(day, p0.variationId,
+                    "All five levels done$at. Moving on to ${catalog.variation(successor)?.name ?: successor} (level 1)${if (loaded) " with the same kettlebell" else ""}; your five stars here are kept. You can switch back anytime.$heavier$assumedNote")
+            } else {
+                val blocked = mainSuccessor(p0.variationId, routeId)
+                events += ProgressEvent(day, p0.variationId,
+                    if (blocked != null) "All five tiers earned$at. The harder variation ${catalog.variation(blocked)?.name ?: blocked} still has unmet prerequisites, so you stay here.$heavier"
+                    else if (loaded) "All five levels done$at. This is the top with this weight. To keep progressing, set a heavier kettlebell in your equipment profile; $name then starts again at level 1."
+                    else "All five levels done. This is the top of this exercise.")
+            }
+            return achieved
+        }
+        // Top of route (L5 already achieved, no next exercise): keep climbing +1 rep
+        if (!routeHasNext(p0.variationId, routeId) && catalog.variation(p0.variationId)?.isLoaded() != true) {
+            val raised = curTarget + 1
+            val cap = pol.maxRepsPerSet
+            if (raised <= 999 && (cap == null || raised <= cap)) {
+                events += ProgressEvent(day, p0.variationId, "Top of the ladder: the level 5 target of ${catalog.variation(p0.variationId)?.name ?: p0.variationId} rises to $raised reps.$assumedNote")
+                return p0.copy(workingTarget = raised, topTarget = raised, lastAutoAdvanceDay = day, streakDays = emptyList(), streakAssumed = 0)
+            }
+        }
+        return p0
+    }
+
     /** Current prescription for a variation given a snapshot (null if not a strength variation). */
     fun currentTarget(snapshot: ProgressSnapshot, variationId: String): Pair<Int, Target>? {
         val pol = policy(variationId) ?: return null
-        val tier = snapshot.tierFor(variationId) ?: 1
-        return tier to pol.tier(tier).target
+        val p = snapshot.variations[variationId]
+        val tier = p?.tier ?: 1
+        val base = pol.tier(tier).target
+        val wt = if (isSlowStep(variationId, pol)) p?.workingTarget else null
+        return tier to if (wt != null) app.calisthenics.domain.planner.cappedTarget(base.copy(value = wt), pol) else base
     }
 }

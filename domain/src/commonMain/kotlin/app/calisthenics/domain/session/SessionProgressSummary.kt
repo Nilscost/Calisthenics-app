@@ -3,13 +3,14 @@
 package app.calisthenics.domain.session
 
 import app.calisthenics.domain.LEVEL_UP_SESSIONS
-import app.calisthenics.domain.LEVEL_UP_SLOW_SESSIONS
-import app.calisthenics.domain.LEVEL_UP_SLOW_WINDOW_DAYS
 import app.calisthenics.domain.LEVEL_UP_WINDOW_DAYS
+import app.calisthenics.domain.SLOW_STEP_SESSIONS
+import app.calisthenics.domain.SLOW_STEP_WINDOW_DAYS
 import app.calisthenics.domain.feedback.Execution
 import app.calisthenics.domain.goals.Goals
 import app.calisthenics.domain.model.BlockType
 import app.calisthenics.domain.model.Catalog
+import app.calisthenics.domain.model.ProgressionPace
 import app.calisthenics.domain.model.TargetType
 import app.calisthenics.domain.model.WorkoutPlan
 import app.calisthenics.domain.progression.LevelUpBy
@@ -73,6 +74,8 @@ data class ExerciseProgress(
     val levelTarget: Int? = null,
     val nextLevelTarget: Int? = null,
     val levelNote: LevelNote = LevelNote.NONE,
+    /** 9.6 D2: next rep step on SLOW_STEP when below the next milestone level (e.g. 6 -> 7 while Level 4 is 8). */
+    val nextStepTarget: Int? = null,
 )
 
 data class NewExercise(val variationId: String, val unlockedBy: String?)
@@ -94,8 +97,10 @@ fun summarizeSessionProgress(catalog: Catalog, before: ProgressSnapshot, after: 
     val engine = ProgressionEngine(catalog)
     val exercises = done.map { vid ->
         val a = after.variations[vid]
-        val pol = a?.effectivePolicySnapshot ?: catalog.policyForVariation(vid)
+        val catalogPol = catalog.policyForVariation(vid)
+        val pol = a?.effectivePolicySnapshot ?: catalogPol
         if (a == null || pol == null) return@map ExerciseProgress(vid, hasProgression = false)
+        val slowStep = (catalogPol?.pace ?: pol.pace) == ProgressionPace.SLOW_STEP && pol.tiers.firstOrNull()?.target?.type == TargetType.REPS
         val b = before.variations[vid]
         val fam = a.familyId
         val tierBefore = b?.tier ?: 1
@@ -118,48 +123,61 @@ fun summarizeSessionProgress(catalog: Catalog, before: ProgressSnapshot, after: 
         val hold = after.holds[fam]
         val easier = hold != null && hold.steps > (before.holds[fam]?.steps ?: 0)
         val streakLevelUp = leveledUp && a.levelUpBy == LevelUpBy.STREAK
+        val ownTarget = pol.tiers.firstOrNull { it.index == a.tier }?.target?.let { cappedTarget(it, pol) }
+        val nextOwn = pol.tiers.firstOrNull { it.index == a.tier + 1 }?.target?.let { cappedTarget(it, pol) }
+        val topOwn = pol.tiers.firstOrNull { it.index == 5 }?.target?.let { cappedTarget(it, pol) }
+        val wt = if (slowStep) a.workingTarget ?: ownTarget?.value else null
         val dots = when {
             masteredAlready || hold != null || a.autoPaused -> null
+            slowStep && streakLevelUp -> LevelProgress(SLOW_STEP_SESSIONS, SLOW_STEP_SESSIONS, false, tierBefore + 1, finished = true)
+            slowStep -> slowStepProgress(a.streakDays, a.tier, wt != null && topOwn != null && wt >= topOwn.value)
             // reached by three good sessions: the finished streak at the old level (the engine clears it, so it is rebuilt from the days before + today)
             streakLevelUp -> a.lastAutoAdvanceDay?.let { day -> levelProgress(engine.qualifyingDays(before, vid) + day, tierBefore).let { it.copy(have = it.need, finished = true) } }
             else -> levelProgress(engine.qualifyingDays(after, vid), a.tier)
         }
         val tierTarget = pol.tiers.firstOrNull { it.index == a.tier }?.target
-        val newlyReduced = a.reducedTarget != null && a.reducedTargetTier == a.tier && a.reducedTarget != b?.reducedTarget
+        val newlyReduced = if (slowStep) wt != null && b?.workingTarget != null && wt < b.workingTarget
+            else a.reducedTarget != null && a.reducedTargetTier == a.tier && a.reducedTarget != b?.reducedTarget
         val kept = !easier && !leveledUp && !masteredNow && a.tier == tierBefore && a.consecutiveBelow > (b?.consecutiveBelow ?: 0)
         val routeNext = if (masteredAlready) routeNextStep(catalog, after, vid) else null
-        val ownTarget = pol.tiers.firstOrNull { it.index == a.tier }?.target?.let { cappedTarget(it, pol) }
-        val nextOwn = pol.tiers.firstOrNull { it.index == a.tier + 1 }?.target?.let { cappedTarget(it, pol) }
+        val slowIntermediateNext = if (slowStep && wt != null && (topOwn == null || wt < topOwn.value) && (nextOwn == null || wt + 1 < nextOwn.value)) wt + 1 else null
         ExerciseProgress(
             variationId = vid, hasProgression = true, tier = a.tier.coerceIn(1, 5),
             stars = starsAfter, starsBefore = displayStars(catalog, before, vid),
             leveledUpTo = if (unlock) a.tier else null, mastered = masteredNow, masteredAlready = masteredAlready,
             progress = dots, easierNextTime = easier,
-            nextTarget = if (newlyReduced && !easier) a.reducedTarget
+            nextTarget = if (newlyReduced && !easier) (if (slowStep) wt else a.reducedTarget)
+                else if (slowStep) wt?.takeIf { !easier && !leveledUp && !masteredAlready && a.tier == tierBefore && it != b?.workingTarget }
                 else rampedNext(engine, pol, before, after, vid, b, a).takeIf { !easier && !leveledUp && !masteredAlready && a.tier == tierBefore },
             nextTargetIsHold = tierTarget?.type == TargetType.HOLD_SECONDS,
             levelKept = kept,
             levelUpBy = if (unlock) a.levelUpBy else null,
             nextVariationId = routeNext,
             nextVariationTier = routeNext?.let { after.variations[it]?.tier?.coerceIn(1, 5) } ?: 1,
-            nextTime = if (masteredAlready || masteredNow || easier || a.autoPaused || hold != null) null else nextTime(engine, pol, after, vid, a),
-            levelTarget = ownTarget?.takeIf { it.max == null }?.value,
+            nextTime = if (masteredAlready || masteredNow || easier || a.autoPaused || hold != null) null else nextTime(engine, pol, slowStep, after, vid, a),
+            levelTarget = if (slowStep) wt else ownTarget?.takeIf { it.max == null }?.value,
             nextLevelTarget = nextOwn?.takeIf { it.max == null && it.type == ownTarget?.type }?.value,
             levelNote = note,
+            nextStepTarget = slowIntermediateNext,
         )
     }
     return SessionProgressSummary(exercises, newExercises(catalog, before, after, done))
 }
 
-/** The number the planner prescribes next time: a pending first miss holds the target, a lowered target is in force, else the ramp (the same [prescribedTarget] call as the planner). */
-private fun nextTime(engine: ProgressionEngine, pol: app.calisthenics.domain.model.ProgressionPolicy, after: ProgressSnapshot, vid: String, a: VariationProgress): NextTime? {
+/** The number the planner prescribes next time: a pending first miss holds the target, a lowered target builds +1/+5s after 2 good sessions, else workingTarget / ramp. */
+private fun nextTime(engine: ProgressionEngine, pol: app.calisthenics.domain.model.ProgressionPolicy, slowStep: Boolean, after: ProgressSnapshot, vid: String, a: VariationProgress): NextTime? {
     val own = pol.tiers.firstOrNull { it.index == a.tier }?.target?.let { cappedTarget(it, pol) } ?: return null
     val hold = own.type == TargetType.HOLD_SECONDS
+    val stepUp = if (hold) 5 else 1
     if (a.tier == 5 && (a.topTarget ?: 0) > 0) return null   // the raised level-5 target keeps its own behaviour
     if (a.missedTarget != null && a.missedTargetTier == a.tier) return NextTime(a.missedTarget!!, hold, NextTimeKind.AGAIN)
+    if (slowStep) {
+        val wt = a.workingTarget ?: own.value
+        return if (wt < own.value) NextTime(wt, false, NextTimeKind.THEN_BACK, wt + 1) else NextTime(wt, false, NextTimeKind.NORMAL)
+    }
     if (a.reducedTarget != null && a.reducedTargetTier == a.tier) {
         val r = minOf(a.reducedTarget!!, own.value)
-        return NextTime(r, hold, if (r < own.value) NextTimeKind.THEN_BACK else NextTimeKind.NORMAL, own.value)
+        return NextTime(r, hold, if (r < own.value) NextTimeKind.THEN_BACK else NextTimeKind.NORMAL, r + stepUp)
     }
     return NextTime(prescribedTarget(pol, a.tier, engine.qualifyingDays(after, vid))?.target?.value ?: own.value, hold)
 }
@@ -172,15 +190,18 @@ private fun routeNextStep(catalog: Catalog, after: ProgressSnapshot, vid: String
     return next.takeIf { catalog.variation(it) != null && after.activeInFamily[catalog.variation(vid)?.familyId] == it }
 }
 
-/** Good sessions on the closer of the two paths: 3 inside 14 days, or 4 inside 30 days (the weekly path). */
+/** Good sessions on the 3-in-28-days path (9.6 D6: 4-in-30 variant dropped). */
 internal fun levelProgress(days: List<Int>, tier: Int): LevelProgress {
     val d = days.distinct().sorted()
-    fun best(window: Int) = d.indices.maxOfOrNull { i -> d.count { it >= d[i] && it - d[i] < window } } ?: 0
-    val fast = minOf(best(LEVEL_UP_WINDOW_DAYS), LEVEL_UP_SESSIONS)
-    val slow = minOf(best(LEVEL_UP_SLOW_WINDOW_DAYS), LEVEL_UP_SLOW_SESSIONS)
-    // compare fast/3 with slow/4 without fractions; a tie stays on the faster path
-    return if (fast * LEVEL_UP_SLOW_SESSIONS >= slow * LEVEL_UP_SESSIONS) LevelProgress(fast, LEVEL_UP_SESSIONS, false, tier + 1)
-    else LevelProgress(slow, LEVEL_UP_SLOW_SESSIONS, true, tier + 1)
+    val best = d.indices.maxOfOrNull { i -> d.count { it >= d[i] && it - d[i] < LEVEL_UP_WINDOW_DAYS } } ?: 0
+    return LevelProgress(minOf(best, LEVEL_UP_SESSIONS), LEVEL_UP_SESSIONS, false, tier + 1)
+}
+
+/** Clean sessions on the SLOW_STEP path (2 inside 35 days). */
+internal fun slowStepProgress(days: List<Int>, tier: Int, atMasteryTarget: Boolean): LevelProgress {
+    val d = days.distinct().sorted()
+    val best = d.indices.maxOfOrNull { i -> d.count { it >= d[i] && it - d[i] < SLOW_STEP_WINDOW_DAYS } } ?: 0
+    return LevelProgress(minOf(best, SLOW_STEP_SESSIONS), SLOW_STEP_SESSIONS, false, if (atMasteryTarget) 6 else tier + 1)
 }
 
 private fun newExercises(catalog: Catalog, before: ProgressSnapshot, after: ProgressSnapshot, done: List<String>): List<NewExercise> {

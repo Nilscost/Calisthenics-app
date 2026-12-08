@@ -22,11 +22,13 @@ class ManualLevelSameDayTest {
         assertEquals(3, p.tier); assertEquals(listOf(100), p.streakDays)
         val before = engine.replay(emptyList(), listOf(edit(100)))
         val s = summarizeSessionProgress(c, before, after, listOf(archer)).exercises.single()
-        assertEquals(1, s.progress!!.have); assertEquals(3, s.progress!!.need); assertEquals(4, s.progress!!.toLevel)
+        // 9.6 D2: pushup-archer is SLOW_STEP (2 clean sessions per +1 rep)
+        assertEquals(1, s.progress!!.have); assertEquals(SLOW_STEP_SESSIONS, s.progress!!.need); assertEquals(4, s.progress!!.toLevel)
     }
 
     @Test fun threeGoodSessionsFromTheEditDayEarnLevelFour() {
-        val s = engine.replay(listOf(ev(100), ev(103), ev(106)), listOf(edit(100)))
+        // 9.6 D2: pushup-archer L3 = 6 -> 7 (2 sessions) -> L4 = 8 (2 sessions) = 4 sessions
+        val s = engine.replay(listOf(ev(100), ev(103), ev(106), ev(109)), listOf(edit(100)))
         assertEquals(4, s.tierFor(archer)); assertTrue(3 in s.variations.getValue(archer).achievedTiers)
     }
 

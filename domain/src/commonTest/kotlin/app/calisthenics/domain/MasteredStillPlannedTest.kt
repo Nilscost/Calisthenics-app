@@ -50,7 +50,8 @@ class MasteredStillPlannedTest {
         assertMovedOn("editor 1..4", engine.replay(listOf(ev(100, 5), ev(103, 5), ev(106, 5)), listOf(selfAssessmentFor(archer, storedForLevelsDone(4), 100))))
 
     @Test fun aHandSetLevelThreeClimbedByStreaksMovesTheRouteOn() =
-        assertMovedOn("climbed", engine.replay((0..2).map { ev(it * 4, 3) } + (3..5).map { ev(it * 4, 4) } + (6..8).map { ev(it * 4, 5) }, listOf(UserAction.SelfAssessment(0, archer, 3))))
+        // 9.6 D2: pushup-archer is SLOW_STEP (L3=6 -> 7 -> L4=8 -> 9 -> L5=10 -> mastered: 5 steps * 2 sessions = 10 sessions)
+        assertMovedOn("climbed", engine.replay((0..9).map { ev(it * 4, if (it < 4) 3 else if (it < 8) 4 else 5) }, listOf(UserAction.SelfAssessment(0, archer, 3))))
 
     @Test fun aPlainHandSetLevelFiveIsNotMasteryYet() {
         val p = engine.replay(emptyList(), listOf(UserAction.SelfAssessment(0, archer, 5)))
@@ -60,9 +61,10 @@ class MasteredStillPlannedTest {
     }
 
     @Test fun theSessionThatMastersItIsPlannedBeforeItIsMastered() {
-        val before = engine.replay(listOf(ev(0, 5), ev(5, 5)), listOf(UserAction.SelfAssessment(0, archer, 5)))
+        // 9.6 D2: SLOW_STEP mastery at L5 takes 2 clean sessions (1 session is before mastery, 2nd masters it)
+        val before = engine.replay(listOf(ev(0, 5)), listOf(UserAction.SelfAssessment(0, archer, 5)))
         assertTrue("the workout that earns the star was planned with the archer", archer in planned(before))
-        val after = engine.replay(listOf(ev(0, 5), ev(5, 5), ev(10, 5)), listOf(UserAction.SelfAssessment(0, archer, 5)))
+        val after = engine.replay(listOf(ev(0, 5), ev(5, 5)), listOf(UserAction.SelfAssessment(0, archer, 5)))
         assertEquals(setOf(half), planned(after))
     }
 

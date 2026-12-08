@@ -112,9 +112,10 @@ class ProgressionTest {
 
     @Test
     fun `R8-1-F4 the window is 14 calendar days so the first and last session are at most 13 days apart`() {
-        assertTrue(evaluateAdvancement(input(now = 13, days = listOf(0, 7, 13))) is AdvancementResult.Advance)
-        assertEquals(AdvancementResult.NoChange, evaluateAdvancement(input(now = 14, days = listOf(0, 7, 14))))
-        assertTrue(evaluateAdvancement(input(now = 14, days = listOf(0, 1, 7, 14))) is AdvancementResult.Advance) // 0, 1, 7 are inside one window
+        // 9.6 D6: window is 28 calendar days (first and last session at most 27 days apart).
+        assertTrue(evaluateAdvancement(input(now = 27, days = listOf(0, 14, 27))) is AdvancementResult.Advance)
+        assertEquals(AdvancementResult.NoChange, evaluateAdvancement(input(now = 28, days = listOf(0, 14, 28))))
+        assertTrue(evaluateAdvancement(input(now = 28, days = listOf(0, 1, 14, 28))) is AdvancementResult.Advance) // 0, 1, 14 are inside one window
     }
 
     @Test

@@ -188,6 +188,9 @@ data class Predicate(
 /** AND of groups; each group is an OR of predicates. Empty = no prerequisite. */
 @Serializable data class PrerequisiteRule(val allOf: List<List<Predicate>> = emptyList())
 
+/** 9.6 D2: STANDARD uses 3-in-28d level steps; SLOW_STEP climbs +1 rep after 2 clean sessions without ramp or pooling. */
+@Serializable enum class ProgressionPace { STANDARD, SLOW_STEP }
+
 @Serializable
 data class ProgressionPolicy(
     val id: String,
@@ -207,6 +210,8 @@ data class ProgressionPolicy(
     val maxRepsPerSet: Int? = null,
     /** R8: explicit main path; legacy policies use their first nextVariationIds entry. */
     val mainSuccessorId: String? = null,
+    /** 9.6 D2: progression pace; omitted in JSON when STANDARD so old catalogs/plans decode identically. */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val pace: ProgressionPace = ProgressionPace.STANDARD,
 ) {
     fun tier(index: Int): Tier = tiers.first { it.index == index }
     fun progressionSuccessors(): List<String> = mainSuccessorId?.let { listOf(it) } ?: nextVariationIds
@@ -529,8 +534,8 @@ data class TimelineBlock(
 ) {
     init { require(durationSeconds > 0) { "block $id must have positive duration" } }
 
-    /** The number a logged set must reach to count as met: the level's own target when [target] is ramped above it, else [target] itself. */
-    val judgedValue: Int? get() = levelTarget ?: target?.value
+    /** The number a logged set must reach to count as met: the prescribed [target] itself (9.6 D2/T06). */
+    val judgedValue: Int? get() = target?.value
 }
 
 /**

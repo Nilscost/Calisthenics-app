@@ -18,8 +18,9 @@ class LevelUpWindowTest {
     }
 
     @Test fun threeSessionsSpreadOverThreeWeeksDoNotButNothingIsLost() {
+        // 9.6 D6: 3-in-28-days window; 0, 15, 30 span 30 >= 28 so do not advance; stars are kept.
         val act = listOf(UserAction.SelfAssessment(0, "pushup-standard", 3))
-        val s = engine.replay(listOf(ev(0, "pushup-standard", 3), ev(10, "pushup-standard", 3), ev(20, "pushup-standard", 3)), act)
+        val s = engine.replay(listOf(ev(0, "pushup-standard", 3), ev(15, "pushup-standard", 3), ev(30, "pushup-standard", 3)), act)
         assertEquals(3, s.tierFor("pushup-standard"))
         // a month off, then the sessions count again; the stars earned before stay
         val earned = engine.replay(listOf(ev(0, "pushup-standard", 3), ev(5, "pushup-standard", 3), ev(10, "pushup-standard", 3), ev(60, "pushup-standard", 4)), act)
@@ -54,21 +55,19 @@ class LevelUpWindowTest {
         assertEquals(3, s.tierFor("pushup-standard")); assertTrue(setOf(1, 2).all { it in s.variations.getValue("pushup-standard").achievedTiers })
     }
 
-    // Owner decision: once-a-week training levels up after about a month (4 sessions inside 30 days).
+    // 9.6 D6: 3 sessions within 28 days covers weekly training (0, 7, 14 span 14 < 28); 4-in-30 variant dropped.
     @Test fun weeklyCadenceAdvancesAtTheFourthSession() {
         val act = listOf(UserAction.SelfAssessment(0, "pushup-standard", 3))
         val three = engine.replay(listOf(ev(0, "pushup-standard", 3), ev(7, "pushup-standard", 3), ev(14, "pushup-standard", 3)), act)
-        assertEquals(3, three.tierFor("pushup-standard"))
-        val four = engine.replay(listOf(ev(0, "pushup-standard", 3), ev(7, "pushup-standard", 3), ev(14, "pushup-standard", 3), ev(21, "pushup-standard", 3)), act)
-        assertEquals(4, four.tierFor("pushup-standard")); assertTrue(3 in four.variations.getValue("pushup-standard").achievedTiers)
+        assertEquals(4, three.tierFor("pushup-standard")); assertTrue(3 in three.variations.getValue("pushup-standard").achievedTiers)
     }
 
     @Test fun fourSessionsSpreadOver35DaysDoNotAdvance() {
         val act = listOf(UserAction.SelfAssessment(0, "pushup-standard", 3))
-        val s = engine.replay(listOf(0, 12, 24, 35).map { ev(it, "pushup-standard", 3) }, act)
+        val s = engine.replay(listOf(0, 15, 30, 45).map { ev(it, "pushup-standard", 3) }, act)
         assertEquals(3, s.tierFor("pushup-standard"))
-        // 0, 10, 20, 29 span exactly 30 calendar days: still inside
-        assertEquals(4, engine.replay(listOf(0, 10, 20, 29).map { ev(it, "pushup-standard", 3) }, act).tierFor("pushup-standard"))
+        // 0, 13, 27 span exactly 28 calendar days: still inside
+        assertEquals(4, engine.replay(listOf(0, 13, 27).map { ev(it, "pushup-standard", 3) }, act).tierFor("pushup-standard"))
     }
 
     @Test fun fastPathStillWorksAndSlowPathDoesNotDoubleAdvance() {
@@ -76,11 +75,11 @@ class LevelUpWindowTest {
         // 3 in 10 days advance once; the 4th session (day 21) alone must not advance again
         val s = engine.replay(listOf(0, 5, 10, 21).map { ev(it, "pushup-standard", 3) }, act)
         assertEquals(4, s.tierFor("pushup-standard"))
-        // the used days are cleared: the next level needs its own qualifying sessions (3 weekly ones are not enough, the 4th is)
+        // the used days are cleared: the next level needs its own 3 sessions inside 28 days
         fun at4(vararg d: Int) = d.map { ev(it, "pushup-standard", 4) }
-        val three = engine.replay(listOf(0, 5, 10).map { ev(it, "pushup-standard", 3) } + at4(17, 24, 31), act)
-        assertEquals(4, three.tierFor("pushup-standard"))
-        val four = engine.replay(listOf(0, 5, 10).map { ev(it, "pushup-standard", 3) } + at4(17, 24, 31, 38), act)
-        assertEquals(5, four.tierFor("pushup-standard"))
+        val spread = engine.replay(listOf(0, 5, 10).map { ev(it, "pushup-standard", 3) } + at4(17, 32, 47), act)
+        assertEquals(4, spread.tierFor("pushup-standard"))
+        val inWindow = engine.replay(listOf(0, 5, 10).map { ev(it, "pushup-standard", 3) } + at4(17, 24, 31), act)
+        assertEquals(5, inWindow.tierFor("pushup-standard"))
     }
 }

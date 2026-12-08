@@ -99,6 +99,7 @@ import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_at_r
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_at_reps_weekly
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_at_secs
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_at_secs_weekly
+import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_to_reps
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_to_level_reps
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_to_level_secs
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_to_mastered
@@ -406,7 +407,7 @@ private fun ExerciseCard(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     e.nextTime?.let { NextTimeLine(e.variationId, it) }
-                    e.progress?.let { ProgressDots(e.variationId, it, e.levelTarget, e.nextLevelTarget, e.nextTargetIsHold) }
+                    e.progress?.let { ProgressDots(e.variationId, it, e.levelTarget, e.nextLevelTarget, e.nextTargetIsHold, e.nextStepTarget) }
                     val chips = buildList {
                         if (e.easierNextTime) add("easier" to stringResource(Res.string.end_chip_easier))
                         if (e.levelKept) add("kept" to stringResource(Res.string.end_chip_kept))
@@ -522,16 +523,19 @@ private fun StatusChip(text: String, modifier: Modifier) {
  * just raised the level (all filled, "at Level N" with the level it was earned at).
  */
 @Composable
-private fun ProgressDots(vid: String, p: LevelProgress, levelTarget: Int?, nextLevelTarget: Int?, hold: Boolean) {
+private fun ProgressDots(vid: String, p: LevelProgress, levelTarget: Int?, nextLevelTarget: Int?, hold: Boolean, nextStepTarget: Int? = null) {
     val mastery = p.toLevel > 5
-    // 9.4 F3: with the level's own target the line says what counts and what the next level asks; the finished streak keeps its 9.3 wording
-    val text = if (!p.finished && levelTarget != null && (mastery || nextLevelTarget != null)) {
+    // 9.4 F3 / 9.6 D2: with the level's own (or slow-step working) target the line says what counts and what comes next
+    val text = if (!p.finished && levelTarget != null && (mastery || nextStepTarget != null || nextLevelTarget != null)) {
         val head = stringResource(
             if (hold) (if (p.weekly) Res.string.end_progress_at_secs_weekly else Res.string.end_progress_at_secs)
             else (if (p.weekly) Res.string.end_progress_at_reps_weekly else Res.string.end_progress_at_reps), p.have, p.need, levelTarget,
         )
-        val tail = if (mastery) stringResource(Res.string.end_progress_to_mastered)
-            else stringResource(if (hold) Res.string.end_progress_to_level_secs else Res.string.end_progress_to_level_reps, p.toLevel, nextLevelTarget ?: 0)
+        val tail = when {
+            mastery -> stringResource(Res.string.end_progress_to_mastered)
+            nextStepTarget != null -> stringResource(Res.string.end_progress_to_reps, nextStepTarget)
+            else -> stringResource(if (hold) Res.string.end_progress_to_level_secs else Res.string.end_progress_to_level_reps, p.toLevel, nextLevelTarget ?: 0)
+        }
         "$head $tail"
     } else when {
         p.finished -> stringResource(if (p.weekly) Res.string.end_progress_done_weekly else Res.string.end_progress_done_sessions, p.have, p.need, p.toLevel - 1)
@@ -557,7 +561,7 @@ private fun NextTimeLine(vid: String, n: NextTime) {
     val text = when (n.kind) {
         NextTimeKind.NORMAL -> stringResource(if (n.isHold) Res.string.end_next_time_secs else Res.string.end_next_time_reps, n.value)
         NextTimeKind.AGAIN -> stringResource(if (n.isHold) Res.string.end_next_time_again_secs else Res.string.end_next_time_again_reps, n.value)
-        NextTimeKind.THEN_BACK -> stringResource(if (n.isHold) Res.string.end_next_time_then_secs else Res.string.end_next_time_then_reps, n.value, n.backTo ?: n.value)
+        NextTimeKind.THEN_BACK -> stringResource(if (n.isHold) Res.string.end_next_time_then_secs else Res.string.end_next_time_then_reps, n.value, n.backTo ?: (n.value + if (n.isHold) 5 else 1))
     }
     Text(text, Modifier.testTag("end_next_time_$vid"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
 }

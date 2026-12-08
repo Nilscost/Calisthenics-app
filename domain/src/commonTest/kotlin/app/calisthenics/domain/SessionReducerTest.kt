@@ -111,12 +111,12 @@ class SessionReducerTest {
     }
 
     @Test fun `done on a ramped hold is judged against the level target, not the climbing one`() {
-        // prescribed 35 s at a 30 s level (L4 ramp): holding 32 s meets the level, 25 s does not
+        // 9.6 D2/T06: ramped holds are judged against the prescribed target (35 s), not the lower levelTarget (30 s).
         fun hold() = TimelineBlock("h1", BlockType.WORK, 38, 1, "s-h", "plank", target = Target(TargetType.HOLD_SECONDS, 35), prescriptionTier = 3, levelTarget = 30)
-        val met = reduce(started(plan(hold(), rec("r1")), at = 0), SessionEvent.EarlyDone(32_000)).state
-        assertEquals(Execution.COMPLETED, met.executions["h1"])
-        val short = reduce(started(plan(hold(), rec("r1")), at = 0), SessionEvent.EarlyDone(25_000)).state
+        val short = reduce(started(plan(hold(), rec("r1")), at = 0), SessionEvent.EarlyDone(32_000)).state
         assertEquals(Execution.PARTIAL, short.executions["h1"])
+        val met = reduce(started(plan(hold(), rec("r1")), at = 0), SessionEvent.EarlyDone(35_000)).state
+        assertEquals(Execution.COMPLETED, met.executions["h1"])
     }
 
     @Test fun `easier alternative pauses, keeps the original as partial and inserts the replacement`() {

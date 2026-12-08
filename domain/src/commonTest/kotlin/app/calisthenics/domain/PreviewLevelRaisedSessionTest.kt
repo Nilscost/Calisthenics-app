@@ -49,7 +49,8 @@ class PreviewLevelRaisedSessionTest {
         assertEquals(3, p.tier)
         assertEquals(listOf(100), p.streakDays)
         val s = summarizeSessionProgress(catalog, before, after, listOf(archer)).exercises.single()
-        assertEquals(1, s.progress!!.have); assertEquals(3, s.progress!!.need); assertEquals(4, s.progress!!.toLevel)
+        // 9.6 D2: pushup-archer is SLOW_STEP (2 clean sessions per +1 rep)
+        assertEquals(1, s.progress!!.have); assertEquals(SLOW_STEP_SESSIONS, s.progress!!.need); assertEquals(4, s.progress!!.toLevel)
     }
 
     @Test fun levelThreeChosenInThePreviewCountsWhenItsTargetIsTyped() {
@@ -74,7 +75,8 @@ class PreviewLevelRaisedSessionTest {
     @Test fun threeSuchSessionsOnDistinctDaysEarnLevelFour() {
         val catalog = parseCatalog(fixtureText("content/starter/catalog.json"))
         val engine = ProgressionEngine(catalog)
-        val ev = (100..106 step 3).map { d ->
+        // 9.6 D2: pushup-archer is SLOW_STEP: L3 (6) -> 7 (2 sessions) -> L4 (8) (2 sessions) = 4 sessions
+        val ev = (100..109 step 3).map { d ->
             SessionEvidence("s$d", archer, "pushup", d, 3, 3, false, false, false, null, false, 3, 0, 2, progressionRouteId = "pushup", progressionEvidenceVersion = 1)
         }
         val s = engine.replay(ev, listOf(UserAction.SelfAssessment(0, archer, 1)))

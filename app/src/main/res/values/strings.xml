@@ -615,12 +615,13 @@
     <string name="end_next_time_secs">Next time: %1$d s</string>
     <string name="end_next_time_again_reps">Next time: %1$d reps again</string>
     <string name="end_next_time_again_secs">Next time: %1$d s again</string>
-    <string name="end_next_time_then_reps">Next time: %1$d reps, then back to %2$d</string>
-    <string name="end_next_time_then_secs">Next time: %1$d s, then back to %2$d s</string>
+    <string name="end_next_time_then_reps">Next time: %1$d reps · 2 good sessions, then %2$d</string>
+    <string name="end_next_time_then_secs">Next time: %1$d s · 2 good sessions, then %2$d s</string>
     <string name="end_progress_at_reps">%1$d of %2$d good sessions at %3$d+ reps</string>
     <string name="end_progress_at_reps_weekly">%1$d of %2$d weekly sessions at %3$d+ reps</string>
     <string name="end_progress_at_secs">%1$d of %2$d good sessions at %3$d+ s</string>
     <string name="end_progress_at_secs_weekly">%1$d of %2$d weekly sessions at %3$d+ s</string>
+    <string name="end_progress_to_reps">→ %1$d reps</string>
     <string name="end_progress_to_level_reps">→ Level %1$d (%2$d reps)</string>
     <string name="end_progress_to_level_secs">→ Level %1$d (%2$d s)</string>
     <string name="end_progress_to_mastered">→ mastered</string>
