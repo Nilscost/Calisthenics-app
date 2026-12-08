@@ -58,3 +58,9 @@ engine review (Gemini, `work/reviews/2026-12-08-progression.md`, copied from the
 
 ## Tasks
 See the executor handoff: `docs/46-feedback-2026-12-08-executor-handoff.md`.
+
+## Next release (9.7) · owner request 2026-12-08
+- R12 Unfinished workouts clutter History (e.g. a few sets to show the app to a friend). 9.6 only offers "Discard workout" when no work set
+  is finished. 9.7: ending a workout early (before the last round) always asks "Save this workout?" with Save / Discard; Discard saves
+  nothing and leaves levels untouched. Plus: delete a single workout from History (with confirm), and a one-time clean-up offer for old
+  workouts under 5 minutes with no finished set (the owner's backup holds 28 such starts).
