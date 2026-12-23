@@ -302,6 +302,8 @@ class ProgressionEngine(private val catalog: Catalog) {
         val active = mutableMapOf<String, String>()
         val holds = mutableMapOf<String, FamilyHold>()
         val events = mutableListOf<ProgressEvent>()
+        val cleanAtTier = mutableMapOf<String, MutableSet<Int>>()
+        val lastOutcomeAtTier = mutableMapOf<Pair<String, Int>, Boolean>() // true = miss, false = clean
         val priorGlobalDay = priorGlobalWorkoutDays(evidence)
 
         fun ensure(vid: String, day: Int, tier: Int = 1, baseline: Int? = null): VariationProgress =
@@ -331,9 +333,13 @@ class ProgressionEngine(private val catalog: Catalog) {
             var p = ensure(vid, ev.day, tier = initialTier, baseline = inferred)
             // 9.4 D8: the first real session creates the record; a start level above 1 counts the levels below it as stars
             if (isNew && initialTier > 1) p = p.copy(starsFloor = initialTier - 1)
-            if (p.targetRevision != ev.targetRevision) p = p.copy(targetRevision = ev.targetRevision, streakDays = emptyList(), streakAssumed = 0, consecutiveAbove = 0, raiseSuggested = false,
-                demonstratedTier = null, demonstratedTargetRevision = null,
-                reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, workingTarget = null, topTarget = null, missedTarget = null, missedTargetTier = null)
+            if (p.targetRevision != ev.targetRevision) {
+                cleanAtTier.remove(vid)
+                lastOutcomeAtTier.keys.removeAll { it.first == vid }
+                p = p.copy(targetRevision = ev.targetRevision, streakDays = emptyList(), streakAssumed = 0, consecutiveAbove = 0, raiseSuggested = false,
+                    demonstratedTier = null, demonstratedTargetRevision = null,
+                    reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, workingTarget = null, topTarget = null, missedTarget = null, missedTargetTier = null)
+            }
             if (ev.progressionEvidenceVersion >= 1 && ev.effectivePolicySnapshot != null) {
                 p = p.copy(effectivePolicySnapshot = ev.effectivePolicySnapshot)
             }
@@ -382,6 +388,8 @@ class ProgressionEngine(private val catalog: Catalog) {
                 recorded == null -> p = p.copy(loadGrams = load)
                 load > recorded -> {
                     heavierTrackReset = true
+                    cleanAtTier.remove(vid)
+                    lastOutcomeAtTier.keys.removeAll { it.first == vid }
                     val kept = p.earnedStars()
                     p = p.copy(tier = 1, baselineTier = null, achievedTiers = emptySet(), enrolledAtDay = ev.day,
                         lastAutoAdvanceDay = null, streakDays = emptyList(), streakAssumed = 0, consecutiveBelow = 0,
@@ -484,8 +492,9 @@ class ProgressionEngine(private val catalog: Catalog) {
                                     levelFiveCompletion = ev.levelFiveEligible, demonstratedLevelFive = v1 && ev.demonstratedTier == 5)
                             }
                         }
-                        sessionTarget < curTarget && ev.inferredStartTier == null && ev.prescribedTier != null -> {
-                            // 9.7 D5: a hand-picked lower level done clean counts from there; stars are kept.
+                        sessionTarget < curTarget && ev.inferredStartTier == null && ev.prescribedTier != null &&
+                            p.tier !in p.achievedTiers && p.tier !in cleanAtTier[vid].orEmpty() && lastOutcomeAtTier[vid to p.tier] == true -> {
+                            // 9.7 D5 / P2-01: a clean lower session moves the level down only when the current level was never completed cleanly AND its last session was a miss.
                             val newTier = milestoneTierFor(pol, sessionTarget)
                             p = p.copy(
                                 tier = newTier, workingTarget = sessionTarget,
@@ -526,8 +535,10 @@ class ProgressionEngine(private val catalog: Catalog) {
                         mates.forEach { (k, v) -> vars[k] = v }
                     }
                 }
-                !slowStep && v1 && ev.reentryFromTier == null && ev.qualifying && ev.prescribedTier != null && ev.prescribedTier < p.tier && ev.inferredStartTier == null && ev.ruleMet == null && hold == null && !p.autoPaused && (!heavierTrackReset && !unknownWeightOnTrack) -> {
-                    // 9.7 D5: a hand-picked lower level done clean counts from there; stars are kept.
+                !slowStep && v1 && ev.reentryFromTier == null && ev.qualifying && ev.prescribedTier != null && ev.prescribedTier < p.tier &&
+                    p.tier !in p.achievedTiers && p.tier !in cleanAtTier[vid].orEmpty() && lastOutcomeAtTier[vid to p.tier] == true &&
+                    ev.inferredStartTier == null && ev.ruleMet == null && hold == null && !p.autoPaused && (!heavierTrackReset && !unknownWeightOnTrack) -> {
+                    // 9.7 D5 / P2-01: a clean lower session moves the level down only when the current level was never completed cleanly AND its last session was a miss.
                     val lowerTier = activePol?.let { pol ->
                         ev.prescribedTargetValue?.let { minOf(ev.prescribedTier, milestoneTierFor(pol, it)) } ?: ev.prescribedTier
                     } ?: ev.prescribedTier
@@ -761,6 +772,25 @@ class ProgressionEngine(private val catalog: Catalog) {
             val suggest = above >= ABOVE_SUGGEST_AFTER && !p.raiseSuggested && p.tier == start.tier
             p = p.copy(consecutiveAbove = above, raiseSuggested = if (p.tier != start.tier) false else p.raiseSuggested || suggest, ruleAbove = if (above > 0) byRule else false)
             if (suggest) events += ProgressEvent(ev.day, vid, "You marked this too easy. A step up is suggested. Nothing changes unless you accept.")
+            // 9.7 P2-01: track per-level clean completions and last outcome so easier clean sessions never take away achieved or previously-clean levels.
+            if (ev.completedWorkBlocks > 0 && !ev.skippedOrPartial && !ev.discomfort && !staleDefinition && !lighter && !unknownWeightOnTrack && !heavierTrackReset && ev.ruleMet == null) {
+                val isMiss = ev.anyBelow || ev.shortfallValue != null
+                if (isMiss) {
+                    val missTier = ev.prescribedTier ?: start.tier
+                    lastOutcomeAtTier[vid to missTier] = true
+                } else if (!ev.easierOverride && ev.completedWorkBlocks >= ev.minQualifyingBlocks) {
+                    val startWorking = start.workingTarget ?: activePol?.let { cappedTierTarget(it, start.tier) }
+                    val cleanTier = if (slowStep && ev.prescribedTargetValue != null && startWorking != null && ev.prescribedTargetValue < startWorking) {
+                        ev.prescribedTier
+                    } else {
+                        ev.prescribedTier ?: start.tier
+                    }
+                    if (cleanTier != null) {
+                        cleanAtTier.getOrPut(vid) { mutableSetOf() }.add(cleanTier)
+                        lastOutcomeAtTier[vid to cleanTier] = false
+                    }
+                }
+            }
             vars[vid] = p
         }
         for (ev in evidence.filter { it.discomfort }) {
@@ -797,9 +827,13 @@ class ProgressionEngine(private val catalog: Catalog) {
             when (a) {
                 is UserAction.SelfAssessment -> {
                     // W2: a dated (day > 0) hand edit / questionnaire answer restarts this exercise from its day: earlier evidence neither raises it above the answer nor leaves stale streaks or suggestions.
-                    if (a.day > 0) vars[a.variationId]?.let { old -> vars[a.variationId] = old.copy(achievedTiers = emptySet(), lastAutoAdvanceDay = null, streakDays = emptyList(), streakAssumed = 0,
+                    if (a.day > 0) {
+                        cleanAtTier.remove(a.variationId)
+                        lastOutcomeAtTier.keys.removeAll { it.first == a.variationId }
+                        vars[a.variationId]?.let { old -> vars[a.variationId] = old.copy(achievedTiers = emptySet(), lastAutoAdvanceDay = null, streakDays = emptyList(), streakAssumed = 0,
                         consecutiveBelow = 0, lowerTargetSuggested = false, consecutiveAbove = 0, raiseSuggested = false, ruleAbove = false, demonstratedTier = null,
                         demonstratedTargetRevision = null, reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0, workingTarget = null, topTarget = null, autoPaused = false, missedTarget = null, missedTargetTier = null, starsFloor = 0) }
+                    }
                     val top = policy(a.variationId)?.tiers?.maxOfOrNull { it.index } ?: 5
                     if (a.tier > top) {
                         // R7-T04 (B1): above the top step: the top step is achieved too (five stars) and the successor is active at level 1

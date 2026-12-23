@@ -1462,3 +1462,12 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
   - Final replay saved to `work/replay-after.txt` (byte-identical to `work/replay-t06.txt`).
 - **NOT done:** signed APK build, web production bundle (`:web:wasmJsBrowserDistribution`), deploy, push, and phone testing are NOT done (executor never builds signed APKs, deploys, pushes, or claims a phone test).
 - **Choices not in the plan:** kept default unsigned debug `:app:assembleDebug` only; did not attempt to bypass sandbox npm 403 or aarch64 Robolectric native runtime limit.
+
+
+## 9.7 P2-01 — Easier clean sessions must not take levels or stars away
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: inside `replay()`, tracked `cleanAtTier` and `lastOutcomeAtTier` (cleared on `targetRevision` change, heavier kettlebell reset, and dated `SelfAssessment(day > 0)`). Guarded both lower-level clean session branches (slow-step and standard) so a clean lower session moves the level down only when `p.tier !in p.achievedTiers && p.tier !in cleanAtTier[vid].orEmpty() && lastOutcomeAtTier[vid to p.tier] == true`.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P201EasierCleanTest.kt`: tests `glute-bridge` star 5 kept, `pushup-uneven` stays L5, lower clean session lowers only when never clean + last was miss (both standard and slow-step), `inverted-row` ends at L2 target 6, and random clean-session property (never lowers level without prior miss or pain).
+- **Tests:** `Release97P201EasierCleanTest` failed before the fix (5/6 failed); after fix `:domain:jvmTest` passed (`828 tests, 0 failed`). Owner replay confirms: `glute-bridge` `tier=5, achieved=[5]`, `pushup-uneven` `tier=5, achieved=[1, 2, 3, 4]`, `inverted-row` `tier=2, achieved=[1], reduced=null` (`L2 target=6 reps`).
+- **NOT done:** full `verify.sh` / final replay diff deferred to P2-08.
+- **Choices not in the plan:** tracked `cleanAtTier` and `lastOutcomeAtTier` as local replay state (no model/serialization changes needed).
