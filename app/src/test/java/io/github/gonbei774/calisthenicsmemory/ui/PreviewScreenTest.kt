@@ -609,7 +609,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("exercise_target_squat").assertExists() // other exercises untouched
     }
 
-    @Test fun longPressRemovesAnExerciseAfterConfirmationAndUndoRestoresIt() {
+    @Test fun holdShowsVideoAndMinusRemovesExerciseWithUndo() {
         show(); rule.waitForIdle()
         // 9.7 D7: hold shows video (does NOT remove); small minus removes directly with Undo.
         val actions = rule.onNodeWithTag("exercise_core").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]

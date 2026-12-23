@@ -130,6 +130,7 @@ class DragReorderController(
     private val sessionHeights = mutableMapOf<String, Float>()
     private val sessionStrides = mutableMapOf<String, Float>()
     private var dragStartFingerContentY = 0f
+    private var dragStartFingerViewportY = 0f
     private var lastFingerViewportY = 0f
     private var cumulativeSwapShift = 0f
     private var activeOnMove: ((Int, Int) -> Unit)? = null
@@ -158,8 +159,8 @@ class DragReorderController(
         if (vh <= 0f) return 0f
         val edge = vh * 0.14f
         return when {
-            viewportY < edge -> -18f
-            viewportY > vh - edge -> 18f
+            viewportY < edge && viewportY <= dragStartFingerViewportY -> -18f
+            viewportY > vh - edge && viewportY >= dragStartFingerViewportY -> 18f
             else -> 0f
         }
     }
@@ -214,6 +215,7 @@ class DragReorderController(
         }
         sessionSlotTop = tops.getOrNull(sessionIndex) ?: 0f
         dragStartFingerContentY = startFingerViewportY + scrollState.value
+        dragStartFingerViewportY = startFingerViewportY
         lastFingerViewportY = startFingerViewportY
         cumulativeSwapShift = 0f
         activeOnMove = onMove
@@ -320,6 +322,7 @@ class DragReorderController(
         sessionHeights.clear()
         sessionStrides.clear()
         dragStartFingerContentY = 0f
+        dragStartFingerViewportY = 0f
         lastFingerViewportY = 0f
         cumulativeSwapShift = 0f
         activeOnMove = null
