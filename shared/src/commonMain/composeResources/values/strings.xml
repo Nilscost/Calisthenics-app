@@ -399,6 +399,7 @@
     <string name="end_unlock_mastered">Mastered — all 5 levels</string>
     <string name="end_unlock_new_exercise">New exercise unlocked</string>
     <string name="end_mastered">Mastered</string>
+    <string name="end_top_of_path">Top of this path: reps keep rising.</string>
     <string name="end_progress_sessions">%1$d of %2$d good sessions to Level %3$d</string>
     <string name="end_progress_weekly">%1$d of %2$d weekly sessions to Level %3$d</string>
     <string name="end_progress_mastery_sessions">%1$d of %2$d good sessions to mastery</string>

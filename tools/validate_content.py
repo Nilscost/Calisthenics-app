@@ -243,6 +243,30 @@ def validate_catalog_rules(catalog_path: Path, errors: list[str]) -> None:
                         f"catalog.json: main-path step '{vid}' (route '{rid}') has prerequisite group {vt_ids} without any main-path anchor"
                     )
 
+    # 9.7 D4: every exercise the general-strength planner can choose has a successor or an explicit terminal flag.
+    general_route_ids = {
+        "pullup", "row", "squat", "dip", "hspu", "hip-bridge", "rdl-hinge",
+        "pushup", "anti-extension", "hanging-legraise", "floor-legraise",
+        "side-plank", "extension", "calf", "pallof-press", "pallof-hold", "bird-dog",
+    }
+    routes_by_id = {r.get("id"): r for r in routes}
+    for rid in sorted(general_route_ids):
+        route = routes_by_id.get(rid)
+        if not route:
+            errors.append(f"catalog.json: general-strength route '{rid}' missing")
+            continue
+        path = route.get("mainPath", [])
+        if not path:
+            errors.append(f"catalog.json: general-strength route '{rid}' has empty mainPath")
+            continue
+        last_id = path[-1]
+        last_pol = policies.get(last_id)
+        has_successor = bool(last_pol and last_pol.get("nextVariationIds"))
+        if not has_successor and not route.get("terminal", False):
+            errors.append(
+                f"catalog.json: general-strength route '{rid}' ends at '{last_id}' without a successor or terminal=true"
+            )
+
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__)

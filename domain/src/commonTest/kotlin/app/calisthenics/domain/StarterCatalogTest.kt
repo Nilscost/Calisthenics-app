@@ -377,7 +377,7 @@ class StarterCatalogTest {
     }
 
     @Test fun l09BackBridgeLadder() {
-        assertRoutePath("hip-bridge", listOf("glute-bridge", "bridge-single-leg"))
+        assertRoutePath("hip-bridge", listOf("glute-bridge", "bridge-single-leg", "hip-thrust-single-leg", "slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg"))
         assertRoutePath("hip-thrust", listOf("hip-thrust", "hip-thrust-single-leg"))
         assertRoutePath("back-bridge", listOf("bridge-table", "bridge-incline", "bridge-head", "bridge-half", "bridge-back", "bridge-wall-walkdown", "bridge-wall-walkup", "bridge-closing", "bridge-stand-to-stand"))
         assertRouteGate("bridge-single-leg", "glute-bridge", 4)

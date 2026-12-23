@@ -90,6 +90,7 @@ import io.github.gonbei774.calisthenicsmemory.shared.resources.end_go_down
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_go_next
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_go_up
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_mastered
+import io.github.gonbei774.calisthenicsmemory.shared.resources.end_top_of_path
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_time_reps
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_time_secs
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_time_again_reps
@@ -420,6 +421,9 @@ private fun ExerciseCard(
                 }
             }
             next?.let { NextStepRow(e.variationId, it) }
+            if (e.hasProgression && e.masteredAlready && next == null) {
+                Text(stringResource(Res.string.end_top_of_path), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("end_top_${e.variationId}"))
+            }
             editor?.let { CardCorrection(e.variationId, e.tier, it, move, nameOf, onSave, onAct) }
         }
     }

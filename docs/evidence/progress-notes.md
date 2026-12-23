@@ -1372,3 +1372,17 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** All updated suites + `Release97T04LevelsTest` passed (`BUILD SUCCESSFUL`). Owner replay confirms `inverted-row: tier=2, achieved=[1], wt=null, reduced=null, missed=null, streak=0, lastDay=20810` (`L2 target=6 reps`).
 - **NOT done:** `SeedFixtureDiskTest`/`SeedFixtureTest` regeneration deferred until after T06 leg reps; `verify.sh` deferred to next shared/app/data verification pass (T06/T07/T08/T09).
 - **Choices not in the plan:** guarded automatic lower-level adoption by `progressionEvidenceVersion >= 1 && reentryFromTier == null` so legacy unit tests and unmarked historical sessions retain their existing semantics while all new app plans count hand-picked lower levels done clean.
+
+## 9.7 T05 — Bridge route + dead-end audit (R4, D4)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/model/Model.kt`: added `val terminal: Boolean = false` last on `ProgressionRoute`.
+  - `tools/progression_routes.py`: extended `hip-bridge` to `glute-bridge bridge-single-leg hip-thrust-single-leg slide-negative slide-hamstring slide-negative-single slide-single-leg`; marked deliberate terminal general-strength routes with `terminal=True`.
+  - `tools/validate_content.py`: added rule ensuring every general-strength route ends with either a non-empty `nextVariationIds` successor or `terminal=True`.
+  - Regenerated catalog via `scripts/gen_catalog.sh` (byte-identical copies), `tools/gen_review_table.py`, and `tools/validate_content.py content/starter` (`OK`).
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`642 resources`): added `end_top_of_path` (`Top of this path: reps keep rising.`).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/EndScreen.kt`: displays `end_top_of_path` on mastered exercises with no next step.
+  - `docs/evidence/9.7-route-audit.md`: full audit table of all general-strength routes, extended `hip-bridge` steps and sliding-step equipment check (`[{}]` matches towel/socks/sliders instructions), all 52 routes checked for non-rising/overlapping ladders (0) and rep jumps (0), plus T02 `pilates-open-leg-rocker` note.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/StarterCatalogTest.kt`: updated `l09BackBridgeLadder` assertion to the extended `hip-bridge` main path.
+- **Tests:** `StarterCatalogTest`, `scripts/gen_catalog.sh`, `tools/validate_content.py content/starter`, `tools/convert_strings.py --check` all passed.
+- **NOT done:** `verify.sh` deferred to next shared/app/data verification pass (T07/T08/T09).
+- **Choices not in the plan:** placed `terminal: Boolean = false` on `ProgressionRoute` rather than per-variation policies, and verified `hip-bridge` works cleanly without modifying `hip-thrust` or `slide-hamstring` routes.

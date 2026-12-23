@@ -56,6 +56,8 @@ data class ProgressionRoute(
     val defaultPool: Boolean = false,
     val focus: String? = null,
     val goalIds: List<String> = emptyList(),
+    /** 9.7 D4: explicit terminal flag when the top of this route has no successor (reps keep rising at level 5). */
+    val terminal: Boolean = false,
 )
 
 @Serializable enum class Side { NONE, LEFT, RIGHT, BOTH }
