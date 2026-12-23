@@ -49,21 +49,23 @@ def _hang(pose, **extra):
 # --- pull-ups, hangs ----------------------------------------------------------
 
 def pullup_band_assisted():
-    # Right knee sits in a band looped over the bar; the band takes part of the weight.
     legs = _hang_legs()
-    legs.update(ankle_r_rel=[0.05, 0.01, -0.42], knee_r=[1, 0, 0.4], foot_r=[0.8, 0, -0.5])
-    band = dict(kind="rod", a=[0.0, 0.0, BAR_Z], b=pt("knee_r"), r=0.008)
+    legs.update(ankle_r_rel=[.10,-.07,-.49],knee_r=[1,-.08,.4],foot_r=[.55,0,-1])
+    # Two strands straddle the knee with a short cradle underneath it.
+    ends = [pt('knee_r',(0,y,-.05)) for y in (-.055,.055)]
+    loop = [dict(kind='rod',a=[0,-.16,BAR_Z],b=end,r=.012) for end in ends]
+    loop.append(dict(kind='rod',a=ends[0],b=ends[1],r=.012))
     hang = _pose(*HANG, _hands(), legs)
-    top = _pose(*TOP, _hands(), legs)
-    return dict(seconds=3.0, keys=rep(hang, top), cam_az=35, cam_el=8, props=[_bar(), band])
+    top = _pose(1.73,-.07,-7,-12,_hands(elbow=(-.3,.5,-1)),legs)
+    return dict(seconds=3.6,keys=rep(hang,top,down_end=.39),cam_az=13,cam_el=7,props=[_bar()]+loop)
 
 
 def pullup_chest_to_bar():
-    # Pull until the chest touches the bar, leaning back slightly at the top.
     legs = _hang_legs()
-    hang = _pose(*HANG, _hands(), legs)
-    top = _pose(1.74, 0.06, -10.0, -14.0, _hands(), legs)
-    return dict(seconds=3.0, keys=rep(hang, top), cam_az=35, cam_el=8, props=[_bar()])
+    hands = _hands(grip=.36,elbow=(-.3,.6,-1))
+    hang = _pose(1.23,-.04,-3,-6,hands,legs)
+    top = _pose(1.83,.056,-12,-26,hands,legs,hp=12)
+    return dict(seconds=3.3,keys=rep(hang,top,down_end=.32),cam_az=19,cam_el=6,props=[_bar()])
 
 
 def muscle_up_bar():
@@ -104,18 +106,32 @@ def german_hang():
     return dict(seconds=3.0, keys=rep(supported, active), cam_az=35, cam_el=12, props=[bar])
 
 
+def _scapular_rep(arch):
+    from poses import dense, both
+    def key(d):
+        # Hold the upper-arm span constant as the girdle depresses relative to the ribs.
+        scap = .018-.045*d
+        sx = -.045 + (.24*d if arch else 0)
+        sz = WRIST_BAR-math.sqrt(.569**2-.07**2-(sx+.045)**2)
+        a,b = (28*d,-12*d) if arch else (0,-3*d)
+        p = [math.radians(v) for v in (a,b)]
+        px = sx-.24*math.sin(p[0])-(.23+scap)*math.sin(p[1])
+        pz = sz-.24*math.cos(p[0])-(.23+scap)*math.cos(p[1])
+        legs = _hang_legs()
+        if arch:
+            dx = .06-.40*d
+            legs.update(**both(ankle_rel=[dx,-.01,-math.sqrt(.867**2-dx**2)],foot=[-.25,0,-1]))
+        return _pose(pz,px,a,b,_hands(),legs,**both(shoulder_offset=[0,0,scap]))
+    phases = rep(dict(d=0),dict(d=1),hold_top=.06,down_end=.25,hold_bottom=.52)
+    return dict(seconds=6,keys=dense(key,phases,144),cam_az=14 if arch else 40,cam_el=6,props=[_bar()])
+
+
 def scapular_pull():
-    # Straight arms; shoulder blades pull down so the body rises a few centimetres.
-    a = _pose(*HANG, _hands(), _hang_legs())
-    b = _pose(1.215, -0.04, -3.0, -6.0, _hands(), _hang_legs())
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=8, props=[_bar()])
+    return _scapular_rep(False)
 
 
 def arch_hang():
-    # Hang with the chest pushed forward and the back arched; the shoulders stay active.
-    a = _pose(*HANG, _hands(), _hang_legs())
-    b = _pose(1.21, -0.02, -14.0, 10.0, _hands(), _hang_legs())
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=35, cam_el=8, props=[_bar()])
+    return _scapular_rep(True)
 
 
 def pullup_negative():
