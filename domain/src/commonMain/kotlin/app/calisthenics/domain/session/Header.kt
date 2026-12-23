@@ -29,7 +29,13 @@ fun headerFor(plan: WorkoutPlan, b: TimelineBlock, blockIndex: Int): HeaderInfo 
     val set = b.roundIndex ?: return HeaderInfo(HeaderKind.STEP, null, blockIndex + 1, plan.blocks.size) // anything else without a set: "step n of N"
     return when (plan.format) {
         WorkoutFormat.CIRCUIT -> HeaderInfo(HeaderKind.ROUND, null, set, plan.rounds)
-        WorkoutFormat.PAIRS -> HeaderInfo(HeaderKind.PAIR, b.groupIndex, set, plan.rounds)
+        WorkoutFormat.PAIRS -> {
+            val isSingle = b.groupIndex != null && plan.blocks
+                .filter { it.type == BlockType.WORK && it.groupIndex == b.groupIndex }
+                .mapNotNull { it.slotId }
+                .distinct().size == 1
+            HeaderInfo(if (isSingle) HeaderKind.EXERCISE else HeaderKind.PAIR, b.groupIndex, set, plan.rounds)
+        }
         WorkoutFormat.STRAIGHT -> HeaderInfo(HeaderKind.EXERCISE, b.groupIndex, set, plan.rounds)
     }
 }

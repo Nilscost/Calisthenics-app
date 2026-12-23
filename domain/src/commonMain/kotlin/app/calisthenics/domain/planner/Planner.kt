@@ -518,13 +518,19 @@ private class Planner(input: PlanInput) {
     }
 
     /** One entry per (set, exercise, group) in the order of the chosen format (V19). */
-    private fun sequenceOf(n: Int, sets: Int, groups: List<Int?> = emptyList()): List<Triple<Int, Int, Int?>> = orderedEntries(draft.format, n, sets, groups)
+    private fun sequenceOf(n: Int, sets: Int, groups: List<Int?> = emptyList(), pairSlots: List<PairSlot>? = null): List<Triple<Int, Int, Int?>> =
+        orderedEntries(draft.format, n, sets, groups, pairSlots)
 
     private fun rounds(sl: List<Chosen>, rounds: Int): List<TimelineBlock> {
         val out = mutableListOf<TimelineBlock>()
         // R8.1-T07 (F8): a stretch between sets appears at most MAX_STRETCH_USES times in a workout; hand picks are the person's own and are only counted
         val stretchUses = mutableMapOf<String, Int>()
-        val order = sequenceOf(sl.size, rounds, sl.map { it.slot.group })
+        val order = sequenceOf(
+            sl.size,
+            rounds,
+            sl.map { it.slot.group },
+            sl.map { PairSlot(it.slot.group, it.variation.primaryMuscles.toSet(), it.variation.patterns) },
+        )
         for ((pos, item) in order.withIndex()) {
             val (r, si, group) = item
             val c = sl[si]
@@ -682,24 +688,78 @@ private class Planner(input: PlanInput) {
     private fun fmt(s: Int) = if (s % 60 == 0) "${s / 60} min" else "${s / 60} min ${s % 60} s"
 }
 
+/** Resolved slot descriptor for [assignPairs] (D1). */
+data class PairSlot(
+    val explicitGroup: Int? = null,
+    val primaryMuscles: Set<Muscle> = emptySet(),
+    val patterns: Set<Pattern> = emptySet(),
+)
+
+private fun sharesMuscles(a: PairSlot, b: PairSlot): Boolean =
+    if (a.primaryMuscles.isNotEmpty() && b.primaryMuscles.isNotEmpty())
+        a.primaryMuscles.any { it in b.primaryMuscles }
+    else
+        a.patterns.isNotEmpty() && b.patterns.isNotEmpty() && a.patterns.any { it in b.patterns }
+
+/**
+ * Pure pair assignment after slot resolution (D1):
+ * - Explicit groups with 2+ members (pairs or triplets like the RR core triplet) stay intact in order.
+ * - Exercises left alone (explicit group of size 1 after resolution, or no explicit group) are paired
+ *   with each other in order, avoiding the same primary muscles back to back when another partner exists.
+ * - At most one exercise is alone, only when the leftover count is odd, and it comes last.
+ * When no slot has an explicit group, slots pair sequentially in order (0,1), (2,3), ... (last).
+ */
+fun assignPairs(slots: List<PairSlot>): List<List<Int>> {
+    if (slots.isEmpty()) return emptyList()
+    if (slots.all { it.explicitGroup == null }) return slots.indices.chunked(2)
+    val byExplicit = LinkedHashMap<Int, MutableList<Int>>()
+    for ((idx, slot) in slots.withIndex()) {
+        val g = slot.explicitGroup ?: continue
+        byExplicit.getOrPut(g) { mutableListOf() }.add(idx)
+    }
+    val completeGroups = mutableListOf<List<Int>>()
+    val completeIndices = mutableSetOf<Int>()
+    for ((_, members) in byExplicit) {
+        if (members.size >= 2) {
+            completeGroups += members.toList()
+            completeIndices += members
+        }
+    }
+    val leftovers = slots.indices.filter { it !in completeIndices }.toMutableList()
+    val pairedLeftovers = mutableListOf<List<Int>>()
+    while (leftovers.size >= 2) {
+        val first = leftovers.removeAt(0)
+        val partnerPos = leftovers.indexOfFirst { !sharesMuscles(slots[first], slots[it]) }
+            .takeIf { it >= 0 } ?: 0
+        val second = leftovers.removeAt(partnerPos)
+        pairedLeftovers += listOf(first, second)
+    }
+    return buildList {
+        addAll(completeGroups)
+        addAll(pairedLeftovers)
+        if (leftovers.size == 1) add(listOf(leftovers.single()))
+    }
+}
+
 /**
  * One entry per (set, exercise index, group) in the order of [format]: circuit = round by round; straight sets = all sets of one exercise;
- * pairs = two exercises alternate for all their sets (a slot with an explicit group alternates inside its group; an odd last exercise stands alone). V19/V22.
+ * pairs = complete explicit groups stay, remaining exercises pair up avoiding same muscles back to back, at most one odd exercise last. V19/V22/9.7 D1.
  */
-fun orderedEntries(format: WorkoutFormat, n: Int, sets: Int, groups: List<Int?> = emptyList()): List<Triple<Int, Int, Int?>> = when (format) {
+fun orderedEntries(
+    format: WorkoutFormat,
+    n: Int,
+    sets: Int,
+    groups: List<Int?> = emptyList(),
+    pairSlots: List<PairSlot>? = null,
+): List<Triple<Int, Int, Int?>> = when (format) {
     WorkoutFormat.CIRCUIT -> (1..sets).flatMap { r -> (0 until n).map { Triple(r, it, null) } }
     WorkoutFormat.STRAIGHT -> (0 until n).flatMap { i -> (1..sets).map { r -> Triple(r, i, i + 1) } }
-    WorkoutFormat.PAIRS -> if (groups.any { it != null }) {
-        val keys = (0 until n).map { groups.getOrNull(it) ?: (1000 + it) }.distinct()
-        keys.flatMapIndexed { gi, key ->
-            val members = (0 until n).filter { (groups.getOrNull(it) ?: (1000 + it)) == key }
+    WorkoutFormat.PAIRS -> {
+        val slots = pairSlots ?: (0 until n).map { PairSlot(groups.getOrNull(it)) }
+        assignPairs(slots).flatMapIndexed { gi, members ->
             (1..sets).flatMap { r -> members.map { Triple(r, it, gi + 1) } }
         }
-    } else
-        (0 until n step 2).flatMap { a ->
-            val pair = if (a + 1 < n) listOf(a, a + 1) else listOf(a)
-            (1..sets).flatMap { r -> pair.map { Triple(r, it, a / 2 + 1) } }
-        }
+    }
 }
 
 /** R8.1-T06 (F7): is the break after the entry (set [r], exercise [si], [group]) a break between exercises (dropped by Flow) rather than between sets? */

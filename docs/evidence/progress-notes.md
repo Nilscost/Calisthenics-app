@@ -1319,3 +1319,13 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
     - Pair 5: `extra` = `calf-raise` (Calf Raise) L3 `31 reps`
 - **NOT done:** `:web:wasmJsBrowserDistribution` production web bundle and Playwright PWA check (pending Mac/CI due to sandbox npm 403); no git push and no live deployment per handoff rules.
 - **Choices not in the plan:** also updated `shared/src/wasmJsMain/.../Platform.wasmJs.kt` `appVersionName()` to `"0.12.6-r9"` so the web Settings footer displays the exact release version alongside Android.
+
+## 9.7 T01 — Pairs (R1, D1)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: added `PairSlot` and pure `assignPairs(slots)` invoked by `orderedEntries` in `PAIRS` format after slot resolution (not inside `GeneralRotation`). Complete explicit groups (pairs or triplets like the RR core triplet) stay intact; leftover singletons (explicit groups reduced to 1 member or ungrouped slots) pair up in order avoiding shared primary muscles (or patterns when muscles are empty) when another partner exists; at most one odd exercise stands alone and is placed last. When no slot has an explicit group, slots pair sequentially in order.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/session/Header.kt`: in `PAIRS` format, `headerFor` now returns `HeaderKind.EXERCISE` for any block belonging to a group with only 1 distinct work `slotId`, and `HeaderKind.PAIR` for groups of 2+.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T01PairsTest.kt`: added tests for no-bar 9-exercise 3-set plan (4 pairs + 1 single last, alternating A,B,A,B,A,B, header kinds), counts 2–12 across profiles, swap/add/remove, muscle avoidance in `assignPairs`, RR triplet unchanged, Circuit and Straight unchanged.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/SessionLogTest.kt`: updated `HeaderTest.theHeaderNamesTheRoundThePairOrTheExerciseAndTheSet` to assert `PAIR` on the first work block of round 2 and `EXERCISE` on the lone last exercise.
+- **Tests:** `:domain:jvmTest` passed 808/809 before updating `HeaderTest` (the 1 failure was the old assertion expecting `PAIR` for the lone exercise); `HeaderTest` then passed.
+- **NOT done:** nothing for T01 (only domain touched, no `verify.sh` needed yet).
+- **Choices not in the plan:** kept `HeaderInfo.group = b.groupIndex` for lone exercises in `PAIRS` format while changing `HeaderKind` to `EXERCISE`.
