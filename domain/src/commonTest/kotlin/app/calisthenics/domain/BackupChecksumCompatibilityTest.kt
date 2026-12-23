@@ -23,7 +23,7 @@ class BackupChecksumCompatibilityTest {
     @Test fun committedSeedPayloadRetainsItsOriginalChecksum() {
         val text = fixtureText("app/src/debug/assets/seed/backup.json")
         val seed = Json.decodeFromString(BackupFile.serializer(), text)
-        assertEquals("0236392591fe9909df9a7abecbbcdf5e52b84d4a6829b7beff9134dea8df0cce", seed.payloadSha256)
+        assertEquals("d7b8c2bc23d9ec0222231dee7dcd3182df2143a84fb60161bc5f5028722dc934", seed.payloadSha256) // 9.7 T06 regenerated seed after D6 leg reps
         assertTrue(importBackup(text) is ImportResult.Ok)
     }
 }

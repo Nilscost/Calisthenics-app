@@ -245,15 +245,15 @@ class Release96T06ProgressionRulesTest {
         assertEquals(3, snap().tierFor("pushup-standard"))
         assertNull(snap().variations.getValue("pushup-standard").reducedTarget)
 
-        // Unilateral SPLIT exercise uses weaker side's mean (Left 8,8,8 / Right 8,6,4 -> 6)
-        val splitAct = listOf(UserAction.SelfAssessment(0, "split-squat", 3)) // L3 = 8 per side
+        // Unilateral SPLIT exercise uses weaker side's mean (9.7 D6: split-squat L3 = 15 per side; Left 15,15,15 / Right 15,12,9 -> 12 = L2)
+        val splitAct = listOf(UserAction.SelfAssessment(0, "split-squat", 3)) // L3 = 15 per side
         val splitPlan = planFor("split-squat", engine.replay(emptyList(), splitAct), 1)
         val splitWork = splitPlan.blocks.filter { it.type == BlockType.WORK && it.variationId == "split-squat" }
-        // 3 rounds x (L, R) = 6 blocks: L=8, R=8, L=8, R=6, L=8, R=4
-        val splitVals = listOf(8, 8, 8, 6, 8, 4)
+        // 3 rounds x (L, R) = 6 blocks: L=15, R=15, L=15, R=12, L=15, R=9
+        val splitVals = listOf(15, 15, 15, 12, 15, 9)
         assertEquals(6, splitWork.size)
         val splitEv = session(1, splitPlan, "split-squat", splitVals)
-        assertEquals(6, splitEv.shortfallAvg)
+        assertEquals(12, splitEv.shortfallAvg)
         val splitAfter = engine.replay(listOf(splitEv), splitAct).variations.getValue("split-squat")
         assertEquals(2, splitAfter.tier)
         assertNull(splitAfter.reducedTarget)

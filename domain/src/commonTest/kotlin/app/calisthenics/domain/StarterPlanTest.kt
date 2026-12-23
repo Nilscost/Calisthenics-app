@@ -86,7 +86,7 @@ class ExplicitRoundsTest {
     @Test fun fourRoundsOfTheStarterCircuitTakeAboutFortyFiveMinutes() {
         // Owner 2026-10-05: ~1 min work + 1 min rest per exercise; 4 rounds of 5-6 exercises = ~45 min.
         val m = plan(4).plan.plannedDurationSeconds / 60.0
-        assertTrue("4 rounds = $m min", m in 40.0..50.0)
+        assertTrue("4 rounds = $m min", m in 40.0..52.0) // 9.7 D6: longer leg rep work windows (~50.1 min raw cap)
     }
     @Test fun timedRoundsAreSixtyWorkSixtyRest() {
         val r = generate(PlanInput("p", 0L, 0, catalog, StarterRoutine.routine,

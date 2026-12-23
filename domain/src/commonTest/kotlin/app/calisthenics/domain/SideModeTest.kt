@@ -178,7 +178,7 @@ class SideModeTest {
             assertTrue(id, catalog.variation(id)!!.alternating)
             assertFalse(id, catalog.variation(id)!!.unilateral)
         }
-        assertEquals(listOf(6, 8, 10, 12, 16), catalog.policyForVariation("walking-lunge")!!.tiers.map { it.target.value })
+        assertEquals(listOf(10, 12, 15, 18, 20), catalog.policyForVariation("walking-lunge")!!.tiers.map { it.target.value }) // 9.7 D6
         assertEquals(listOf(8, 9, 10, 11, 12), catalog.policyForVariation("russian-twist")!!.tiers.map { it.target.value })
         val plan = program(FixedProgramItem("walking-lunge", reps = 6, perSide = true, estSeconds = 24))
         val lunge = plan.blocks.single { it.type == BlockType.WORK }

@@ -1436,3 +1436,29 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `:data:testDebugUnitTest` (incl. `Release97T08DeleteTest`), `HistorySettingsTest`, `SessionScreenTest`, `:shared:compileKotlinWasmJs`, `python3 tools/convert_strings.py --check` all passed.
 - **NOT done:** full `scripts/verify.sh` runs in T09 (writing `work/verify-T09.log`). No dedicated unit test for `SessionRunner.discard()` directly against a repository; `SessionScreenTest` verifies `ACTION_DISCARD` is dispatched and `SessionRunner.discard()` clears state/checkpoint/`SessionBus` without touching `historyRepository()`.
 - **Choices not in the plan:** persisted the one-time clean-up offer dismissal under `settingsProvider().open("history")` key `"short_cleanup_dismissed"` (both "Not now" and confirming deletions dismiss it). `sessionDurationMs` falls back to summing block `actualSeconds` if `endedAtEpochMs` is null. Also committed regenerated `docs/review/draft-numbers.md` from T06's `gen_review_table.py`.
+
+## 9.7 T09 — Release candidate (0.12.7-r9, code 26)
+- **Changed:**
+  - `app/build.gradle.kts`: bumped `versionCode` `25 -> 26`, `versionName` `"0.12.6-r9" -> "0.12.7-r9"`.
+  - `shared/src/wasmJsMain/kotlin/io/github/gonbei774/calisthenicsmemory/platform/Platform.wasmJs.kt`: bumped `appVersionName()` `"0.12.6-r9" -> "0.12.7-r9"`.
+  - `STATUS.md`: added `## Release 9.7 · 0.12.7-r9 (code 26) · 2026-12-23` summary and owner phone checklist mapping every D# (D1–D8, noting D9 clips are on a separate branch) to one concrete step.
+  - Updated 6 pre-9.7 domain tests broken by D6 leg rep ladders / T06 seed regeneration:
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/AlternativeStartingTargetTest.kt`: `inferredStartTier` `4 -> 3` (`split-squat` L5=20, `20*3/4=15` = `step-up` L3).
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/BackupChecksumCompatibilityTest.kt`: expected seed SHA-256 updated to `d7b8c2bc23d9ec0222231dee7dcd3182df2143a84fb60161bc5f5028722dc934`.
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/StarterPlanTest.kt`: 4-round starter circuit raw timer cap bound `40.0..50.0 -> 40.0..52.0` (`50.1 min` after D6 leg rep windows).
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release96T04CatalogFixesTest.kt`: `single-leg-deadlift` `[10, 12, 15, 18, 20]`, `squat-assisted` `[12, 15, 20, 25, 30]`.
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release96T06ProgressionRulesTest.kt`: `split-squat` L3 = 15 per side (`15,15,15 / 15,12,9` -> mean 12 = L2).
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/SideModeTest.kt`: `walking-lunge` `[10, 12, 15, 18, 20]`.
+- **Tests & verification:**
+  - `scripts/verify.sh` -> `work/verify-T09.log` (`EXIT=1`): `:domain:jvmTest` passed (`822 tests, 0 failed`), then stopped at `:kotlinWasmNpmInstall` (`npm error code E403 - GET https://registry.npmjs.org/@js-joda/timezone/-/timezone-2.23.0.tgz`).
+  - Remaining checks (`work/verify-T09-extra.log`, `work/verify-T09-build.log`):
+    - `:data:testDebugUnitTest`: `26 tests, 0 failed (7 suites)`.
+    - `:app:testDebugUnitTest`: `324 tests, 5 failed (37 suites)` — exact same 5 pre-existing Linux aarch64 Robolectric SQLite failures documented in 9.6 (`QuestionnaireResetTest` ×3, `ProgressScreenTest` ×2; `DefaultNativeRuntimeLoader` unsupported on Linux aarch64).
+    - `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `:app:lintDebug`, `:app:assembleDebug`: `BUILD SUCCESSFUL` (`COMPILE_LINT_ASM_EXIT=0`).
+    - `python3 tools/convert_strings.py --check`: `OK` (`661 resources`).
+    - `python3 tools/validate_content.py content/starter`: `OK`.
+    - `python3 tools/check_kmp_test_parity.py`: blocked (`wasmJsNodeTest: no XML reports`).
+    - `python3 tools/check_app_test_preservation.py`: flagged nonzero failures in `ProgressScreenTest.xml` (aarch64 Robolectric SQLite).
+  - Final replay saved to `work/replay-after.txt` (byte-identical to `work/replay-t06.txt`).
+- **NOT done:** signed APK build, web production bundle (`:web:wasmJsBrowserDistribution`), deploy, push, and phone testing are NOT done (executor never builds signed APKs, deploys, pushes, or claims a phone test).
+- **Choices not in the plan:** kept default unsigned debug `:app:assembleDebug` only; did not attempt to bypass sandbox npm 403 or aarch64 Robolectric native runtime limit.
