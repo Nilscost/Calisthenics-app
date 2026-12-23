@@ -234,14 +234,15 @@ def hand_segments(fr, side, bar_grip=None, ring_grip=None):
 
 
 class Figure:
-    def __init__(self, f0, detailed=False, bar_grip=None, ring_grip=None):
+    def __init__(self, f0, detailed=False, bar_grip=None, ring_grip=None, palm_marks=True):
         self.ring_grip = ring_grip
         self.dynamic_finger_shapes = {}
         self.bar_grip = bar_grip
         self.detailed = detailed
         skin, joint = material("figure", (.42,.46,.50) if detailed else FIGURE), material("joint", JOINT)
-        palm_mat = material("palm_surface", (0.12, 0.38, 0.52))
-        nail_mat = material("hand_back", (0.83, 0.86, 0.88))
+        # Blue palm / pale hand back only where the clip explains them (grip close-up); plain hands everywhere else.
+        palm_mat = material("palm_surface", (0.12, 0.38, 0.52)) if palm_marks else skin
+        nail_mat = material("hand_back", (0.83, 0.86, 0.88)) if palm_marks else skin
         self.parts = {}
         for name, (a, b, r1, r2) in LIMBS.items():
             length = (Vector(f0[b]) - Vector(f0[a])).length
@@ -577,7 +578,7 @@ def render(ex_id, engine, start_only):
     props_ = Props(data["props"], material("prop", PROP), data["frames"][0])
     pts = list(props_.points)
     ring_specs=[p for p in data['props'] if p['kind']=='ring'] if data.get('ring_grip') else None
-    fig = Figure(data["frames"][0], data.get("anatomy_detail", True), data.get("bar_grip"), ring_specs)
+    fig = Figure(data["frames"][0], data.get("anatomy_detail", True), data.get("bar_grip"), ring_specs, palm_marks=bool(data.get("grip_detail")))
     for fr in data["frames"]:
         for k, v in fr.items():
             if not (k.endswith(("_up", "_left")) or k.startswith(("palmn_", "grip_", "finger_lift_", "foot_arch_")) or k == "head_detail"):
