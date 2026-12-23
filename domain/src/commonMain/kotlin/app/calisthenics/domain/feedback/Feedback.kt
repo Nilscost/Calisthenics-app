@@ -129,6 +129,8 @@ data class SessionEvidence(
     val shortfallSmallMiss: Boolean = false,
     /** 9.6 D2/T06: prescribed per-set target value on the work blocks (null for legacy synthetic evidence). */
     val prescribedTargetValue: Int? = null,
+    /** 9.7 P3-01: unlogged raised level-5 blocks from a plan without [TimelineBlock.autoTopTarget]; replay treats them as app-planned only if [prescribedTargetValue] equals [VariationProgress.topTarget]. */
+    val legacyUnloggedLevelFive: Boolean = false,
 ) {
     /** Spec §5 / ADR C2 exposure definition. */
     val qualifying: Boolean
@@ -227,7 +229,11 @@ fun deriveEvidence(
             }
         }
         if (flowProgram && !explicitlyLogged) return@mapNotNull null
-        val tier = tierByVariation[vid].takeUnless { (flowProgram || work.any { it.levelFiveEligible }) && !explicitlyLogged }
+        val allAutoTopTarget = work.isNotEmpty() && work.all { it.levelFiveEligible && it.autoTopTarget == true }
+        val legacyUnloggedLevelFive = !flowProgram && work.isNotEmpty() && !explicitlyLogged &&
+            work.all { it.levelFiveEligible && it.autoTopTarget == null && !it.freeTarget && it.prescriptionTier == 5 } &&
+            work.map { it.target?.value }.distinct().size == 1
+        val tier = tierByVariation[vid].takeUnless { (flowProgram || (work.any { it.levelFiveEligible } && !allAutoTopTarget)) && !explicitlyLogged }
         val demonstrated = demonstratedTier(vid, work, os, policySnapshot)
         val evidenceTier = demonstrated ?: tier
         val policyMinBlocks = evidenceTier?.let { t -> policySnapshot?.tiers?.firstOrNull { it.index == t }?.minQualifyingBlocks }
@@ -304,7 +310,7 @@ fun deriveEvidence(
             ruleMet = ruleMetOf(vid),
             ruleSessions = plan.rule.sessions,
             progressionRouteId = routeByVariation[vid],
-            levelFiveEligible = work.isNotEmpty() && work.all { it.levelFiveEligible } && explicitlyLogged,
+            levelFiveEligible = work.isNotEmpty() && work.all { it.levelFiveEligible } && (explicitlyLogged || allAutoTopTarget),
             recordedAtEpochMs = recordedAtEpochMs,
             targetRevision = work.maxOfOrNull { it.targetRevision } ?: 0,
             inferredStartTier = plan.blocks.firstOrNull { it.type == BlockType.WORK && it.variationId == vid && it.inferredStartTier == tier }?.inferredStartTier?.takeIf { tier != null },
@@ -317,6 +323,7 @@ fun deriveEvidence(
             shortfallAvg = shortfallAvg,
             shortfallSmallMiss = shortfallSmallMiss,
             prescribedTargetValue = prescribedTargetVal,
+            legacyUnloggedLevelFive = legacyUnloggedLevelFive,
         )
     }
 }

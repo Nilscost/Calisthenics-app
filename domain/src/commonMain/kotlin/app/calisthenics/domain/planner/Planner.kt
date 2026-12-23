@@ -615,7 +615,8 @@ private class Planner(input: PlanInput) {
                 val free = if (overrideHere) draft.freeTargets["$r:${c.slot.id}"] ?: draft.freeTargets[c.slot.id] else null
                 val progressed = input.progress.variations[v.id]
                 // W2: the automatically raised level-5 target at the top of a route (a hand-set one in the draft wins) and the lowered target after a session fell short.
-                val levelFive = (if (overrideHere) draft.levelFiveTargets["$r:${c.slot.id}"] ?: draft.levelFiveTargets[c.slot.id] else null) ?: progressed?.topTarget
+                val manualLevelFive = if (overrideHere) draft.levelFiveTargets["$r:${c.slot.id}"] ?: draft.levelFiveTargets[c.slot.id] else null
+                val levelFive = manualLevelFive ?: progressed?.topTarget
                 val reduced = progressed?.takeIf { it.reducedTargetTier == t.index }?.reducedTarget
                 val rng = draft.rule
                 val ruleTarget = if (rng.isRange) (if (isHold) Target(t.target.type, rng.holdFrom, rng.holdTo) else Target(t.target.type, c.slot.repFrom ?: rng.from, maxOf(c.slot.repTo ?: rng.to, c.slot.repFrom ?: rng.from))) else null
@@ -623,6 +624,7 @@ private class Planner(input: PlanInput) {
                 val slowStep = policy.pace == ProgressionPace.SLOW_STEP && !isHold
                 val working = if (slowStep && progressed != null && progressed.tier == t.index && c.inferredStartTier == null) progressed.workingTarget else null
                 val levelFiveEligible = free == null && ruleTarget == null && levelFive != null && t.index == 5
+                val autoTopTarget = if (levelFiveEligible) manualLevelFive == null else null
                 // L4 / 9.6 D2: SLOW_STEP exercises never use the inside-level ramp (they step +1 rep via workingTarget).
                 val ramp = if (!slowStep && free == null && ruleTarget == null && !levelFiveEligible && reduced == null && c.inferredStartTier == null && progressed?.tier == t.index &&
                     !(progressed.missedTarget != null && progressed.missedTargetTier == t.index))   // 9.4 F2: after a first miss the target is the level's own again, no ramp
@@ -637,7 +639,8 @@ private class Planner(input: PlanInput) {
                 out += TimelineBlock(id, BlockType.WORK, dur, r, c.slot.id, v.id, side, target, if (levelFiveEligible) 5 else t.index,
                     mediaId = v.mediaId, earlyCompletionStretchId = t.earlyCompletionStretchId, loadGrams = c.loadGrams, freeTarget = free != null, groupIndex = group,
                     progressionRouteId = c.slot.progressionRouteId, inferredStartTier = c.inferredStartTier.takeIf { free == null && ruleTarget == null && !levelFiveEligible },
-                    levelFiveEligible = levelFiveEligible, targetRevision = cat.personalTargets[v.id]?.revision ?: 0, alternating = v.alternating, levelTarget = ramp?.levelTarget?.value, reentryFromTier = c.reentryFromTier)
+                    levelFiveEligible = levelFiveEligible, targetRevision = cat.personalTargets[v.id]?.revision ?: 0, alternating = v.alternating, levelTarget = ramp?.levelTarget?.value, reentryFromTier = c.reentryFromTier,
+                    autoTopTarget = autoTopTarget)
             }
             val isLast = pos == order.lastIndex
             fun extras() {

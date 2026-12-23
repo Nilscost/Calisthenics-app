@@ -535,6 +535,12 @@ data class TimelineBlock(
      * Only a plan carrying it counts as a re-entry session for the engine. Never written when null, so older plans decode and serialize as before.
      */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val reentryFromTier: Int? = null,
+    /**
+     * 9.7 P3-01: true only when [levelFiveEligible] comes from the app's own raised level-5 target ([VariationProgress.topTarget]);
+     * false for a target typed or picked by hand above level 5 (or fixed program); null for older plans saved without this field.
+     * Never written when null, so older plans decode and serialize as before.
+     */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val autoTopTarget: Boolean? = null,
 ) {
     init { require(durationSeconds > 0) { "block $id must have positive duration" } }
 
