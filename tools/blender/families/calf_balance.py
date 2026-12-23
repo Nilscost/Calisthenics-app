@@ -1,7 +1,7 @@
 """Calf strengthening and one-leg balance poses."""
 import math
 
-from poses import base_pose
+from poses import base_pose, dense, rep
 
 
 def _dense(fn, t0, t1, n=36):
@@ -34,6 +34,34 @@ def _toe_pivot(x, y, z, theta):
     ankle = [x - .165 * math.cos(a) + .045 * math.sin(a), y,
              z + .026 - .165 * math.sin(a) + .045 * math.cos(a)]
     return ankle, foot
+
+
+def calf_motion(single=False, loaded=False, bent=False, step=False):
+    level = .2 if step else 0
+    props = [dict(kind="box", center=[.545, .20, .86 + level / 2], size=[.05, .55, 1.72 + level])]
+    if loaded:
+        props.append(dict(kind="weight", type="dumbbell", joint="wrist_r", off=[0, 0, 0]))
+    if step:
+        props.append(dict(kind="box", center=[.30, 0, .10], size=[.23, .60, .20]))
+
+    def key(q):
+        # The low heel pivots about the step lip. On the rise fix the toe cap.
+        angle = (19 if step else -2) * (1 - q) - 43 * q
+        ankle, foot = _toe_pivot(.19, -.02 if single else -.09, level, angle)
+        if angle > 0:
+            ankle[2] += .026 * (1 / math.cos(math.radians(angle)) - 1) + .005 * math.tan(math.radians(angle))
+        dx = .04 + .09 * q
+        reach = .839 if bent else .86985
+        pelvis = [ankle[0] + dx, 0, ankle[2] + .03 + math.sqrt(reach ** 2 - dx ** 2 - (.07 if single else 0) ** 2)]
+        other = dict(ankle_l=[ankle[0], .09, ankle[2]], foot_l=foot, knee_l=[1, 0, 0])
+        if single:
+            other = dict(ankle_l_rel=[-.34, 0, -.60], foot_l=[.7, 0, -.7], knee_l=[1, 0, 0])
+        return base_pose(pelvis=pelvis, p1=0, p2=0, ankle_r=ankle, foot_r=foot, knee_r=[1, 0, 0],
+                         wrist_l=[.49, .18, 1.34 + level], hand_l=[0, 0, 1], palm_l=[1, 0, 0],
+                         elbow_l=[0, 1, -1], grip_r=.93 if loaded else 0,
+                         wrist_r_rel=[0, -.10, -.56], hand_r=[0, 0, -1], **other)
+    keys = dense(key, rep(dict(q=0), dict(q=1), hold_top=.06, down_end=.42, hold_bottom=.16), 96)
+    return dict(seconds=4, keys=keys, cam_az=-12, cam_el=4, props=props)
 
 
 def _standing_key(phase, bent=False, single=False, step=False):

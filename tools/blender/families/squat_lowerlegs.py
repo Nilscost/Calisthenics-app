@@ -2,6 +2,7 @@
 import math
 
 from poses import base_pose, both, rep
+from families.calf_balance import calf_motion
 
 
 def squat_air():
@@ -100,40 +101,15 @@ def squat_pistol_counterbalance():
 
 
 def calf_raise():
-    # Both feet, heels down, then rise onto the balls of the feet with straight knees.
-    flat = base_pose(pelvis=[0.0, 0.0, 0.975], ankle_r=[0.0, -0.10, 0.08], ankle_l=[0.0, 0.10, 0.08],
-                     foot_r=[1, 0, 0], foot_l=[1, 0, 0], knee_r=[1, 0, 0], knee_l=[1, 0, 0])
-    rise = base_pose(pelvis=[0.0, 0.0, 1.015], ankle_r=[0.0, -0.10, 0.12], ankle_l=[0.0, 0.10, 0.12],
-                     foot_r=[0.82, 0, -0.57], foot_l=[0.82, 0, -0.57], knee_r=[1, 0, 0], knee_l=[1, 0, 0])
-    return dict(seconds=3.0, keys=rep(rise, flat), cam_az=35, cam_el=8, props=[])
-
-
-def _single_calf(lean_pelvis_y=0.0):
-    # Stands on the right foot; the left leg is bent and lifted in front. Right foot rises onto its ball.
-    def key(pz, ankle_r, foot_r):
-        return base_pose(pelvis=[0.0, lean_pelvis_y, pz], ankle_r=ankle_r, foot_r=foot_r, knee_r=[1, 0, 0],
-                         ankle_l=[0.12, 0.12, 0.35], foot_l=[1, 0, -0.5], knee_l=[1, 0, 0])
-    flat = key(0.975, [0.0, -0.10, 0.08], [1, 0, 0])
-    rise = key(1.015, [0.0, -0.10, 0.12], [0.82, 0, -0.57])
-    return rep(rise, flat)
+    return calf_motion()
 
 
 def calf_raise_single():
-    return dict(seconds=3.0, keys=_single_calf(), cam_az=35, cam_el=8, props=[])
+    return calf_motion(single=True)
 
 
 def calf_raise_single_loaded():
-    # Dumbbell in the right (working) hand at the side; the left hand rests lightly on a wall in front.
-    wall = dict(kind="box", center=[0.46, 0.0, 1.2], size=[0.05, 1.6, 2.4])
-    weight = dict(kind="weight", type="dumbbell", joint="wrist_r", off=[0, 0, 0])
-
-    def key(pz, ankle_r, foot_r):
-        return base_pose(pelvis=[0.0, 0.0, pz], ankle_r=ankle_r, foot_r=foot_r, knee_r=[1, 0, 0],
-                         ankle_l=[0.12, 0.12, 0.35], foot_l=[1, 0, -0.5], knee_l=[1, 0, 0],
-                         wrist_l=[0.42, 0.18, 1.15], hand_l=[0, 0, 1], palm_l=[1, 0, 0])
-    flat = key(0.975, [0.0, -0.10, 0.08], [1, 0, 0])
-    rise = key(1.015, [0.0, -0.10, 0.12], [0.82, 0, -0.57])
-    return dict(seconds=3.0, keys=rep(rise, flat), cam_az=-30, cam_el=8, props=[wall, weight])
+    return calf_motion(single=True, loaded=True)
 
 
 def _tibialis(single):
