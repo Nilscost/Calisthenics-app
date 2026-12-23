@@ -599,6 +599,129 @@ class SessionScreenTest {
         rule.waitForIdle()
         rule.onNodeWithTag("session_round").assertTextContains("WARM-UP 2 OF $n")
     }
+
+    // P4-01: Next exercise's video during PASSIVE_RECOVERY (rest)
+    @Test fun restShowsNextExerciseClipWhileKeepingRestTitleAndFinishedHoldLogger() {
+        val holdVar = variationNamed("Side Plank (per side)")
+        val nextVar = variationNamed("Split Squat (per side)")
+        val restPlan = plan.copy(
+            id = "plan-p401-rest",
+            stretchOn = false,
+            rounds = 2,
+            blocks = listOf(
+                TimelineBlock("h1", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 1, target = Target(TargetType.HOLD_SECONDS, 30)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 60, roundIndex = 1),
+                TimelineBlock("w2", BlockType.WORK, 40, variationId = nextVar.id, roundIndex = 1, target = Target(TargetType.REPS, 10)),
+            ),
+            plannedDurationSeconds = 130,
+        )
+        showLive(stateAt(restPlan, 1), catalog)
+        rule.onNodeWithTag("session_title").assertTextEquals("Rest")
+        rule.onNodeWithTag("session_next").assertTextContains(nextVar.name, substring = true)
+        rule.onNodeWithTag("session_demo_${nextVar.id}").assertExists()
+        rule.onNodeWithTag("logger").assertIsDisplayed()
+        assertEquals("Side Plank (per side) · set 1", text("logger_name"))
+    }
+
+    @Test fun stretchKeepsStretchClipNotNextExercise() {
+        val stretchId = plan.blocks[firstRecovery()].let { b ->
+            assertEquals(BlockType.STRETCH, b.type)
+            b.variationId!!
+        }
+        val nextId = plan.blocks.drop(firstRecovery() + 1).first { it.type == BlockType.WORK && it.variationId != null }.variationId!!
+        assertNotEquals(stretchId, nextId)
+        showLive(stateAt(firstRecovery()), catalog)
+        rule.onNodeWithTag("session_demo_$stretchId").assertExists()
+        rule.onNodeWithTag("session_demo_$nextId").assertDoesNotExist()
+    }
+
+    @Test fun stretchThenRestShowsStretchClipThenNextExerciseClip() {
+        val firstVar = variationNamed("Incline Push-Up")
+        val stretchVar = catalog.variations.first { it.id == plan.blocks[firstRecovery()].variationId!! }
+        val nextVar = variationNamed("Split Squat (per side)")
+        val comboPlan = plan.copy(
+            id = "plan-p401-combo",
+            stretchOn = true,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = firstVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("s1", BlockType.STRETCH, 30, variationId = stretchVar.id, roundIndex = 1),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+                TimelineBlock("w2", BlockType.WORK, 40, variationId = nextVar.id, roundIndex = 1, target = Target(TargetType.REPS, 10)),
+            ),
+            plannedDurationSeconds = 140,
+        )
+        var st = stateAt(comboPlan, 1)
+        val liveState = androidx.compose.runtime.mutableStateOf(st)
+        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { LiveScreen(liveState.value, 0L, Modifier, catalog) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("session_demo_${stretchVar.id}").assertExists()
+        rule.onNodeWithTag("session_demo_${nextVar.id}").assertDoesNotExist()
+
+        rule.runOnIdle { liveState.value = stateAt(comboPlan, 2) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("session_demo_${nextVar.id}").assertExists()
+        rule.onNodeWithTag("session_demo_${stretchVar.id}").assertDoesNotExist()
+    }
+
+    @Test fun lastRestWithNoNextExerciseShowsNoClip() {
+        val firstVar = variationNamed("Incline Push-Up")
+        val lastRestPlan = plan.copy(
+            id = "plan-p401-last",
+            stretchOn = false,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = firstVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+            ),
+            plannedDurationSeconds = 70,
+        )
+        showLive(stateAt(lastRestPlan, 1), catalog)
+        rule.onNodeWithTag("session_title").assertTextEquals("Rest")
+        rule.onNodeWithContentDescription(app.getString(R.string.demo_clip_description)).assertDoesNotExist()
+    }
+
+    @Test fun straightSetsRestShowsSameExerciseClipAndKeepsFinishedSetLabel() {
+        val holdVar = variationNamed("Side Plank (per side)")
+        val straightPlan = plan.copy(
+            id = "plan-p401-straight",
+            stretchOn = false,
+            rounds = 2,
+            blocks = listOf(
+                TimelineBlock("h1", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 1, target = Target(TargetType.HOLD_SECONDS, 30)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 60, roundIndex = 1),
+                TimelineBlock("h2", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 2, target = Target(TargetType.HOLD_SECONDS, 30)),
+            ),
+            plannedDurationSeconds = 120,
+        )
+        showLive(stateAt(straightPlan, 1), catalog)
+        rule.onNodeWithTag("session_title").assertTextEquals("Rest")
+        rule.onNodeWithTag("session_demo_${holdVar.id}").assertExists()
+        assertEquals("Side Plank (per side) · set 1", text("logger_name"))
+    }
+
+    @Test fun restBeforeHeldDemonstrationKeepsClipHidden() {
+        val firstVar = variationNamed("Incline Push-Up")
+        val heldVar = variationNamed("Split Squat (per side)").copy(
+            demonstrationHold = true,
+            instructions = listOf("Held next cue"),
+        )
+        val syntheticCatalog = catalog.copy(variations = catalog.variations.map { if (it.id == heldVar.id) heldVar else it })
+        val heldRestPlan = plan.copy(
+            id = "plan-p401-held",
+            stretchOn = false,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = firstVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+                TimelineBlock("w2", BlockType.WORK, 40, variationId = heldVar.id, roundIndex = 1, target = Target(TargetType.REPS, 10)),
+            ),
+            plannedDurationSeconds = 110,
+        )
+        showLive(stateAt(heldRestPlan, 1), syntheticCatalog)
+        rule.onNodeWithTag("session_demo_held").assertExists()
+        rule.onNodeWithContentDescription(app.getString(R.string.demo_clip_description)).assertDoesNotExist()
+    }
 }
 
 

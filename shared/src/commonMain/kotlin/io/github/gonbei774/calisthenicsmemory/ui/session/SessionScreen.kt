@@ -171,6 +171,22 @@ private fun blockLabel(b: TimelineBlock): StringResource = when (b.type) {
 }
 
 /**
+ * Returns the variation ID whose demonstration clip should show in the live session clip area.
+ * `TRANSITION` and `PASSIVE_RECOVERY` preview the next `WORK` block with a variation ID (falling back to the block's own
+ * `variationId` when none follows); `STRETCH` and all other blocks keep their own `variationId`.
+ */
+fun sessionDemoVariationId(plan: app.calisthenics.domain.model.WorkoutPlan, blockIndex: Int): String? {
+    val b = plan.blocks.getOrNull(blockIndex) ?: return null
+    fun nextWorkVariationId() =
+        plan.blocks.drop(blockIndex + 1).firstOrNull { it.type == BlockType.WORK && it.variationId != null }?.variationId
+    return when (b.type) {
+        BlockType.TRANSITION -> b.variationId ?: nextWorkVariationId()
+        BlockType.PASSIVE_RECOVERY -> nextWorkVariationId() ?: b.variationId
+        else -> b.variationId
+    }
+}
+
+/**
  * The live workout: the clip on a white background fills the screen behind a transparent header (dark text); a bottom sheet
  * holds the big centred timer with its bar, the exercise and its target (SessionInfo), and Pause - DONE - Skip.
  * No Too hard / Too easy / Pain here: they are given on the end screen.
@@ -194,7 +210,7 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
         if (b.type != BlockType.TRANSITION) b else b.takeIf { it.variationId != null }
             ?: st.plan.blocks.drop(st.blockIndex + 1).firstOrNull { it.type == BlockType.WORK && it.variationId != null }
     }
-    val demoVariationId = if (b.type == BlockType.TRANSITION) upcomingBlock?.variationId else b.variationId
+    val demoVariationId = remember(st.plan, st.blockIndex) { sessionDemoVariationId(st.plan, st.blockIndex) }
     val demonstration = remember(demoVariationId, catalog) { demoVariationId?.let { catalog.variation(it) } }
     val clip = remember(demoVariationId, catalogOverride) {
         demoVariationId?.let { id -> if (heldIds == null) DemoClips.file(ctx, id) else DemoClips.file(ctx, id, heldIds) }
@@ -266,7 +282,10 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
 /** The demonstration clip, or its written fallback while a clip is held for review, or the thumbnail with the first cues. */
 @Composable
 private fun BoxScope.ClipArea(clip: DemoClip?, demonstration: ExerciseVariation?) {
-    if (clip != null) Box(Modifier.fillMaxSize().padding(top = 132.dp), contentAlignment = Alignment.Center) { DemoPlayer(clip, controls = false, fit = true) }
+    if (clip != null) Box(
+        Modifier.fillMaxSize().padding(top = 132.dp).let { m -> if (demonstration != null) m.testTag("session_demo_${demonstration.id}") else m },
+        contentAlignment = Alignment.Center,
+    ) { DemoPlayer(clip, controls = false, fit = true) }
     else if (demonstration?.demonstrationHold == true) HeldDemoInstructions(
         demonstration,
         Modifier.align(Alignment.Center).padding(horizontal = Spacing.l).padding(top = 132.dp),
@@ -311,7 +330,7 @@ private fun SessionHeader(st: SessionState, b: TimelineBlock, title: String, nam
         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.testTag("session_title"))
         // the light-red "pay attention to" points of Jefferson curl and German hang, on the workout screen too
         val strongCautions = demonstration?.takeIf { it.cautionStrong }?.cautions.orEmpty()
-        if (strongCautions.isNotEmpty() && b.type != BlockType.TRANSITION) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CautionRedLightSurface).border(1.dp, CautionRedLightBorder, RoundedCornerShape(10.dp)).padding(Spacing.s).testTag("session_caution_red")) {
+        if (strongCautions.isNotEmpty() && b.type != BlockType.TRANSITION && b.type != BlockType.PASSIVE_RECOVERY) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CautionRedLightSurface).border(1.dp, CautionRedLightBorder, RoundedCornerShape(10.dp)).padding(Spacing.s).testTag("session_caution_red")) {
             strongCautions.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = CautionRedLightText) }
         }
         CueText.nextLabel(st.plan, b.id, names)?.takeIf { it != title }?.let { Text(stringResource(Res.string.session_next, it), Modifier.testTag("session_next"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -1596,3 +1596,16 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Replay diff (`work/replay-pass2.txt` vs `work/replay-pass3.txt`):** zero behavioral differences (only two leading `Picked up JAVA_TOOL_OPTIONS` lines absent in `replay-pass3.txt`).
 - **Report:** wrote `work/REPORT3.md` (git-ignored).
 - **NOT done:** `scripts/verify.sh` / Wasm npm tests (proxy E403), `QuestionnaireResetTest` ×3 (Linux aarch64 Robolectric), signed APK, web deploy, push, and phone testing.
+
+
+## 9.7 P4-01 — Show next exercise's clip during rest
+- **Changed:**
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/SessionScreen.kt`:
+    - Added pure helper `sessionDemoVariationId(plan, blockIndex)`: `TRANSITION` keeps `b.variationId ?: nextWork`, `PASSIVE_RECOVERY` shows the next `WORK` block with a `variationId` (falling back to `b.variationId` when none follows), and `STRETCH` and all other blocks keep their own `variationId`.
+    - Suppressed strong red caution banners for `PASSIVE_RECOVERY` (matching `TRANSITION`) so the next exercise's caution does not appear while resting from the previous one.
+    - Tagged the `ClipArea` clip wrapper with `session_demo_<variationId>` so tests can verify the exact clip shown.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/SessionScreenTest.kt`: added 6 tests covering rest -> next exercise clip (with title `"Rest"`, `"Next:"` label, and finished hold logger label), stretch -> stretch clip, stretch then rest transition, last rest with no next exercise, same exercise again in straight sets, and held demonstration staying hidden.
+- **Tests:** Before fix 5/6 new tests failed; after fix full `SessionScreenTest` passed (47/47).
+- **NOT done:** web browser visual check / phone check (shared UI uses `sessionDemoVariationId` on both Android and web).
+- **Choices not in the plan:** kept `upcomingBlock` unchanged for `SessionInfo` and added `session_demo_<id>` testTag on `ClipArea` box for direct clip assertions.
+
