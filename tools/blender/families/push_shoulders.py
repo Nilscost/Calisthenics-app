@@ -55,12 +55,27 @@ def pushup_knee():
     return dict(seconds=2.5, keys=rep(top, bottom), cam_az=30, cam_el=10, props=[])
 
 
+def _bench_press(height, angle, low, width):
+    from poses import dense
+    t = math.radians(angle)
+    dz = .075 + 1.368*math.sin(t) - height
+    wx = 1.368*math.cos(t) - math.sqrt(.569**2 - dz**2 - (width-.18)**2)
+    def key(a):
+        k = _line(0,a,wx,wy=width,wz=.035+height,elbow=(-1,.48,.35))
+        k['pelvis'][2] += .03
+        for side,sign in [('l',1),('r',-1)]:
+            k['ankle_'+side][2] += .03
+            if not height:
+                k['hand_'+side] = [1,-.38*sign,0]
+        return k
+    keys = dense(key,rep(dict(a=angle),dict(a=low)),72)
+    bench = dict(kind='box',center=[wx+.16,0,height/2],size=[.4,.8,height])
+    return dict(seconds=3,keys=keys,cam_az=17 if height else 78,cam_el=16 if height else 10,
+                props=[bench] if height else [])
+
+
 def pushup_incline():
-    # Hands on a stable raised surface (box top at 0.97 m, front edge at x=0.10); the body is straight from the feet.
-    box = [dict(kind="box", center=[0.35, 0, 0.485], size=[0.50, 1.2, 0.97])]
-    top = _stand_line(-1.1, 53, 0.25, 0.97)
-    bottom = _stand_line(-1.1, 25, 0.25, 0.97)
-    return dict(seconds=2.5, keys=rep(top, bottom), cam_az=30, cam_el=10, props=box)
+    return _bench_press(.34,37,15,.26)
 
 
 def pushup_incline_high():
@@ -80,10 +95,7 @@ def pushup_wall():
 
 
 def pushup_diamond():
-    # Hands together under the chest, elbows close to the body.
-    top = _line(-1.1, 18, -0.10, wy=0.06, elbow=(-0.3, 0.4, 1.0))
-    bottom = _line(-1.1, 4, -0.05, wy=0.06, elbow=(-0.3, 0.4, 1.0))
-    return dict(seconds=2.5, keys=rep(top, bottom), cam_az=30, cam_el=10, props=[])
+    return _bench_press(0,20,2,.063)
 
 
 def pushup_archer():
@@ -143,33 +155,31 @@ def pushup_archer():
                 anatomy_detail=True)
 
 
-def _one_arm(a, wx, wy_r=-0.14, elbow_r=(-0.6, -0.7, 1.0), ankle_x=-0.99):
-    """One hand under the chest (right, near side), left hand behind the back (not on the floor), feet wide."""
-    ar = math.radians(a)
-    d = [math.cos(ar), 0.0, math.sin(ar)]
-    pelvis = add([ankle_x, 0.0, 0.08], mul(d, 0.898))
-    pitch = 90 - a
-    return base_pose(pelvis=pelvis, p1=pitch, p2=pitch, hp=-8,
-                     ankle_l=[ankle_x, 0.18, 0.08], ankle_r=[ankle_x, -0.18, 0.08],
-                     foot_l=[0.95, 0, -0.3], foot_r=[0.95, 0, -0.3], knee_l=[0, 0, -1], knee_r=[0, 0, -1],
-                     wrist_r=[wx, wy_r, 0.035], elbow_r=list(elbow_r), hand_r=[1, 0, 0], palm_r=[0, 0, -1],
-                     grip_r=0.0,
-                     wrist_l_rel=[-0.25, 0.08, 0.04], elbow_l=[-0.6, 0.7, 1.0], hand_l=[0, 0, -1],
-                     palm_l=[0, 0, 1], grip_l=0.0)
-
-
 def pushup_one_arm_negative():
-    # Slow lowering on one arm (about 4 s); the chest stops just above the floor, then both hands reset.
-    top = _one_arm(16, -0.06)
-    bottom = _one_arm(4, -0.05)
-    return dict(seconds=4.0, keys=rep(top, bottom, down_end=0.80), cam_az=30, cam_el=10, props=[])
+    from families.pushup_new import _supported_plank
+    from poses import dense
+    # Reach around the outside of the ribs before the two-handed return.
+    def key(a, reach):
+        k = _supported_plank(a)
+        t = math.radians(a)
+        sh = [1.355*math.cos(t), .18, .11+1.355*math.sin(t)]
+        rest = add(sh, k.pop('wrist_l_rel'))
+        planted = [1.18,.27,.035]
+        k['wrist_l'] = add(add(mul(rest,1-reach),mul(planted,reach)),[0,1.45*reach*(1-reach),0])
+        k['elbow_l'] = [-1,.8,.3]
+        k['hand_l'] = [.2+.8*reach,reach-1,0]
+        k['palm_l'] = [0,0,-1]
+        return k
+    phases = [(t,dict(a=a,reach=h)) for t,a,h in
+              [(0,20,0),(.04,20,0),(.64,2,0),(.74,2,1),(.89,20,1),(.99,20,0)]]
+    return dict(seconds=6.6, keys=dense(key,phases,158), cam_az=45, cam_el=24, props=[])
 
 
 def pushup_one_arm():
-    # Full one-arm push-up: chest lowers to the floor with the body square; the near arm bends deeper.
-    top = _one_arm(16, -0.06)
-    bottom = _one_arm(2, -0.05, elbow_r=(-0.6, -0.7, 1.0))
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=10, props=[])
+    from families.pushup_new import _supported_plank
+    from poses import dense
+    return dict(seconds=3, keys=dense(_supported_plank,rep(dict(a=20),dict(a=2)),72),
+                cam_az=32, cam_el=19, props=[])
 
 
 def _planche(pelvis, p, ankle, knee_pole=(0, 0, 1), foot=(1, 0, -0.3), wrist_x=-0.30):

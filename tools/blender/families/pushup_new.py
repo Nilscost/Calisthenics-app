@@ -33,8 +33,9 @@ def pushup_uneven():
     return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[box])
 
 def pushup_half_one_arm():
-    keys=dense(lambda a:one_arm(a,wx=.02),rep({'a':17},{'a':8}),48)
-    return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[])
+    keys = dense(_supported_plank, rep({'a':20},{'a':11}), 72)
+    return dict(seconds=3, keys=keys, cam_az=32, cam_el=19, props=[])
+
 
 def _supported_plank(a, elevated=False):
     # Wide stance, fixed toes. Rotate the free hand and its elbow pole with the trunk.
