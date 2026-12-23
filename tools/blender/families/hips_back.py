@@ -345,36 +345,50 @@ def nordic_negative_banded():
 
 # --- hamstring slides (bridge, heels on towels) -------------------------------
 
+def _heel_slide(single=False, negative=False):
+    # Pivot around fixed shoulder blades. Keep the heels down and toes up;
+    # the eccentric-only version unloads before bringing the heels back.
+    def pose(out, reset):
+        a = math.radians(25-10*out-13*reset)
+        px, pz = -.44+.47*math.cos(a), .12+.47*math.sin(a)
+        hx, hz = px+.03*math.cos(a), pz+.03*math.sin(a)
+        end = hx+math.sqrt(.86995**2-(hz-.08)**2-.02**2)
+        x = .47+(end-.47)*out
+        legs = dict(ankle_r=[x, -.11, .08], foot_r=[.28, 0, 1], knee_r=[0, 0, 1])
+        if single:
+            legs.update(ankle_l_rel=[.30, .02, .816], foot_l=[-1, 0, .2], knee_l=[1, 0, 0])
+        else:
+            legs.update(ankle_l=[x, .11, .08], foot_l=[.28, 0, 1], knee_l=[0, 0, 1])
+        pitch = -90-math.degrees(a)
+        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch, hp=-pitch-86,
+                         **_sides(.10, .30), **legs)
+
+    if negative:
+        phases = [(0, 0, 0), (.06, 0, 0), (.55, 1, 0), (.61, 1, 0),
+                  (.72, 1, 1), (.87, 0, 1), (.99, 0, 0)]
+    else:
+        phases = [(0, 0, 0), (.06, 0, 0), (.49, 1, 0), (.56, 1, 0), (.96, 0, 0)]
+    pads = [dict(kind='rod', a=pt('ankle_'+s, (-.07, dy, -.065)),
+                 b=pt('ankle_'+s, (.095, dy, -.065)), r=.015)
+            for s in ('r' if single else 'rl') for dy in (-.052, -.026, 0, .026, .052)]
+    keys = dense(pose, [(t, dict(out=q, reset=b)) for t, q, b in phases], 120)
+    return dict(seconds=5. if negative else 3.8, keys=keys, cam_az=23, cam_el=12, props=pads)
+
+
 def slide_hamstring():
-    # Bridge with the hips high; heels slide out to straight legs and are pulled back in by the hamstrings.
-    arms = _sides(-0.02, 0.22)
-    bent = base_pose(pelvis=[0.05, 0, 0.29], p1=-105, p2=-105, **arms, **_feet(0.42, knee=(1, 0, 0.6)))
-    straight = base_pose(pelvis=[0.05, 0, 0.29], p1=-105, p2=-105, **arms, **_feet(0.88, knee=(1, 0, 0.3)))
-    return dict(seconds=3.0, keys=rep(bent, straight), cam_az=35, cam_el=15, props=[])
+    return _heel_slide()
 
 
 def slide_negative():
-    # Same bridge; the slow part: the heels slide out from the bent position toward straight legs, hips level.
-    arms = _sides(-0.02, 0.22)
-    bent = base_pose(pelvis=[0.05, 0, 0.29], p1=-105, p2=-105, **arms, **_feet(0.55, knee=(1, 0, 0.6)))
-    straight = base_pose(pelvis=[0.05, 0, 0.27], p1=-105, p2=-105, **arms, **_feet(0.88, knee=(1, 0, 0.3)))
-    return dict(seconds=4.0, keys=rep(bent, straight), cam_az=35, cam_el=15, props=[])
+    return _heel_slide(negative=True)
 
 
 def slide_single_leg():
-    # Bridge on the right heel; the left leg lifted; the right heel slides out and back in with the hips level.
-    arms = _sides(-0.02, 0.22)
-    bent = base_pose(pelvis=[0.05, 0, 0.29], p1=-105, p2=-105, **arms, **_right_foot(0.42), **_left_leg_up())
-    straight = base_pose(pelvis=[0.05, 0, 0.29], p1=-105, p2=-105, **arms, **_right_foot(0.88), **_left_leg_up())
-    return dict(seconds=3.0, keys=rep(bent, straight), cam_az=35, cam_el=15, props=[])
+    return _heel_slide(single=True)
 
 
 def slide_negative_single():
-    # Single-leg bridge with the left leg lifted; the working heel slides slowly out, hips level and high.
-    arms = _sides(-0.02, 0.22)
-    bent = base_pose(pelvis=[0.05, 0, 0.29], p1=-105, p2=-105, **arms, **_right_foot(0.55), **_left_leg_up())
-    straight = base_pose(pelvis=[0.05, 0, 0.29], p1=-105, p2=-105, **arms, **_right_foot(0.88), **_left_leg_up())
-    return dict(seconds=4.5, keys=rep(straight, bent), cam_az=35, cam_el=15, props=[])
+    return _heel_slide(single=True, negative=True)
 
 
 EXERCISES = {
