@@ -53,24 +53,31 @@ def side_plank_leg_raise():
     return dict(seconds=3.5, keys=rep(a, b, down_end=0.5), cam_az=30, cam_el=10, props=[])
 
 
-def _copenhagen(pz, top_ankle, bench):
-    return _side_forearm_base(pz, top_ankle, bottom_ankle=(0.55, 0.0, 0.12)), [bench]
+def _copenhagen(short):
+    # Lower shoulder .345 above floor, upper hip .615. The support ends
+    # before the free leg; the short lever folds its shin behind the seat.
+    x = -.47 if short else -.90
+    seat = .565 if short else .55
+    bench = dict(kind='box', center=[x, 0, seat/2], size=[.245, .36, seat])
+
+    def hold(breath):
+        return base_pose(pelvis=[0, 0, .525], p1=90, p2=90, roll=-90, hp=breath,
+                         wrist_l=[.47, -.27, .04], elbow_l=[0, 0, -1],
+                         hand_l=[0, -1, 0], palm_l=[0, 0, -1], grip_l=0,
+                         wrist_r_rel=[-.46, -.035, -.05+breath*.005],
+                         elbow_r=[0, 0, 1], hand_r=[-1, 0, 0], grip_r=0,
+                         ankle_r=[x, .43 if short else 0, .615],
+                         knee_r=[-1, 0, 0] if short else [0, -1, 0], foot_r=[0, -1, 0] if not short else [0, 1, 0],
+                         ankle_l=[-.26, -.23, .20], knee_l=[0, -1, -.4], foot_l=[0, -.6, -.3])
+    return dict(seconds=3., keys=rep(hold(0), hold(2)), cam_az=22, cam_el=14, props=[bench])
 
 
 def copenhagen_side_plank_short():
-    # Top knee on the bench (bench top 0.45 m); the top shin hangs past the bench; bottom leg tucked forward.
-    bench = dict(kind="box", center=[-0.44, 0.0, 0.225], size=[0.22, 0.6, 0.45])
-    a, props = _copenhagen(0.405, (-0.62, 0.0, 0.16), bench)
-    b, _ = _copenhagen(0.395, (-0.62, 0.0, 0.16), bench)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=props)
+    return _copenhagen(True)
 
 
 def copenhagen_side_plank():
-    # Full version: top foot (ankle) resting on the bench (top 0.45 m); bottom leg tucked forward.
-    bench = dict(kind="box", center=[-0.92, 0.0, 0.225], size=[0.30, 0.6, 0.45])
-    a, props = _copenhagen(0.405, (-0.86, 0.0, 0.52), bench)
-    b, _ = _copenhagen(0.395, (-0.86, 0.0, 0.52), bench)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=props)
+    return _copenhagen(False)
 
 
 def _high_plank(bump=0.0, tap=False):
