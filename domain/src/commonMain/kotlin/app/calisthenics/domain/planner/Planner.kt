@@ -108,19 +108,25 @@ private class Planner(input: PlanInput) {
 
         // 3–5. choose variations
         val chosen = mutableListOf<Chosen>()
-        for (slot in slots) chooseFor(slot)?.let { candidate ->
-            val automaticSlot = slot.id.startsWith("ext-") || app.calisthenics.domain.goals.Goals.isSkillSlot(slot.id)
-            val explicitPick = draft.swaps.containsKey(slot.id) || slot.id.startsWith("add-")
-            if (automaticSlot && !explicitPick && !routeEligibleForAutomatic(candidate.variation, slot.id, draft)) return@let
-            // R8.1-T02 (F2): one exercise per logical route per session (main step, alternate and support alike), whatever kind of slot it is.
-            // Only an exercise the person picked or added by hand in the Preview may repeat a progression.
-            val core2NoBandFallback = slot.id == "core2" && slot.progressionRouteId == null &&
-                candidate.variation.id in setOf("plank-shoulder-tap", "plank-arm-leg-reach")
-            val repeats = if (core2NoBandFallback) null else chosen.firstOrNull { !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
-                cat.sharesLogicalRoute(it.variation.id, candidate.variation.id)) }
-            if (!explicitPick && repeats != null) {
-                note(NoteKind.INFO, "${candidate.variation.name} is left out: ${repeats.variation.name} already works the same movement.")
-            } else chosen += candidate
+        for (slot in slots) {
+            val chosenIds = chosen.filterNot { it.slot.id.startsWith("add-") }.map { it.variation.id }.toSet()
+            chooseFor(slot, chosenIds)?.let { candidate ->
+                val automaticSlot = slot.id.startsWith("ext-") || app.calisthenics.domain.goals.Goals.isSkillSlot(slot.id)
+                val explicitPick = draft.swaps.containsKey(slot.id) || slot.id.startsWith("add-")
+                if (automaticSlot && !explicitPick && !routeEligibleForAutomatic(candidate.variation, slot.id, draft)) return@let
+                // R8.1-T02 (F2) / 9.7 P2-03: a generated workout never holds the same variation twice or two exercises of the same logical route.
+                // Only an exercise the person picked or added by hand in the Preview may repeat.
+                val core2NoBandFallback = slot.id == "core2" && slot.progressionRouteId == null &&
+                    candidate.variation.id in setOf("plank-shoulder-tap", "plank-arm-leg-reach")
+                val sameVar = chosen.firstOrNull { !it.slot.id.startsWith("add-") && it.variation.id == candidate.variation.id }
+                val repeats = sameVar ?: if (core2NoBandFallback) null else chosen.firstOrNull {
+                    !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
+                        cat.sharesLogicalRoute(it.variation.id, candidate.variation.id))
+                }
+                if (!explicitPick && repeats != null) {
+                    note(NoteKind.INFO, "${candidate.variation.name} is left out: ${repeats.variation.name} already works the same movement.")
+                } else chosen += candidate
+            }
         }
         if (chosen.isEmpty()) return fail("nothing-available",
             "No exercise in this routine can be done with the current equipment, exclusions and holds.",
@@ -290,7 +296,7 @@ private class Planner(input: PlanInput) {
         return ag == bg
     }
 
-    private fun chooseFor(slot: RoutineSlot): Chosen? {
+    private fun chooseFor(slot: RoutineSlot, excludeIds: Set<String> = emptySet()): Chosen? {
         val prefId = draft.swaps[slot.id] ?: slot.preferredVariationId
         val prefOrNull = cat.variation(prefId)
         if (prefOrNull == null) { note(NoteKind.MISSING_MOVEMENT, "One exercise could not be found and was skipped."); needsAcceptance = true; return null }
@@ -352,9 +358,10 @@ private class Planner(input: PlanInput) {
             pref = rotated
         }
         var v: ExerciseVariation = pref
-        if (!usable(v)) {
-            val why = if (isAvailable(v, input.profile)) "${v.name} is on your excluded list" else "You don't have ${missingForPlain(v, input.profile)}"
-            val sub = substitute(slot, v, route)
+        val dupOfExisting = draft.swaps[slot.id] == null && !slot.id.startsWith("add-") && v.id in excludeIds
+        if (!usable(v) || dupOfExisting) {
+            val why = if (dupOfExisting) "${v.name} is already in this workout" else if (isAvailable(v, input.profile)) "${v.name} is on your excluded list" else "You don't have ${missingForPlain(v, input.profile)}"
+            val sub = substitute(slot, v, route, excludeIds)
             if (sub == null) {
                 note(NoteKind.EQUIPMENT, "$why, so ${v.name} is left out and nothing similar fits.")
                 needsAcceptance = true
@@ -466,7 +473,7 @@ private class Planner(input: PlanInput) {
             v.familyId.startsWith("prehab-") ||
             Pattern.STRETCH in v.patterns || Pattern.MOBILITY in v.patterns
 
-    private fun substitute(slot: RoutineSlot, original: ExerciseVariation, route: ProgressionRoute?): Sub? {
+    private fun substitute(slot: RoutineSlot, original: ExerciseVariation, route: ProgressionRoute?, excludeIds: Set<String> = emptySet()): Sub? {
         val floor = route?.let { routeFloor(it) } ?: -1
         fun belowFloor(c: ExerciseVariation): Boolean {
             if (route == null || floor < 0) return false
@@ -474,7 +481,7 @@ private class Planner(input: PlanInput) {
             return idx in 0 until floor
         }
         val allPool = cat.variations.filter {
-            !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id &&
+            !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id && it.id !in excludeIds &&
                 cat.policyFor(it) != null && app.calisthenics.domain.goals.Goals.unmet(cat, it.id, input.progress).isEmpty()
         }
         val strengthPool = allPool.filterNot(::isMobilityStretchOrPilatesFlow)
@@ -502,6 +509,12 @@ private class Planner(input: PlanInput) {
         }
         // a pull with no pull equipment: back work on the floor, labelled as back work and needing no acceptance
         if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(allPool.filter { !belowFloor(it) })?.let { return Sub(it, true, floorBack = true) }
+        // 9.7 P2-03: hinge without a band after single-leg deadlift: sliding leg curls if usable, else fall through to (2) mastered hinge step with rising target.
+        if (slot.intent == Pattern.HINGE && route?.id == "rdl-hinge" && original.id.startsWith("nordic-")) {
+            val slideIds = listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg")
+            val byId = strengthPool.associateBy { it.id }
+            slideIds.mapNotNull { byId[it] }.lastOrNull()?.let { return Sub(it, true) }
+        }
         // (2) The mastered exercise the person was on (latest mastered main-path step before original), with its level 5 target rising.
         if (route != null) {
             val origIdx = cat.routeAnchorFor(original.id, route)?.let { route.mainPath.indexOf(it) } ?: -1
@@ -510,7 +523,7 @@ private class Planner(input: PlanInput) {
                     .firstOrNull { id ->
                         val v = cat.variation(id)
                         val vp = input.progress.variations[id]
-                        v != null && vp != null && 5 in vp.achievedTiers &&
+                        id !in excludeIds && v != null && vp != null && 5 in vp.achievedTiers &&
                             !v.demonstrationHold && !v.routineOnly && usable(v) && cat.policyFor(v) != null && !isMobilityStretchOrPilatesFlow(v)
                     }
                     ?.let { id -> return Sub(cat.variation(id)!!, true) }

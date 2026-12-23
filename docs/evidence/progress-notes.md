@@ -1481,3 +1481,12 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97P202SubstitutesTest` failed before fix (`v-up-straddle` instead of `plank-long-lever`); after fix + `FLOOR_BACK_WORK` fix for `prehab-shoulder` prones, `Release97P202SubstitutesTest` and `FirstWorkoutAnswersTest` both passed (and full `:domain:jvmTest` passed 829/831 prior to those 2 fixes; full suite will rerun in P2-08).
 - **NOT done:** phone check / full `verify.sh` deferred to P2-08.
 - **Choices not in the plan:** excluded `prehab-*` from `strengthPool` while letting `floorBackWork` search `allPool` so the curated owner-approved `FLOOR_BACK_WORK` list (`prone-*-raise`) remains intact for pull slots with no equipment.
+
+
+## 9.7 P2-03 — No duplicate exercises in generated workouts; hinge without band
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: passed already-chosen non-hand-added variation IDs into `chooseFor` and `substitute`, substituted if an automatic slot's picked variation duplicates an already-chosen one, enforced exact `it.variation.id == candidate.variation.id` duplicate rejection in `run()` (even when `core2NoBandFallback` is active; only `add-*` / swapped slots may repeat), and added the `rdl-hinge` no-band fallback (`nordic-*` -> highest usable/unlocked `slide-*` leg curl, else falls through to mastered `single-leg-deadlift` with rising target).
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P203NoDuplicatesTest.kt`: tests no duplicate variation in `geneva` general workout, `rdl-hinge` without band picks `slide-*` when unlocked and stays on mastered `single-leg-deadlift` when `slide-*` prereqs are unmet, explicit `add-*` may still repeat, and two generated slots pointing at `arch-rocks` never duplicate it.
+- **Tests:** `Release97P203NoDuplicatesTest` failed before fix (`hingeWithoutBandUsesSlidingLegCurlWhenUsable`); after fix `Release97P203NoDuplicatesTest` and `OneExercisePerRouteTest` passed.
+- **NOT done:** full suite / simulation / `verify.sh` deferred to P2-07/P2-08.
+- **Choices not in the plan:** kept `Model.sharesLogicalRoute` unchanged and added the exact-ID check directly in `Planner.run()` plus `excludeIds` propagation into `chooseFor`/`substitute`.
