@@ -1515,3 +1515,12 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97P205PairsReorderTest` failed before fix (`reorderThenAddAndSaveRoutineKeepInsertionPositionAndPairsOrder`); after fix `Release97P205PairsReorderTest` (4/4) passed, and `Release97T07ReorderTest`, `Release97T01PairsTest`, `SavedRoutineTest` passed (18/18).
 - **NOT done:** physical touch/mouse/TalkBack drag check on phone/web; full suite in P2-08.
 - **Choices not in the plan:** cleared `group = null` on slots added when `e.order.isNotEmpty()` so Pairs stays strictly sequential with the visible order.
+
+
+## 9.7 P2-06 — Repository-level `SessionRunner.discard()` test
+- **Changed:**
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/session/SessionRunner.kt`: added optional trailing parameter `historyRepo: () -> HistoryRepository = { ctx.historyRepository() }` used in `finish()`.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/session/Release97P206DiscardTest.kt`: tests `SessionRunner.discard()` against `InMemoryHistoryRepository` both before any completed work and after completing + logging a work block with pain (`tooHard = true, discomfort = true`); asserts zero session, plan, block, and feedback rows, checkpoint cleared, `SessionBus` cleared, and host/cues released.
+- **Tests:** `:app:testDebugUnitTest --tests "*Release97P206DiscardTest*"` passed (`BUILD SUCCESSFUL`).
+- **NOT done:** full app/data/domain runs deferred to P2-08.
+- **Choices not in the plan:** injected `historyRepo` provider lambda with default `{ ctx.historyRepository() }` so the test exercises real `SessionRunner` + `CheckpointStore` + `SessionBus` against `InMemoryHistoryRepository` without hitting the Linux aarch64 Robolectric SQLite limitation.

@@ -73,6 +73,7 @@ class SessionRunner(
     private val now: () -> Long = ::elapsedRealtimeMs,
     private val wall: () -> Long = ::nowEpochMs,
     private val tickMs: Long = TICK_MS,
+    private val historyRepo: () -> app.calisthenics.data.history.HistoryRepository = { ctx.historyRepository() },
 ) {
     companion object {
         const val TICK_MS = 200L
@@ -214,7 +215,7 @@ class SessionRunner(
         if (SessionBus.saveStatus.value != SaveStatus.NONE) return
         SessionBus.saving()
         try {
-            val repository = ctx.historyRepository()
+            val repository = historyRepo()
             val planJson = json.encodeToString(WorkoutPlan.serializer(), s.plan)
             val blocks = s.plan.blocks.filter { it.type == BlockType.WORK || it.type == BlockType.STRETCH }.map { b ->
                 val ex = s.executions[b.id] ?: Execution.NOT_STARTED
