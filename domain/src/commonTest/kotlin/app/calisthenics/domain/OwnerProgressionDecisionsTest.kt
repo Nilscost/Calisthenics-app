@@ -98,37 +98,32 @@ class OwnerProgressionDecisionsTest {
 
     @Test fun theLowestLoggedValueIsTheNextTargetThenItBuildsBackUp() {
         val act = listOf(UserAction.SelfAssessment(0, "pushup-std", 2))
-        // 9.6 D3: larger miss sets reducedTarget = avg (5 here); rebuilding requires 2 clean sessions before +1.
-        val short = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 5)), act)
+        // 9.7 D5: larger miss (5 vs L2=10 on 5/10/15/20/25) moves to level 1 (target 5), stars kept, no overlap
+        val short = engine.replay(listOf(ev(1, "pushup-std", 2, shortfall = 5)), act)
         val p = short.variations.getValue("pushup-std")
-        assertEquals(5, p.reducedTarget); assertEquals(2, p.reducedTargetTier); assertEquals(2, short.tierFor("pushup-std"))
+        assertNull(p.reducedTarget); assertEquals(1, short.tierFor("pushup-std"))
         assertEquals(5, work(plan(short, slotVid = "pushup-std")).target!!.value)
-        // 1 clean session stays at 5; 2nd clean session steps up to 6 without counting towards the level
-        val one = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 5), ev(2, "pushup-std", 2, reduced = true)), act)
-        assertEquals(5, one.variations.getValue("pushup-std").reducedTarget)
-        val up = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 5), ev(2, "pushup-std", 2, reduced = true), ev(4, "pushup-std", 2, reduced = true)), act)
-        assertEquals(6, up.variations.getValue("pushup-std").reducedTarget); assertTrue(up.variations.getValue("pushup-std").streakDays.isEmpty())
-        assertEquals(6, work(plan(up, slotVid = "pushup-std")).target!!.value)
-        // back at the level's own target (5 steps * 2 clean = 10 sessions): normal again, and the next full-target sessions count
-        val back = (0..9).map { ev(2 + 2 * it, "pushup-std", 2, reduced = true) }
-        val full = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 5)) + back, act)
-        assertNull(full.variations.getValue("pushup-std").reducedTarget)
-        assertEquals(10, work(plan(full, slotVid = "pushup-std", day = 22)).target!!.value)
-        assertEquals(3, engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 5)) + back + listOf(ev(22, "pushup-std", 2), ev(24, "pushup-std", 2), ev(26, "pushup-std", 2)), act).tierFor("pushup-std"))
+        // Clean sessions at level 1 climb normally (5 -> 6 -> 8 -> level 2 at 10)
+        val back = (0..2).map { ev(3 + 2 * it, "pushup-std", 1) }
+        val full = engine.replay(listOf(ev(1, "pushup-std", 2, shortfall = 5)) + back, act)
+        assertEquals(2, full.tierFor("pushup-std"))
+        assertEquals(10, work(plan(full, slotVid = "pushup-std", day = 10)).target!!.value)
     }
 
     @Test fun aSmallMissHoldsTheTargetAndASecondOneStepsDownOneRep() {
         val act = listOf(UserAction.SelfAssessment(0, "pushup-std", 2))
-        // 9.6 D3: small miss = 1 rep short (9 at target 10) holds once, 2nd steps down to 9, 2 clean sessions return to 10.
+        // 9.7 D5: small miss holds once; 2nd steps down to 9 (level 1 on 5/10/15/20/25); 2 clean sessions reach level 2 (10)
         val once = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 9)), act)
         assertNull(once.variations.getValue("pushup-std").reducedTarget)
         assertEquals(10, work(plan(once, slotVid = "pushup-std", day = 2)).target!!.value)
         val twice = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 9), ev(2, "pushup-std", 2, shortfall = 9)), act)
+        assertEquals(1, twice.tierFor("pushup-std"))
         assertEquals(9, twice.variations.getValue("pushup-std").reducedTarget)
         assertEquals(9, work(plan(twice, slotVid = "pushup-std", day = 4)).target!!.value)
-        // two clean sessions at the lowered 9 reach the level's 10 again
+        // two clean sessions at the lowered 9 reach level 2 (10) again
         val up = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 9), ev(2, "pushup-std", 2, shortfall = 9),
-            ev(4, "pushup-std", 2, reduced = true), ev(6, "pushup-std", 2, reduced = true)), act)
+            ev(4, "pushup-std", 1, reduced = true), ev(6, "pushup-std", 1, reduced = true)), act)
+        assertEquals(2, up.tierFor("pushup-std"))
         assertNull(up.variations.getValue("pushup-std").reducedTarget)
         assertEquals(10, work(plan(up, slotVid = "pushup-std", day = 8)).target!!.value)
     }
@@ -137,23 +132,18 @@ class OwnerProgressionDecisionsTest {
         val hc = Catalog(1, listOf(Fx.strength("plank", "plank", Pattern.CORE_ANTI_EXTENSION, Area.CORE).copy(kind = Kind.HOLD), Fx.stretch), listOf(Fx.policy("plank", type = TargetType.HOLD_SECONDS)))
         val e = SessionEvidence("s", "plank", "plank", 0, 2, 2, false, true, false, null, false, 0, 2, 2, shortfallValue = 7)
         val act = listOf(UserAction.SelfAssessment(0, "plank", 2))
-        // 9.6 D3: 1st small miss (<= 5 s short) at 10 s holds it; 2nd in a row steps down 5 s; 2 clean sessions at 5 s return to 10 s.
+        // 9.7 D5: 1st small miss holds 10 s; 2nd drops to 5 s (level 1 on 5/10/15/20/25); no reducedTarget overlap
         assertNull(ProgressionEngine(hc).replay(listOf(e), act).variations.getValue("plank").reducedTarget)
         val s = ProgressionEngine(hc).replay(listOf(e, e.copy(sessionId = "s1", day = 1)), act)
-        assertEquals(5, s.variations.getValue("plank").reducedTarget)
-        val one = ProgressionEngine(hc).replay(listOf(e, e.copy(sessionId = "s1", day = 1), e.copy(sessionId = "s2", day = 2, shortfallValue = null, anyBelow = false, reducedPrescription = true)), act)
-        assertEquals(5, one.variations.getValue("plank").reducedTarget)
-        val up = ProgressionEngine(hc).replay(listOf(e, e.copy(sessionId = "s1", day = 1),
-            e.copy(sessionId = "s2", day = 2, shortfallValue = null, anyBelow = false, reducedPrescription = true),
-            e.copy(sessionId = "s3", day = 4, shortfallValue = null, anyBelow = false, reducedPrescription = true)), act)
-        // 5 + 5 reaches the level's own 10 s: back to normal
-        assertNull(up.variations.getValue("plank").reducedTarget)
+        assertEquals(1, s.tierFor("plank"))
+        assertNull(s.variations.getValue("plank").reducedTarget)
     }
 
     @Test fun levelJumpsUpStayAllowedAndClearTheLoweredTarget() {
         val act = listOf(UserAction.SelfAssessment(0, "pushup-std", 2))
-        val s = engine.replay(listOf(ev(0, "pushup-std", 2, shortfall = 8), ev(2, "pushup-std", 2, reduced = true).copy(demonstratedTier = 3)), act)
+        val s = engine.replay(listOf(ev(1, "pushup-std", 2, shortfall = 8), ev(3, "pushup-std", 1, reduced = true).copy(demonstratedTier = 3, progressionEvidenceVersion = 1)), act)
         assertNull(s.variations.getValue("pushup-std").reducedTarget)
+        assertEquals(3, s.tierFor("pushup-std"))
     }
 
     // ---- 3. the top of a route ----

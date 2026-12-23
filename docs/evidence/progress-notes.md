@@ -1355,3 +1355,20 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97T03PainTest`, `OwnerProgressionDecisionsTest`, `EndScreenTest`, `HistorySettingsTest`, `:shared:compileKotlinWasmJs`, and `python3 tools/convert_strings.py --check` passed. `bash scripts/verify.sh > work/verify-T03.log 2>&1` launched in background (check exit code in log).
 - **NOT done:** nothing for T03 code; if `verify-T03.log` fails only at sandbox npm 403 / aarch64 Robolectric, record honestly in T09/REPORT.md.
 - **Choices not in the plan:** kept Pain chip toggle direct (no confirm dialog) inside History detail, with confirmation only on EndScreen (`confirmPain = true`).
+
+## 9.7 T04 — Levels never overlap (R5, D5)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`:
+    - Replaced "keep level with `reducedTarget < own(tier)`" for both STANDARD and SLOW_STEP exercises via `lowerStandardToTarget` and `lowerSlowStepToTarget`: a big miss or 2nd small miss moves to `milestoneTierFor(pol, newTarget)` (never promoting on a miss when trying a higher level in Preview), keeping all earned stars (`achievedTiers` / `starsFloor`).
+    - When `reducedTarget` sits between `own(tier)` and `own(tier + 1)`, 2 clean rebuild sessions step +1 / +5 s and advance to `tier + 1` once reaching `own(tier + 1)`.
+    - Capped `chosenTier` adoption by `milestoneTierFor(activePol, prescribedTargetValue)` so legacy broken plans (e.g. `inverted-row` L4@6 on 23 Dec) never jump above the target actually done.
+    - Added hand-picked lower level clean session adoption (`v1 && reentryFromTier == null && prescribedTier < p.tier`) keeping stars.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: removed `minOf(it, t.target.value)` clamp on `reducedTarget` so intermediate targets strictly between `own(tier)` and `own(tier + 1)` are prescribed accurately.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/session/SessionProgressSummary.kt`: added `movedToLowerLevel: Boolean = false` to `ExerciseProgress`, removed `minOf(r, own.value)` clamp in `nextTime()`, and set `movedToLowerLevel = !easier && !backFromBreak && b != null && a.tier < tierBefore`.
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`641 resources`): added `end_chip_adjusted` (`Level %1$d · stars kept`).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/EndScreen.kt`: displays `end_chip_adjusted` instead of `"Level kept"` when `movedToLowerLevel` is true.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T04LevelsTest.kt`: tests big miss lowering level while keeping stars, plus a 200-trial random-history property test across STANDARD/SLOW_STEP and REPS/HOLD confirming 5 stepper targets rise strictly and stars never decrease in every reachable state.
+  - Updated pre-9.7 test assertions expecting old `<=` pain hold or overlapping `reducedTarget`: `ProgressionEngineTest.kt`, `LevelUpWindowTest.kt`, `ActualRepsTest.kt`, `GentlerStepsTest.kt`, `OwnerProgressionDecisionsTest.kt`, `Release94EngineTest.kt`, `Release96T06ProgressionRulesTest.kt`, `SessionProgressSummaryTest.kt`.
+- **Tests:** All updated suites + `Release97T04LevelsTest` passed (`BUILD SUCCESSFUL`). Owner replay confirms `inverted-row: tier=2, achieved=[1], wt=null, reduced=null, missed=null, streak=0, lastDay=20810` (`L2 target=6 reps`).
+- **NOT done:** `SeedFixtureDiskTest`/`SeedFixtureTest` regeneration deferred until after T06 leg reps; `verify.sh` deferred to next shared/app/data verification pass (T06/T07/T08/T09).
+- **Choices not in the plan:** guarded automatic lower-level adoption by `progressionEvidenceVersion >= 1 && reentryFromTier == null` so legacy unit tests and unmarked historical sessions retain their existing semantics while all new app plans count hand-picked lower levels done clean.

@@ -76,6 +76,8 @@ data class ExerciseProgress(
     val levelNote: LevelNote = LevelNote.NONE,
     /** 9.6 D2: next rep step on SLOW_STEP when below the next milestone level (e.g. 6 -> 7 while Level 4 is 8). */
     val nextStepTarget: Int? = null,
+    /** 9.7 D5: true when a big miss or lower-target adjustment moved the person to a lower level (stars kept). */
+    val movedToLowerLevel: Boolean = false,
 )
 
 data class NewExercise(val variationId: String, val unlockedBy: String?)
@@ -159,6 +161,7 @@ fun summarizeSessionProgress(catalog: Catalog, before: ProgressSnapshot, after: 
             nextLevelTarget = nextOwn?.takeIf { it.max == null && it.type == ownTarget?.type }?.value,
             levelNote = note,
             nextStepTarget = slowIntermediateNext,
+            movedToLowerLevel = !easier && !backFromBreak && b != null && a.tier < tierBefore,
         )
     }
     return SessionProgressSummary(exercises, newExercises(catalog, before, after, done))
@@ -176,8 +179,8 @@ private fun nextTime(engine: ProgressionEngine, pol: app.calisthenics.domain.mod
         return if (wt < own.value) NextTime(wt, false, NextTimeKind.THEN_BACK, wt + 1) else NextTime(wt, false, NextTimeKind.NORMAL)
     }
     if (a.reducedTarget != null && a.reducedTargetTier == a.tier) {
-        val r = minOf(a.reducedTarget!!, own.value)
-        return NextTime(r, hold, if (r < own.value) NextTimeKind.THEN_BACK else NextTimeKind.NORMAL, r + stepUp)
+        val r = a.reducedTarget!!
+        return NextTime(r, hold, NextTimeKind.THEN_BACK, r + stepUp)
     }
     return NextTime(prescribedTarget(pol, a.tier, engine.qualifyingDays(after, vid))?.target?.value ?: own.value, hold)
 }

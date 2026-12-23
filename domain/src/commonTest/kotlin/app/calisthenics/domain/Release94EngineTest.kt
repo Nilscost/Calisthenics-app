@@ -169,10 +169,11 @@ class Release94EngineTest {
     }
 
     @Test fun theSecondMissInARowAtTheSameTargetStepsDownOneRep() {
+        // 9.7 D5: chin (1/3/5/8/10) L3 (5), 2x miss 4 -> moves to level 2 (target 4, strictly between L2=3 and L3=5)
         val p = at("chin", 3, miss(1, "chin", 3, 4), miss(3, "chin", 3, 4))
-        assertEquals(4, p.reducedTarget); assertEquals(3, p.reducedTargetTier); assertNull(p.missedTarget)
+        assertEquals(2, p.tier); assertEquals(4, p.reducedTarget); assertEquals(2, p.reducedTargetTier); assertNull(p.missedTarget)
         assertEquals(2, p.consecutiveBelow)
-        assertTrue(p.lowerTargetSuggested)                           // "Below target twice in a row: an easier level is suggested" stays
+        assertTrue(p.lowerTargetSuggested)
     }
 
     @Test fun aGoodSessionBetweenTwoMissesStartsTheCountAgain() {
@@ -181,24 +182,27 @@ class Release94EngineTest {
     }
 
     @Test fun aFarOffMissGoesToTheLowestSetAtOnce() {
-        // 9.6 D3: larger miss (> 1 rep short on synthetic evidence) sets reducedTarget to avg; 1 rep short holds target once.
-        val p = at("row", 4, miss(1, "row", 4, 3))                  // 3 3 3 at target 10
-        assertEquals(3, p.reducedTarget); assertNull(p.missedTarget)
-        assertEquals(5, at("row", 4, miss(1, "row", 4, 5)).reducedTarget)
+        // 9.7 D5: larger miss moves to the highest level whose own target <= avg (row is 3/5/8/10/12).
+        val p = at("row", 4, miss(1, "row", 4, 3))                  // 3 vs 10 -> L1 (own=3, reducedTarget=null)
+        assertEquals(1, p.tier); assertNull(p.reducedTarget); assertNull(p.missedTarget)
+        val p5 = at("row", 4, miss(1, "row", 4, 5))                 // 5 vs 10 -> L2 (own=5, reducedTarget=null)
+        assertEquals(2, p5.tier); assertNull(p5.reducedTarget)
         assertNull(at("row", 4, miss(1, "row", 4, 9)).reducedTarget)         // 1 rep short is a small miss (holds 10)
     }
 
     @Test fun theStepDownNeverGoesBelowThePreviousLevelsTarget() {
-        // level 3 of row (target 8), previous level 5. Every session misses by one rep below the target in force: a pair of misses is one step down.
+        // 9.7 D5: each pair of misses steps down one rep and moves to the matching level so targets never overlap (row is 3/5/8/10/12).
         val evs = mutableListOf<SessionEvidence>()
-        val seen = mutableListOf<Int?>()
+        val seen = mutableListOf<Pair<Int, Int>>()
         for (day in 1..9) {
             val p = e2.replay(evs, listOf(UserAction.SelfAssessment(0, "row", 3))).variations.getValue("row")
-            val inForce = p.reducedTarget ?: 8
-            evs += miss(day, "row", 3, inForce - 1)
-            seen += e2.replay(evs, listOf(UserAction.SelfAssessment(0, "row", 3))).variations.getValue("row").reducedTarget
+            val own = row.tier(p.tier).target.value
+            val inForce = p.reducedTarget ?: own
+            evs += miss(day, "row", p.tier, inForce - 1)
+            val after = e2.replay(evs, listOf(UserAction.SelfAssessment(0, "row", 3))).variations.getValue("row")
+            seen += after.tier to (after.reducedTarget ?: row.tier(after.tier).target.value)
         }
-        assertEquals(listOf(null, 7, 7, 6, 6, 5, 5, 5, 5), seen)
+        assertEquals(listOf(3 to 8, 2 to 7, 2 to 7, 2 to 6, 2 to 6, 2 to 5, 2 to 5, 1 to 4, 1 to 4), seen)
     }
 
     @Test fun levelOneNeverGoesBelowOneRepOrFiveSeconds() {
@@ -216,29 +220,29 @@ class Release94EngineTest {
     }
 
     @Test fun holdsStepDownByFiveSeconds() {
+        // 9.7 D5: plank (10/20/30/40/50): 2x miss 25 -> L2 (25); big miss 10 -> L1 (10).
         assertNull(at("plank", 3, miss(1, "plank", 3, 25)).reducedTarget)
-        assertEquals(25, at("plank", 3, miss(1, "plank", 3, 25), miss(2, "plank", 3, 25)).reducedTarget)
-        assertEquals(10, at("plank", 3, miss(1, "plank", 3, 10)).reducedTarget)      // 10 <= 15, far off
-        // never below the previous level's 20 s
-        val low = at("plank", 3, miss(1, "plank", 3, 25), miss(2, "plank", 3, 25), miss(3, "plank", 3, 21), miss(4, "plank", 3, 21), miss(5, "plank", 3, 21), miss(6, "plank", 3, 21))
-        assertEquals(20, low.reducedTarget)
+        val p25 = at("plank", 3, miss(1, "plank", 3, 25), miss(2, "plank", 3, 25))
+        assertEquals(2, p25.tier); assertEquals(25, p25.reducedTarget)
+        val p10 = at("plank", 3, miss(1, "plank", 3, 10))
+        assertEquals(1, p10.tier); assertNull(p10.reducedTarget)
     }
 
     @Test fun missingTheLoweredTargetCountsAgainstTheLoweredTarget() {
-        val base = miss(1, "row", 4, 4)                                              // 4 <= 5: far off, target 4
-        val p1 = at("row", 4, base, miss(2, "row", 4, 3))                           // misses the lowered 4: first miss at 4 (3 is not <= 2)
-        assertEquals(4, p1.reducedTarget); assertEquals(4, p1.missedTarget)
-        // the far-off drop may go below the previous level's target (8); the step-down itself never goes lower than that floor, so it stays at 4
-        val p2 = at("row", 4, base, miss(2, "row", 4, 3), miss(3, "row", 4, 3))
-        assertEquals(4, p2.reducedTarget)
+        // 9.7 D5: row (3/5/8/10/12) L4 -> miss 4 -> L1 (4); small miss 3 holds L1 (4), 2nd lowers to L1 (3).
+        val base = miss(1, "row", 4, 4)
+        val p1 = at("row", 4, base, miss(2, "row", 1, 3))
+        assertEquals(1, p1.tier); assertEquals(4, p1.reducedTarget); assertEquals(4, p1.missedTarget)
+        val p2 = at("row", 4, base, miss(2, "row", 1, 3), miss(3, "row", 1, 3))
+        assertEquals(1, p2.tier); assertNull(p2.reducedTarget)
     }
 
     @Test fun buildingBackUpFromALoweredTargetIsUnchanged() {
-        // 9.6 D3: rebuilding requires 2 clean sessions at the lowered target before +1.
-        val p1 = at("chin", 3, miss(1, "chin", 3, 4), miss(2, "chin", 3, 4), good(3, "chin", 3, reduced = true))
-        assertEquals(4, p1.reducedTarget)
-        val p = at("chin", 3, miss(1, "chin", 3, 4), miss(2, "chin", 3, 4), good(3, "chin", 3, reduced = true), good(5, "chin", 3, reduced = true))
-        assertNull(p.reducedTarget)                                                  // 4 + 1 reaches the level's own 5
+        // 9.7 D5: chin (1/3/5/8/10) L3 -> 2x miss 4 -> L2 (4); 2 clean sessions advance to L3 (5).
+        val p1 = at("chin", 3, miss(1, "chin", 3, 4), miss(2, "chin", 3, 4), good(3, "chin", 2, reduced = true))
+        assertEquals(2, p1.tier); assertEquals(4, p1.reducedTarget)
+        val p = at("chin", 3, miss(1, "chin", 3, 4), miss(2, "chin", 3, 4), good(3, "chin", 2, reduced = true), good(5, "chin", 2, reduced = true))
+        assertEquals(3, p.tier); assertNull(p.reducedTarget)
         assertNull(p.missedTarget)
     }
 

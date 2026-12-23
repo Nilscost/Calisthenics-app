@@ -576,7 +576,7 @@ private class Planner(input: PlanInput) {
                 val requested = when {
                     free != null -> Target(t.target.type, free.coerceIn(1, 999))
                     levelFiveEligible -> Target(t.target.type, maxOf(levelFive!!.coerceIn(1, 999), policy.tier(5).target.value))
-                    else -> ruleTarget ?: working?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: reduced?.let { t.target.copy(value = minOf(it, t.target.value)) } ?: ramp?.target ?: t.target
+                    else -> ruleTarget ?: working?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: reduced?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: ramp?.target ?: t.target
                 }
                 val target = cappedTarget(requested, policy)
                 val dur = if ((free != null || ruleTarget != null || levelFiveEligible || ramp != null) && isHold) maxOf(secs, (target.max ?: target.value) + 3) else secs

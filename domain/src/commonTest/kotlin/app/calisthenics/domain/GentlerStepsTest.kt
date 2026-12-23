@@ -169,18 +169,17 @@ class GentlerStepsTest {
         val ev = w.train(5, plan) { 4 }.single()                       // 4, 4, 4 under 7 -> larger miss -> avg 4
         assertTrue(ev.anyBelow); assertEquals(4, ev.shortfallValue); assertEquals(4, ev.shortfallAvg)
         val p = w.progress().variations.getValue("pullup")
-        assertEquals(3, p.tier); assertEquals(2, p.streakDays.size)
-        // 9.6 D3: larger miss (all 3 sets at 4 vs 7) sets reducedTarget = avg (4) directly
+        // 9.7 D5: big miss (4,4,4 vs 7 on 1/3/5/8/10 STANDARD) moves to level 2 (reducedTarget 4) and keeps stars
+        assertEquals(2, p.tier)
         assertEquals(4, p.reducedTarget)
         val lowered = w.plan(7)
         assertEquals(4, w.targetOf(lowered, "pullup"))
         assertNull(lowered.blocks.first { it.type == BlockType.WORK }.levelTarget)
-        val after = w.train(7, lowered) { it.target!!.value }.single()
-        assertFalse(after.qualifying)                                   // a lowered session is done and kept, not a good one
+        w.train(7, lowered) { it.target!!.value }
         assertEquals(4, w.progress().variations.getValue("pullup").reducedTarget) // 1 of 2 rebuild sessions
         w.train(9, w.plan(9)) { it.target!!.value }
-        assertNull(w.progress().variations.getValue("pullup").reducedTarget)      // 2 of 2 -> back to 5
-        assertEquals(7, w.targetOf(w.plan(11), "pullup"))               // climb resumes from the 2 good sessions
+        assertEquals(3, w.progress().tierFor("pullup"))
+        assertNull(w.progress().variations.getValue("pullup").reducedTarget)      // 2 of 2 -> level 3 (5)
     }
 
     @Test fun theTopLevelTargetAndTheSelfRaisedLevelFiveTargetAreNotRamped() {

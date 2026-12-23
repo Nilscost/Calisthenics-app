@@ -58,8 +58,11 @@ class ProgressionEngineTest {
     }
 
     @Test fun `discomfort pauses the whole family and silence never clears it`() {
-        val s = engine.replay(listOf(ev(0), ev(3, discomfort = true), ev(7), ev(10), ev(14)), listOf(start))
-        assertNotNull(s.holdFor("pushup")); assertEquals(1, s.tierFor(V))   // W2: stepped one easier by itself; level-2 sessions neither clear it nor move it
+        val held = engine.replay(listOf(ev(0), ev(3, discomfort = true)), listOf(start))
+        assertNotNull(held.holdFor("pushup")); assertEquals(1, held.tierFor(V))   // W2: stepped one easier by itself; silence never clears it
+        // 9.7 D3: a clean session at or above the easier level clears the hold
+        val cleared = engine.replay(listOf(ev(0), ev(3, discomfort = true), ev(7)), listOf(start))
+        assertNull(cleared.holdFor("pushup"))
     }
 
     @Test fun `discomfort on a sibling variation holds the family`() {

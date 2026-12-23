@@ -77,6 +77,7 @@ import io.github.gonbei774.calisthenicsmemory.shared.resources.Res
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_acted_level
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_acted_next
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_chip_easier
+import io.github.gonbei774.calisthenicsmemory.shared.resources.end_chip_adjusted
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_chip_kept
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_chip_next_reps
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_chip_next_seconds
@@ -410,7 +411,8 @@ private fun ExerciseCard(
                     e.progress?.let { ProgressDots(e.variationId, it, e.levelTarget, e.nextLevelTarget, e.nextTargetIsHold, e.nextStepTarget) }
                     val chips = buildList {
                         if (e.easierNextTime) add("easier" to stringResource(Res.string.end_chip_easier))
-                        if (e.levelKept) add("kept" to stringResource(Res.string.end_chip_kept))
+                        if (e.movedToLowerLevel) add("adjusted" to stringResource(Res.string.end_chip_adjusted, e.tier))
+                        else if (e.levelKept) add("kept" to stringResource(Res.string.end_chip_kept))
                     }
                     if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         chips.forEach { (key, label) -> StatusChip(label, Modifier.testTag("end_chip_${e.variationId}_$key")) }
