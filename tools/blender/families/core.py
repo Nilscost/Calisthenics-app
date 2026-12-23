@@ -151,24 +151,18 @@ def hollow_rocks():
 
 
 def leg_raise_lying():
-    # Legs straight: flat on the floor (b, lowered near the floor), then vertical (a).
-    a = _lie(**ARMS_BY_EARS, ankle_l_rel=[0.0, 0.0, 0.85], ankle_r_rel=[0.0, 0.0, 0.85],
-             knee_l=[1, 0, 0], knee_r=[1, 0, 0])
-    b = _lie(**ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.04], ankle_r_rel=[0.85, 0.0, 0.04],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.5, keys=rep(a, b, down_end=0.5), cam_az=30, cam_el=10, props=[])
+    from families.core_supine import _controlled, _floor_arms, _sagittal
+    return _controlled(lambda q: _lie(**_floor_arms(), **_sagittal(2+88*q, 1)))
 
 
 def v_up():
-    # a: lying, arms overhead. b: V, torso and straight legs at about 45 deg to the floor, hands reach to the toes.
-    a = _lie(**ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.0], ankle_r_rel=[0.85, 0.0, 0.0],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    b = _lie(p1=-40, p2=-40, hp=0, wrist_l_rel=[0.50, 0.12, 0.03], wrist_r_rel=[0.50, -0.12, 0.03],
-             ankle_l_rel=[0.66, 0.0, 0.55], ankle_r_rel=[0.66, 0.0, 0.55], knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    from families.core_supine import _vup
+    return _vup('straight')
 
 
-# --- L-sits: hands on the floor beside the hips, arms straight (shoulder z 0.60) ---------------
+# --- L-sits: hands on the floor beside the hips, arms straight ---
+
+
 def _sit(p, legs_l, legs_r, bump=0.0):
     """legs_*: ('rel', [dx, dy, dz], knee_pole) offset from the hip, or ('w', [x, y, z], knee_pole) world."""
     pz = 0.60 - L_SH * _c(p) + bump

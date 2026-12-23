@@ -83,58 +83,41 @@ def reverse_crunch():
     return _controlled(pose, 3.4)
 
 
-def _vup_pose(tuck=False, phase=0):
-    # Smooth supine-to-seated spinal roll; the torso and legs meet at the top.
-    p=-90+45*phase
-    pz=.11+.02*phase
-    if tuck:
-        ankles=(.32,0,.28) if phase else (.868,0,.02)
-        knees=(1,0,1) if phase else (1,0,0)
-        arms=(dict(wrist_l_rel=[.45,.12,-.05],wrist_r_rel=[.45,-.12,-.05],
-                   elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-               if phase else _overhead_arms())
-    else:
-        ankles=(.60,0,.56) if phase else (.85,0,.02)
-        knees=(0,1,0)
-        arms=(dict(wrist_l_rel=[.60,.12,.00],wrist_r_rel=[.60,-.12,.00],
-                   elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-               if phase else _overhead_arms())
-    return _lie(pz,p,p,0,**arms,**_legs(ankles,knee_l=knees,knee_r=knees))
+def _vup(style):
+    def pose(q):
+        pitch = -90+55*q
+        if style == 'tuck':
+            legs = _sagittal(2+96*q, 2+102*q)
+        else:
+            spread = .49*q if style == 'straddle' else 0.
+            radius = math.sqrt(.86995**2-spread**2)
+            a = math.radians(1+53*q)
+            x, z = radius*math.cos(a), radius*math.sin(a)
+            legs = _legs((x, spread, z), (x, -spread, z), (-1, 0, 1), (-1, 0, 1),
+                         feet=(math.cos(a+.5), 0, math.sin(a+.5)))
+        # Hands sweep above the face then down outside the tucked knees
+        # or between the straddled thighs, without folding at the elbows.
+        finish = {'tuck': -8, 'straight': 23, 'straddle': 3}[style]
+        angle = math.radians(186+(finish-186)*q)
+        y = .055+({'tuck': .04, 'straight': -.10, 'straddle': -.16}[style])*q
+        radius = math.sqrt(.5699**2-y*y)
+        x, z = radius*math.cos(angle), radius*math.sin(angle)
+        return _lie(.11+.02*q, pitch, pitch, 0, **legs,
+                    wrist_l_rel=[x, y, z], wrist_r_rel=[x, -y, z],
+                    elbow_l=[0, 1, 0], elbow_r=[0, -1, 0],
+                    hand_l=[x, 0, z], hand_r=[x, 0, z], grip_l=0, grip_r=0)
+    clip = _controlled(pose, 3.8)
+    if style == 'straddle':
+        clip.update(cam_az=50, cam_el=31)
+    return clip
 
 
-def _vup(tuck=False):
-    keys=[(0,_vup_pose(tuck,0)),(.12,_vup_pose(tuck,0))]
-    keys += _series(lambda s:_vup_pose(tuck,s),.12,.50,18)
-    keys += [(.62,_vup_pose(tuck,1))]
-    keys += _series(lambda s:_vup_pose(tuck,1-s),.62,.94,18)
-    keys += [(.98,_vup_pose(tuck,0))]
-    return dict(seconds=3.8,keys=keys,cam_az=32,cam_el=18,props=[])
+def v_up_tuck():
+    return _vup('tuck')
 
 
-def v_up_tuck(): return _vup(True)
 def v_up_straddle():
-    # Wide straight legs, with both hands reaching between the thighs at the top.
-    keys=[(0,_vup_pose(False,0)),(.12,_vup_pose(False,0))]
-    def top(s):
-        q=_vup_pose(False,s)
-        # Rotate each .8695 m leg vector smoothly from floorward to raised;
-        # maintain its length and grow the straddle continuously with the lift.
-        spread=.08+.04*s
-        xz=math.sqrt(.8695**2-spread**2)
-        angle=math.radians(40*s)
-        x,z=xz*math.cos(angle),xz*math.sin(angle)
-        q['ankle_l_rel']=[x,spread,z]; q['ankle_r_rel']=[x,-spread,z]
-        arm_angle=math.radians(168*(1-s)+4.1*s)
-        arm_x=.56*math.cos(arm_angle)
-        arm_y=.56*math.sin(arm_angle)
-        arm_z=-.075*(1-s)
-        q['wrist_l_rel']=[arm_x,arm_y,arm_z]
-        q['wrist_r_rel']=[arm_x,-arm_y,arm_z]
-        return q
-    keys[0]=(0,top(0)); keys[1]=(.12,top(0))
-    keys += _series(top,.12,.50,72)+[(.62,top(1))]
-    keys += _series(lambda s:top(1-s),.62,.94,72)+[(.98,top(0))]
-    return dict(seconds=3.8,keys=keys,cam_az=32,cam_el=18,props=[])
+    return _vup('straddle')
 
 
 def _floor_wiper(bent=True, side=0):
