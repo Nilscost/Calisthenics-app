@@ -122,30 +122,35 @@ def bridge_wall_push_off():
                      elbow_l=[.3,1,0],elbow_r=[.3,-1,0])
     return dict(seconds=3.5,keys=_keys(pose),cam_az=32,cam_el=14,props=[wall])
 
-def _thrust_pose(z, one_leg=False):
-    # Upper back/chest stays just above the bench while the pelvis rotates at the hip.
-    q=max(0.0,min(1.0,(z-.45)/.25))
-    p1=-30-60*q
-    p2=-90
-    pelvis=[-.55-.24*math.sin(math.radians(p1))-.26*math.sin(math.radians(p2)),0,
-            .56-.24*math.cos(math.radians(p1))-.26*math.cos(math.radians(p2))]
-    a=dict(ankle_l=[.43,.11,.08],ankle_r=[.43,-.11,.08],knee_l=[1,0,0],knee_r=[1,0,0],
-           foot_l=[1,0,0],foot_r=[1,0,0],wrist_l_rel=[.10,.10,-.45],wrist_r_rel=[.10,-.10,-.45],
-           hand_l=[1,0,0],hand_r=[1,0,0],
-           elbow_l=[0,1,0],elbow_r=[0,-1,0])
-    if one_leg:
-        a.pop('ankle_l'); a['ankle_l_rel']=[.02,.02,.72]; a['knee_l']=[1,0,0]
-    return base_pose(pelvis=pelvis,p1=p1,p2=p2,hp=0,**a)
+def _thrust(single):
+    # Roll the upper back over the bench edge, not around a fixed lumbar joint.
+    bench = dict(kind="box", center=[-.65, 0, .2025], size=[.40, .80, .405])
+
+    def pose(q):
+        a = math.radians(52 * (1 - q))
+        c, s = math.cos(a), math.sin(a)
+        pelvis = [-.45 + .47 * c + .101 * s, 0, .405 - .47 * s + .101 * c]
+        pitch = -38 - 52 * q
+        legs = dict(ankle_r=[.49, -.09, .076], ankle_l=[.49, .09, .076],
+                    knee_l=[0, 0, 1], knee_r=[0, 0, 1], foot_r=[1, 0, 0], foot_l=[1, 0, 0])
+        if single:
+            del legs['ankle_l']
+            legs.update(ankle_l_rel=[.42, 0, .35], foot_l=[0, 0, 1])
+        return base_pose(pelvis=pelvis, p1=pitch, p2=pitch, hp=16 * q, **legs,
+                         wrist_l_rel=[.22, -.06, .21], wrist_r_rel=[.22, .06, .21],
+                         elbow_l=[0, 1, 0], elbow_r=[0, -1, 0],
+                         hand_l=[0, -1, 0], hand_r=[0, 1, 0])
+    keys = _keys(lambda t: pose(_ease(min(1, t / .40, (1 - t) / .46))), 96)
+    return dict(seconds=4, keys=keys, cam_az=17, cam_el=9, props=[bench])
+
 
 def hip_thrust():
-    bench=dict(kind="box",center=[-.55,0,.225],size=[.45,1.0,.45])
-    top=_thrust_pose(.70); bottom=_thrust_pose(.45)
-    return dict(seconds=3.5,keys=rep(top,bottom),cam_az=32,cam_el=15,props=[bench])
+    return _thrust(False)
+
 
 def hip_thrust_single_leg():
-    bench=dict(kind="box",center=[-.55,0,.225],size=[.45,1.0,.45])
-    top=_thrust_pose(.70,True); bottom=_thrust_pose(.45,True)
-    return dict(seconds=3.5,keys=rep(top,bottom),cam_az=32,cam_el=15,props=[bench])
+    return _thrust(True)
+
 
 def back_extension_floor():
     # Small prone chest lift while pelvis and straight legs remain on the floor.

@@ -1,6 +1,8 @@
 """Squat, lunge and knee-extension poses for the R8 exercise set."""
 
-from poses import base_pose, both, rep
+import math
+
+from poses import base_pose, both, dense, rep
 
 
 def _arms_forward(wrist=0.50):
@@ -22,13 +24,16 @@ def _squat(top_z=0.975, bottom_z=0.39, stance=0.13, lean=34, foot_x=0.0,
 
 
 def squat_assisted():
-    post = dict(kind="box", center=[0.42, -0.30, 1.15], size=[0.05, 0.05, 2.3])
-    top = base_pose(pelvis=[0, 0, 0.975], ankle_l=[0, 0.13, 0.08], ankle_r=[0, -0.13, 0.08],
-                    wrist_r=[0.42, -0.30, 1.15], hand_r=[0, 0, 1], palm_r=[-1, 0, 0], grip_r=0.35)
-    bottom = base_pose(pelvis=[-0.20, 0, 0.42], p1=33, p2=37, hp=-8,
-                       ankle_l=[0, 0.13, 0.08], ankle_r=[0, -0.13, 0.08],
-                       wrist_r=[0.42, -0.30, 1.15], hand_r=[0, 0, 1], palm_r=[-1, 0, 0], grip_r=0.35)
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=28, cam_el=10, props=[post])
+    post = dict(kind="box", center=[.42, -.30, .585], size=[.05, .05, 1.17])
+
+    def pose(x, z, pitch):
+        return base_pose(pelvis=[x, 0, z], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_l=[0, .13, .076], ankle_r=[0, -.13, .076],
+                         knee_l=[1, .17, 0], knee_r=[1, -.17, 0],
+                         wrist_r=[.35, -.30, 1.04], hand_r=[1, 0, 0], palm_r=[0, 1, 0], grip_r=.85,
+                         wrist_l_rel=[.48, 0, -.11], elbow_l=[0, .2, -1], hand_l=[1, 0, 0])
+    return dict(seconds=3.5, keys=rep(pose(0, .973, 3), pose(-.22, .42, 34)),
+                cam_az=-22, cam_el=9, props=[post])
 
 
 def squat_box():
@@ -71,33 +76,36 @@ def squat_cossack():
     return dict(seconds=4.0, keys=rep(top, bottom), cam_az=35, cam_el=15, props=[])
 
 
-def _pistol(elevated=False):
-    step_z = 0.20 if elevated else 0.0
-    props = [dict(kind="box", center=[0, 0, step_z / 2], size=[0.75, 0.70, step_z])] if elevated else []
-    def key(pz, px, p1, p2, free_ankle):
-        return base_pose(pelvis=[px, 0, pz], p1=p1, p2=p2, hp=-8,
-                         ankle_r=[0, -0.10, 0.08 + step_z], foot_r=[1, 0, 0], knee_r=[1, -0.2, 0],
-                         ankle_l=free_ankle, foot_l=[1, 0, 0.25], knee_l=[1, 0, 0], **_arms_forward(0.56))
-    top = key(0.975 + step_z, 0, 2, 4, [0.45, 0.10, 0.58 if elevated else 0.48])
-    bottom = key(0.40 + step_z, -0.22, 37, 43, [0.45, 0.10, 0.10 if elevated else 0.22])
-    return dict(seconds=4.0, keys=rep(top, bottom, hold_top=0.08, down_end=0.60, hold_bottom=0.08),
-                cam_az=24, cam_el=14, props=props)
-
-
 def squat_pistol_negative():
-    def key(pz, px, pitch, free):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch + 3, hp=-8,
-                         ankle_r=[0, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.2, 0],
-                         ankle_l=free, foot_l=[1, 0, 0.2], knee_l=[1, 0, 0], **_arms_forward(0.55))
-    both_up = key(0.975, 0, 2, [0, 0.10, 0.08])
-    high = key(0.88, -0.03, 8, [0.38, 0.10, 0.42])
-    bottom = key(0.40, -0.22, 38, [0.58, 0.10, 0.23])
-    return dict(seconds=4.5, keys=[(0.0, both_up), (0.10, both_up), (0.48, bottom), (0.57, bottom),
-                                   (0.76, high), (0.88, both_up)], cam_az=24, cam_el=12, props=[])
+    def key(q, lift):
+        pitch = 3 + 42 * q
+        x, z = -.235 * q, .973 - .64 * q
+        a = math.radians(54 + 27 * q)
+        # Draw the free heel under the hips while still at depth. Both feet
+        # remain planted for the entire ascent, including the loop boundary.
+        fx = x - .03 * math.sin(math.radians(pitch)) + .8699 * math.sin(a)
+        fz = z - .03 * math.cos(math.radians(pitch)) - .8699 * math.cos(a)
+        return base_pose(pelvis=[x, 0, z], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_r=[0, -.09, .076], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
+                         ankle_l=[fx * lift, .09, .076 + lift * (fz - .076) + .35 * lift * (1 - lift)],
+                         foot_l=[1 - .8 * lift, 0, lift], knee_l=[1, 0, 1], **_arms_forward(.56))
+    phases = [(0, dict(q=0, lift=0)), (.15, dict(q=0, lift=1)), (.67, dict(q=1, lift=1)),
+              (.78, dict(q=1, lift=0)), (.81, dict(q=1, lift=0)), (.98, dict(q=0, lift=0))]
+    return dict(seconds=6.5, keys=dense(key, phases, 156), cam_az=22, cam_el=8, props=[])
 
 
 def squat_pistol_elevated():
-    return _pistol(elevated=True)
+    step = dict(kind="box", center=[.04, -.16, .15], size=[.5, .32, .30])
+
+    def key(q):
+        pitch = 3 + 42 * q
+        a = math.radians(6 + 58 * q)
+        return base_pose(pelvis=[-.235 * q, 0, 1.273 - .64 * q], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_r=[0, -.09, .376], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
+                         ankle_l_rel=[.8699 * math.sin(a), 0, -.8699 * math.cos(a)],
+                         foot_l=[1, 0, .45 * q], knee_l=[1, 0, 1], **_arms_forward(.56))
+    keys = dense(key, rep(dict(q=0), dict(q=1), down_end=.55), 96)
+    return dict(seconds=4, keys=keys, cam_az=36, cam_el=10, props=[step])
 
 
 def squat_shrimp_two_hand():
@@ -153,25 +161,20 @@ def squat_horse_stance():
 
 
 def _step_up(height, deep=False):
-    # Keep the step under the near-side working foot only; the trailing ankle
-    # remains outside the box throughout the lift.
-    step = dict(kind="box", center=[0, -0.16, height / 2], size=[0.62, 0.28, height])
-    def key(pz, px, ankle_l):
-        return base_pose(pelvis=[px, 0, pz], p1=13, p2=15, hp=-7,
-                         ankle_r=[0, -0.10, height + 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.1, 0],
-                         ankle_l=ankle_l, foot_l=[1, 0, 0], knee_l=[1, 0, 0],
-                         **_arms_forward(0.45))
-    # Free foot begins on the floor, lifts clear as the right leg stands on the step,
-    # then returns to the floor on the controlled lowering phase.
-    top = key(0.975 + height, 0.02, [0.20, 0.10, 0.42 if not deep else 0.82])
-    bottom = key(0.78 if not deep else 0.82, -0.04, [-0.34, 0.10, 0.08])
-    if deep:
-        middle = key(1.08, -0.01, [0.04, 0.10, 0.40])
-        keys = [(0.0, bottom), (0.16, bottom), (0.43, middle), (0.70, top),
-                (0.79, top), (0.88, middle), (0.98, bottom)]
-    else:
-        keys = [(0.0, bottom), (0.18, bottom), (0.68, top), (0.80, top), (0.98, bottom)]
-    return dict(seconds=4.0, keys=keys, cam_az=27, cam_el=12, props=[step])
+    step = dict(kind="box", center=[.105, -.13, height / 2], size=[.42, .33, height])
+
+    def key(q):
+        # Rock forward over the planted heel before the trailing foot lifts.
+        shift = 1 - (1 - q) ** 3
+        pitch = (32 if deep else 24) * (1 - q)
+        x = -.245 * (1 - shift)
+        z = .935 + (.973 + height - .935) * q
+        return base_pose(pelvis=[x, -.075 * shift, z], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_r=[0, -.165, height + .076], knee_r=[1, 0, 0], foot_r=[1, 0, 0],
+                         ankle_l=[-.45 + .42 * q, .105, .076 + (height + .16) * q],
+                         knee_l=[1, 0, 0], foot_l=[1, 0, 0], **_arms_forward(.46))
+    keys = dense(key, rep(dict(q=0), dict(q=1), hold_top=.06, down_end=.46), steps=96)
+    return dict(seconds=4, keys=keys, cam_az=-15, cam_el=7, props=[step])
 
 
 def step_up():
@@ -183,26 +186,41 @@ def step_up_deep():
 
 
 def lunge_reverse():
-    def pose(pz, px, rear_x):
-        return base_pose(pelvis=[px, 0, pz], p1=4, p2=5, hp=-4,
-                         ankle_r=[0.35, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.1, 0],
-                         ankle_l=[rear_x, 0.10, 0.08], foot_l=[1, 0, 0], knee_l=[1, 0, -1],
-                         wrist_l_rel=[0, 0.04, -0.36], wrist_r_rel=[0, -0.04, -0.36])
-    stand = base_pose(pelvis=[0, 0, 0.975], ankle_l=[0, 0.10, 0.08], ankle_r=[0, -0.10, 0.08])
-    bottom = pose(0.51, -0.02, -0.40)
-    return dict(seconds=4.0, keys=[(0.0, stand), (0.15, stand), (0.48, bottom), (0.58, bottom), (0.88, stand)],
-                cam_az=32, cam_el=12, props=[])
+    def pose(step, depth):
+        x, z = -.22 * step - .105 * depth, .973 - .245 * step - .206 * depth
+        pitch = 6 * step
+        a = math.radians(78 * step)
+        swing = 4 * step * (1 - step)
+        return base_pose(pelvis=[x, 0, z], p1=pitch, p2=pitch, hp=-pitch / 2,
+                         ankle_r=[0, -.09, .076], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
+                         ankle_l=[-.82 * step, .09, .076 + .121 * step + .095 * swing],
+                         foot_l=[math.cos(a), 0, -math.sin(a)], knee_l=[1, 0, -1],
+                         **both(wrist_rel=[.025, .005, -.423], elbow=[-1, .35, 0], hand=[.5, -.3, -1]))
+    keys = [(0, dict(step=0, depth=0)), (.25, dict(step=1, depth=0)),
+            (.48, dict(step=1, depth=1)), (.55, dict(step=1, depth=1)), (.75, dict(step=1, depth=0))]
+    return dict(seconds=4, keys=dense(pose, keys, 96), cam_az=19, cam_el=7, props=[])
 
 
 def lunge_lateral():
-    def key(pz, py, wide):
-        return base_pose(pelvis=[0, py, pz], p1=6, p2=7, hp=-5,
-                         ankle_r=[0, -0.52 if wide else -0.10, 0.08],
-                         ankle_l=[0, 0.64 if wide else 0.10, 0.08],
-                         foot_r=[1, -0.25, 0], foot_l=[1, 0.25, 0.45 if wide else 0],
-                         knee_r=[1, -0.8, 0], knee_l=[1, 0.6, 0], **_arms_forward(0.45))
-    return dict(seconds=3.5, keys=rep(key(0.975, 0, False), key(0.54, -0.20, True)),
-                cam_az=50, cam_el=15, props=[])
+    def pose(step, depth):
+        # Pivot about the stationary left ankle. The right heel lands before
+        # the deeper sit-back, and lifts only once the weight shifts back.
+        angle = math.radians(32 * step + 26 * depth)
+        pitch = 12 * step + 22 * depth
+        hx = -.10 * step - .13 * depth
+        radius = math.sqrt(.8695 ** 2 - hx ** 2)
+        y = -radius * math.sin(angle)
+        # Follow the rolled sole on the straight side as the shin tilts.
+        ankle_z = .036 + .04 * math.cos(angle)
+        z = ankle_z + radius * math.cos(angle)
+        return base_pose(pelvis=[hx + .03 * math.sin(math.radians(pitch)), y,
+                                 z + .03 * math.cos(math.radians(pitch))], p1=pitch, p2=pitch, hp=-pitch / 2,
+                         ankle_r=[0, -.09 - .87 * step, .076 + .32 * step * (1 - step)],
+                         ankle_l=[0, .09, ankle_z], foot_r=[1, -.3 * step, 0], foot_l=[1, 0, 0],
+                         knee_r=[1, -.35, 0], knee_l=[1, 0, 0], **_arms_forward(.45))
+    keys = [(0, dict(step=0, depth=0)), (.26, dict(step=1, depth=0)), (.5, dict(step=1, depth=1)),
+            (.57, dict(step=1, depth=1)), (.77, dict(step=1, depth=0))]
+    return dict(seconds=4, keys=dense(pose, keys, 96), cam_az=68, cam_el=9, props=[])
 
 
 def reverse_nordic():
