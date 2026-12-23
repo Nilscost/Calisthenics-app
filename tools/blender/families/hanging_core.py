@@ -1,6 +1,6 @@
 """Hanging leg raises and anchored dragon-flag progressions."""
 import math
-from poses import base_pose, pt, solve, trunk_frame
+from poses import base_pose, dense, pt, solve, trunk_frame
 
 BAR_Z = 2.30
 WRIST_Z = BAR_Z - 0.065
@@ -55,20 +55,51 @@ def _support_pose(pz=1.08, ankles=None, hands=None):
 
 
 def knee_raise_supported():
-    # Keep the shoulders low enough to reach the parallel bars while the pelvis
-    # curls the knees up; the hands remain fixed on the bars throughout.
-    down=_support_pose(1.09,([.02,.10,.25],[.02,-.10,.25]))
-    up=_support_pose(1.09,([.14,.12,.77],[.14,-.12,.77]))
-    return dict(seconds=3.8,keys=[(0,down),(.15,down),(.46,up),(.58,up),(.88,down),(.98,down)],
-                cam_az=35,cam_el=15,props=_dip_bars())
+    # Fix the shoulders above the rails and curl the pelvis beneath them.
+    def pose(q):
+        a, b = math.radians(20*q), math.radians(-6*q)
+        px = -.24*math.sin(a)-.23*math.sin(b)
+        pz = 1.622-.24*math.cos(a)-.23*math.cos(b)
+        thigh, shin = math.radians(119*q), math.radians(-14*q)
+        x = px-.03*math.sin(a)+.44*math.sin(thigh)+.43*math.sin(shin)
+        z = pz-.03*math.cos(a)-.44*math.cos(thigh)-.43*math.cos(shin)
+        return base_pose(pelvis=[px, 0, pz], p1=20*q, p2=-6*q, hp=4,
+                         **_hands(z=1.057, hand=(0, 0, -1), palms=(0, 1, 0),
+                                  elbows=((-1, .25, 0), (-1, -.25, 0))),
+                         **_legs(([x, .09, z], [x, -.09, z]), feet=((.6, 0, -1),)*2))
+    bars = _dip_bars()
+    for y in (-.25, .25):
+        for x in (-.49, .47):
+            bars.append(dict(kind='rod', a=[x, y, 0], b=[x, y, 1], r=.022))
+    phases = [(0, dict(q=0)), (.08, dict(q=0)), (.43, dict(q=1)),
+              (.55, dict(q=1)), (.97, dict(q=0))]
+    return dict(seconds=3.8, keys=dense(pose, phases, 96), cam_az=22, cam_el=10, props=bars)
+
+
+def _hanging_arc(tuck):
+    # Work down from the fixed grip, keeping arm length constant even as
+    # the rib cage leans back slightly to counterbalance the rising knees.
+    def pose(q):
+        a, b = math.radians(14*q), math.radians(9*q)
+        sx = -.045-.11*q
+        sz = WRIST_Z-math.sqrt(.5699**2-.06**2-(.11*q)**2)
+        px = sx-.24*math.sin(a)-.23*math.sin(b)
+        pz = sz-.24*math.cos(a)-.23*math.cos(b)
+        thigh = math.radians((121 if tuck else 108)*q)
+        shin = thigh-math.radians((126 if tuck else 17)*q+1)
+        x = px-.03*math.sin(a)+.44*math.sin(thigh)+.43*math.sin(shin)
+        z = pz-.03*math.cos(a)-.44*math.cos(thigh)-.43*math.cos(shin)
+        pole = (math.cos((thigh+shin)/2), 0, math.sin((thigh+shin)/2))
+        foot = (math.sin(shin+.45), 0, -math.cos(shin+.45))
+        return _hang_pose(pz, px, 14*q, 9*q, ([x, .09, z], [x, -.09, z]),
+                          (pole, pole), (foot, foot))
+    phases = [(0, dict(q=0)), (.07, dict(q=0)), (.44, dict(q=1)),
+              (.55, dict(q=1)), (.98, dict(q=0))]
+    return dict(seconds=4., keys=dense(pose, phases, 96), cam_az=22, cam_el=9, props=[_bar()])
 
 
 def hanging_knee_raise():
-    down=_hang_pose()
-    up=_hang_pose(1.30,-.04,-14,-19,([.17,.13,.91],[.17,-.13,.91]),
-                  ((1,0,-1),(1,0,-1)))
-    return dict(seconds=3.8,keys=[(0,down),(.15,down),(.46,up),(.58,up),(.88,down),(.98,down)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    return _hanging_arc(True)
 
 
 def hanging_knee_raise_twisting():
@@ -82,11 +113,7 @@ def hanging_knee_raise_twisting():
 
 
 def hanging_leg_raise_bent():
-    hang=_hang_pose()
-    top=_hang_pose(1.32,-.10,-12,-16,([.70,.10,1.16],[.70,-.10,1.16]),
-                   ((1,0,-.2),(1,0,-.2)),feet=((1,0,0),(1,0,0)))
-    return dict(seconds=4.0,keys=[(0,hang),(.15,hang),(.48,top),(.60,top),(.90,hang),(.98,hang)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    return _hanging_arc(False)
 
 
 def hanging_leg_raise():

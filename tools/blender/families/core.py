@@ -53,24 +53,31 @@ def side_plank_leg_raise():
     return dict(seconds=3.5, keys=rep(a, b, down_end=0.5), cam_az=30, cam_el=10, props=[])
 
 
-def _copenhagen(pz, top_ankle, bench):
-    return _side_forearm_base(pz, top_ankle, bottom_ankle=(0.55, 0.0, 0.12)), [bench]
+def _copenhagen(short):
+    # Lower shoulder .345 above floor, upper hip .615. The support ends
+    # before the free leg; the short lever folds its shin behind the seat.
+    x = -.47 if short else -.90
+    seat = .565 if short else .55
+    bench = dict(kind='box', center=[x, 0, seat/2], size=[.245, .36, seat])
+
+    def hold(breath):
+        return base_pose(pelvis=[0, 0, .525], p1=90, p2=90, roll=-90, hp=breath,
+                         wrist_l=[.47, -.27, .04], elbow_l=[0, 0, -1],
+                         hand_l=[0, -1, 0], palm_l=[0, 0, -1], grip_l=0,
+                         wrist_r_rel=[-.46, -.035, -.05+breath*.005],
+                         elbow_r=[0, 0, 1], hand_r=[-1, 0, 0], grip_r=0,
+                         ankle_r=[x, .43 if short else 0, .615],
+                         knee_r=[-1, 0, 0] if short else [0, -1, 0], foot_r=[0, -1, 0] if not short else [0, 1, 0],
+                         ankle_l=[-.26, -.23, .20], knee_l=[0, -1, -.4], foot_l=[0, -.6, -.3])
+    return dict(seconds=3., keys=rep(hold(0), hold(2)), cam_az=22, cam_el=14, props=[bench])
 
 
 def copenhagen_side_plank_short():
-    # Top knee on the bench (bench top 0.45 m); the top shin hangs past the bench; bottom leg tucked forward.
-    bench = dict(kind="box", center=[-0.44, 0.0, 0.225], size=[0.22, 0.6, 0.45])
-    a, props = _copenhagen(0.405, (-0.62, 0.0, 0.16), bench)
-    b, _ = _copenhagen(0.395, (-0.62, 0.0, 0.16), bench)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=props)
+    return _copenhagen(True)
 
 
 def copenhagen_side_plank():
-    # Full version: top foot (ankle) resting on the bench (top 0.45 m); bottom leg tucked forward.
-    bench = dict(kind="box", center=[-0.92, 0.0, 0.225], size=[0.30, 0.6, 0.45])
-    a, props = _copenhagen(0.405, (-0.86, 0.0, 0.52), bench)
-    b, _ = _copenhagen(0.395, (-0.86, 0.0, 0.52), bench)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=props)
+    return _copenhagen(False)
 
 
 def _high_plank(bump=0.0, tap=False):
@@ -140,24 +147,18 @@ def hollow_rocks():
 
 
 def leg_raise_lying():
-    # Legs straight: flat on the floor (b, lowered near the floor), then vertical (a).
-    a = _lie(**ARMS_BY_EARS, ankle_l_rel=[0.0, 0.0, 0.85], ankle_r_rel=[0.0, 0.0, 0.85],
-             knee_l=[1, 0, 0], knee_r=[1, 0, 0])
-    b = _lie(**ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.04], ankle_r_rel=[0.85, 0.0, 0.04],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.5, keys=rep(a, b, down_end=0.5), cam_az=30, cam_el=10, props=[])
+    from families.core_supine import _controlled, _floor_arms, _sagittal
+    return _controlled(lambda q: _lie(**_floor_arms(), **_sagittal(2+88*q, 1)))
 
 
 def v_up():
-    # a: lying, arms overhead. b: V, torso and straight legs at about 45 deg to the floor, hands reach to the toes.
-    a = _lie(**ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.0], ankle_r_rel=[0.85, 0.0, 0.0],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    b = _lie(p1=-40, p2=-40, hp=0, wrist_l_rel=[0.50, 0.12, 0.03], wrist_r_rel=[0.50, -0.12, 0.03],
-             ankle_l_rel=[0.66, 0.0, 0.55], ankle_r_rel=[0.66, 0.0, 0.55], knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    from families.core_supine import _vup
+    return _vup('straight')
 
 
-# --- L-sits: hands on the floor beside the hips, arms straight (shoulder z 0.60) ---------------
+# --- L-sits: hands on the floor beside the hips, arms straight ---
+
+
 def _sit(p, legs_l, legs_r, bump=0.0):
     """legs_*: ('rel', [dx, dy, dz], knee_pole) offset from the hip, or ('w', [x, y, z], knee_pole) world."""
     pz = 0.60 - L_SH * _c(p) + bump

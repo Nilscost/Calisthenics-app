@@ -122,7 +122,7 @@ def inverted_row():
 def plank_shoulder_tap():
     """High plank, straight support arms, hips stable; each hand lifts straight up, crosses to touch the
     opposite shoulder and returns. Right hand then left hand in one loop."""
-    toe_x, az, wy, fy = -1.40, .17, .19, .08
+    toe_x, az, wy, fy = -1.40, .17, .19, .165
 
     def base(a):
         ar = math.radians(a)
@@ -141,11 +141,12 @@ def plank_shoulder_tap():
         for sg, name, lift, cross_ in ((-1, 'r', rl, rc), (1, 'l', ll, lc)):
             floor = [wx, sg * wy, .035]
             opp = J0['shoulder_' + ('r' if name == 'l' else 'l')]
-            tap = [opp[0] + .10, opp[1] * .75, opp[2] + .02]
+            tap = [opp[0] - .055, opp[1] * .55, opp[2] - .095]
             w = [floor[i] * (1 - cross_) + tap[i] * cross_ for i in range(3)]
-            w[2] += .26 * lift * (1 - cross_) + .10 * lift * cross_
-            k.update({'wrist_' + name: w, 'elbow_' + name: [-1, sg * .6, .4], 'hand_' + name: [1, -sg * .6 * cross_, 0],
-                      'palm_' + name: [0, 0, -1], 'grip_' + name: 0.0})
+            w[2] += .26 * lift * (1 - cross_)
+            k.update({'wrist_' + name: w, 'elbow_' + name: [-1, sg * .6, -.85],
+                      'hand_' + name: [1 - .32 * cross_, -sg * cross_, 0],
+                      'palm_' + name: [sg * cross_ * (1-cross_), cross_ * (1-cross_), 2 * cross_ - 1], 'grip_' + name: 0.0})
         for sg, name in ((1, 'l'), (-1, 'r')):
             toe = [toe_x, sg * fy, az - .12]
             k['ankle_' + name] = planted_ankle(J0['hip_' + name], toe, [toe_x - .16, sg * fy, az], side=-sg)
