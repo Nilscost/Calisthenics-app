@@ -1524,3 +1524,13 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `:app:testDebugUnitTest --tests "*Release97P206DiscardTest*"` passed (`BUILD SUCCESSFUL`).
 - **NOT done:** full app/data/domain runs deferred to P2-08.
 - **Choices not in the plan:** injected `historyRepo` provider lambda with default `{ ctx.historyRepository() }` so the test exercises real `SessionRunner` + `CheckpointStore` + `SessionBus` against `InMemoryHistoryRepository` without hitting the Linux aarch64 Robolectric SQLite limitation.
+
+
+## 9.7 P2-07 — 36-workout × 4-profile simulation test (and 2 real bugs caught)
+- **Changed:**
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P207SimulationTest.kt`: permanent domain test running 36 clean workouts on synthetic snapshots (no owner data) for 4 equipment profiles (`sim-full`, `sim-no-bar`, `sim-no-band`, `sim-floor`). Asserts: no duplicate variation, no `MISSING_MOVEMENT` pattern mismatch while a same-pattern strength option is usable, A/B options alternate whenever both are usable, and no exercise stays at the same `(tier, target)` for more than 8 of its own sessions unless it is a declared terminal at its cap.
+  - **Bug caught & fixed in `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/GeneralRotation.kt`:** on `sim-no-bar` (has `dip-support` but no `pullup-bar`), `usableInRoute("hanging-legraise")` matched `knee-raise-supported`, yet `core1B` still requested `"hanging-knee-raise"` (requiring `pullup-bar`), which fell back to `plank-contralateral` (Option A!) and broke Core A/B alternation for the rest of the 36 workouts. Now `core1B` uses `hangingStart` directly.
+  - **Bug caught & fixed in `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/SessionLength.kt`:** on `sim-no-bar` and `sim-floor` (8 slots because `pull` takes `row`), `withExerciseCount(..., 9)` appended `ext-rdl-hinge` (`rdl-bodyweight`, Option B of `hinge`), causing both A and B hinge options to be trained in the same workout and breaking A/B alternation. For general A/B routines, `withExerciseCount` now excludes routes/variations belonging to any general A/B rotating pair.
+- **Tests:** `Release97P207SimulationTest` failed with 76 violations before the two fixes (38 on `sim-no-bar`, 38 on `sim-floor`); after both fixes passed with 0 violations across all 144 workouts.
+- **NOT done:** full suite / `verify.sh` / final replay run in P2-08.
+- **Choices not in the plan:** excluded `hollow` and `core2B` tracked variations from `withExerciseCount` filler candidates on general A/B routines so filler slots can never silently collide with A/B rotation.

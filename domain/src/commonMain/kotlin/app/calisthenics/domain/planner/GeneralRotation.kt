@@ -234,9 +234,9 @@ fun buildGeneralRoutine(
     // Rotating 3 (Pair 4): Core 1 -> front plank chain (A, incl. hollow fallback) | hanging knee/leg raise, fallback floor leg raise without bar (B)
     val customCoreRoute = customCore?.let { catalog.mainRouteFor(it)?.id }
     val core1A = RotatingOption("anti-extension", customCore?.takeIf { customCoreRoute == "anti-extension" } ?: "plank", Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("anti-extension", "hollow"))
-    val hasHanging = usableInRoute(catalog, "hanging-legraise", profile, excluded) != null
-    val core1B = if (hasHanging) {
-        RotatingOption("hanging-legraise", "hanging-knee-raise", Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("hanging-legraise", "floor-legraise"))
+    val hangingStart = usableInRoute(catalog, "hanging-legraise", profile, excluded)
+    val core1B = if (hangingStart != null) {
+        RotatingOption("hanging-legraise", hangingStart, Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("hanging-legraise", "floor-legraise"))
     } else {
         RotatingOption("floor-legraise", "lying-knee-tuck", Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("hanging-legraise", "floor-legraise"))
     }

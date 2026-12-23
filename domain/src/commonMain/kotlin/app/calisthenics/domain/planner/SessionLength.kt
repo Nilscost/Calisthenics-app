@@ -133,7 +133,24 @@ fun withExerciseCount(c: Catalog, routine: Routine, focus: Set<StrengthFocus>, c
         val drop = dropOrder.take(inFocus.size - want).map { it.id }.toSet()
         return routine.copy(slots = routine.slots.filter { it.id !in drop })
     }
-    val extra = extensionSlots(c, routine, focus, profile, progress, stretchOn).take(want - inFocus.size)
+    val isGeneralAB = routine.goalId == "general" && inFocus.any { it.id in GENERAL_ROTATING_SLOT_IDS }
+    val abRouteIds = if (isGeneralAB) setOf(
+        "dip", "hspu", "hip-bridge", "rdl-hinge",
+        "anti-extension", "hollow", "hanging-legraise", "floor-legraise",
+        "side-plank", "extension", "calf",
+    ) else emptySet()
+    val abVarIds = if (isGeneralAB) setOf(
+        "pallof-press", "pallof-hold", "plank-shoulder-tap", "plank-arm-leg-reach", "bird-dog",
+    ) else emptySet()
+    val extra = extensionSlots(c, routine, focus, profile, progress, stretchOn)
+        .filter { slot ->
+            !isGeneralAB || (
+                slot.progressionRouteId !in abRouteIds &&
+                    slot.preferredVariationId !in abVarIds &&
+                    c.logicalRoutesOf(slot.preferredVariationId).intersect(abRouteIds).isEmpty()
+                )
+        }
+        .take(want - inFocus.size)
     return routine.copy(slots = routine.slots + extra)
 }
 
