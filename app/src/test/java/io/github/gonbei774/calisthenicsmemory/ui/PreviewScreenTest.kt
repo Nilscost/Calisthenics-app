@@ -283,7 +283,12 @@ class PreviewScreenTest {
         assertTrue(before >= 2)
         rule.onNodeWithTag("cooldown_remove_0").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(before - 1, count())
-        rule.onNodeWithTag("cooldown_stretch_0").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()   // long press removes too
+        // 9.7 D7: hold on cooldown stretch shows video (does NOT remove); minus button removes.
+        rule.onNodeWithTag("cooldown_stretch_0").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); rule.waitForIdle()
+        rule.onNodeWithTag("preview_video_overlay").assertExists()
+        assertEquals(before - 1, count())
+        rule.onNodeWithTag("preview_video_close").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cooldown_remove_0").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(before - 2, count())
         rule.onNodeWithTag("cooldown_add").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
         rule.onNodeWithTag("break_option_stretch-frog").performSemanticsAction(click); rule.waitForIdle()
@@ -348,8 +353,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("level_plus_squat").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rest_pull_plus").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("preview_format_PAIRS").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_core2").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithTag("remove_core2").performScrollTo().performClick(); rule.waitForIdle()
         val level = rule.onNodeWithTag("level_squat").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.toString()
         fun rest() = rule.onNodeWithTag("rest_pull_value").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].joinToString()
         val rest = rest()
@@ -587,11 +591,19 @@ class PreviewScreenTest {
 
     @Test fun longPressRemovesAnExerciseAfterConfirmationAndUndoRestoresIt() {
         show(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_core").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").assertExists()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        // 9.7 D7: hold shows video (does NOT remove); small minus removes directly with Undo.
+        val actions = rule.onNodeWithTag("exercise_core").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        assertTrue(actions.any { it.label == "Move up" })
+        assertTrue(actions.any { it.label == "Move down" })
+        assertTrue(actions.any { it.label == "Remove" })
+        assertTrue(actions.any { it.label == "Show video" })
+        rule.onNodeWithTag("exercise_core").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); rule.waitForIdle()
+        rule.onNodeWithTag("preview_video_overlay").assertExists()
+        rule.onNodeWithTag("exercise_core").assertExists()
+        rule.onNodeWithTag("preview_video_close").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("remove_core").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_core").assertDoesNotExist()
-        rule.onNodeWithTag("edits_reset").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("remove_undo").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_core").assertExists()
     }
 
@@ -599,8 +611,7 @@ class PreviewScreenTest {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(exercisesPerRound = 1,
             betweenSetMode = BetweenSetMode.REST, flow = false, stretchOn = false))
         show(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_pull").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("remove_pull").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("preview_empty").assertExists()
         rule.onNodeWithTag("start_button").assertIsNotEnabled()
         rule.onNodeWithTag("add_empty").performClick(); rule.waitForIdle()
@@ -612,8 +623,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("preview_empty").assertDoesNotExist()
         rule.onNodeWithTag("exercise_add-pushup-knee").assertExists()
         rule.onNodeWithTag("start_button").assertIsEnabled()
-        rule.onNodeWithTag("exercise_add-pushup-knee").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("remove_add-pushup-knee").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("remove_undo").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_add-pushup-knee").assertExists()
         rule.onNodeWithTag("exercise_pull").assertDoesNotExist()
@@ -634,8 +644,8 @@ class PreviewScreenTest {
         }).fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
         assertEquals(2, cards.size)
         val first = cards.first(); val last = cards.last()
-        rule.onNodeWithTag(last).performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        val lastSlot = last.removePrefix("exercise_")
+        rule.onNodeWithTag("remove_$lastSlot").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag(last).assertDoesNotExist()
         rule.onNodeWithTag(first).assertExists()
         visible = false; rule.waitForIdle(); visible = true; rule.waitForIdle()

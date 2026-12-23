@@ -278,6 +278,11 @@
     <string name="preview_applies_to_all">Changes apply to all sets</string>
     <string name="preview_level">Level %1$d of %2$d</string>
     <string name="preview_remove">Remove</string>
+    <string name="preview_move_up">Move up</string>
+    <string name="preview_move_down">Move down</string>
+    <string name="preview_show_video">Show video</string>
+    <string name="preview_drag_reorder">Drag to reorder</string>
+    <string name="preview_video_close">Close video</string>
     <string name="preview_remove_title">Remove %1$s?</string>
     <string name="preview_remove_text">It is taken out of today's workout (every set). Your saved plan is not changed.</string>
     <string name="preview_reset">Undo my changes</string>

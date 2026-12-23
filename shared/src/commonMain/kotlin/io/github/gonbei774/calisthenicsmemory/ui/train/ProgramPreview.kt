@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
@@ -113,6 +114,12 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
     var addAfter by remember { mutableStateOf<Int?>(Int.MIN_VALUE) }   // MIN_VALUE = closed, -1 = at the start, else after that item
     var saveDialog by remember { mutableStateOf(false) }
     var savedNote by remember { mutableStateOf<String?>(null) }
+    var beforeLastRemoval by remember { mutableStateOf<ProgramContent?>(null) }
+    var removedLabel by remember { mutableStateOf<String?>(null) }
+    var previewVideoId by remember { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val dragController = remember(scrollState, scope) { DragReorderController(scrollState, scope) }
     val original = remember { mode.saved?.program ?: mode.base?.let(::programContentOf) }
     LaunchedEffect(content, preparationSeconds, betweenMode) {
         val hasProgramEdit = original != null && content != original
@@ -142,6 +149,17 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
         topBar = { TopAppBar(title = { Text(stringResource(Res.string.preview_title).uppercase(), style = MaterialTheme.typography.headlineMedium) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back)) } }) },
         bottomBar = {
             Column {
+                val undoTarget = beforeLastRemoval
+                if (undoTarget != null) {
+                    Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                            Text(removedLabel ?: stringResource(Res.string.preview_remove), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            AppTextButton(onClick = { content = undoTarget; beforeLastRemoval = null; removedLabel = null }, modifier = Modifier.testTag("program_remove_undo")) {
+                                Text(stringResource(Res.string.preview_undo_remove))
+                            }
+                        }
+                    }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().padding(Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
                     AppOutlinedButton(onClick = { saveDialog = true }, enabled = plan != null, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("save_routine_button")) { Text(stringResource(Res.string.routine_save), textAlign = TextAlign.Center) }
@@ -153,7 +171,8 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
             }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Box(Modifier.padding(pad).fillMaxSize().onSizeChanged { dragController.reportViewportHeight(it.height) }) {
+        Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = Spacing.l, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             // the compact description of the program: name, how many exercises and how long, and what it is
             val minutes = ((plan?.plannedDurationSeconds ?: 0) + 30) / 60
             Text(content.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("program_title"))
@@ -197,17 +216,44 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
             content.items.forEachIndexed { i, item ->
                 val v = data.catalog.variation(item.exerciseId)
                 val name = names[item.exerciseId] ?: item.exerciseId
-                Card(Modifier.fillMaxWidth().testTag("program_item_$i"), shape = MaterialTheme.shapes.large) {
+                val itemKey = "prog_${i}_${item.exerciseId}"
+                val moveItem: (Int, Int) -> Unit = { from, to ->
+                    if (from in content.items.indices && to in content.items.indices && from != to) {
+                        val next = content.items.toMutableList().apply { add(to, removeAt(from)) }
+                        content = content.copy(items = next)
+                    }
+                }
+                val removeItem: () -> Unit = {
+                    beforeLastRemoval = content
+                    removedLabel = name
+                    content = content.copy(items = content.items.filterIndexed { k, _ -> k != i })
+                }
+                Card(
+                    Modifier.fillMaxWidth()
+                        .then(dragController.dragModifier(itemKey, i, content.items.size, moveItem))
+                        .then(dragController.holdToPreviewOrDragModifier(itemKey, i, content.items.size, { previewVideoId = item.exerciseId }, { if (previewVideoId == item.exerciseId) previewVideoId = null }, moveItem))
+                        .previewCardSemantics(
+                            index = i,
+                            count = content.items.size,
+                            onMoveUp = { if (i > 0) moveItem(i, i - 1) },
+                            onMoveDown = { if (i < content.items.size - 1) moveItem(i, i + 1) },
+                            onRemove = removeItem,
+                            onShowVideo = { previewVideoId = item.exerciseId },
+                        )
+                        .testTag("program_item_$i"),
+                    shape = MaterialTheme.shapes.large,
+                ) {
                     Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                            ExerciseThumb(item.exerciseId, name, 56.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                            GripHandle(Modifier.then(dragController.gripDragModifier(itemKey, i, content.items.size, moveItem)).testTag("program_grip_$i"))
+                            ExerciseThumb(item.exerciseId, name, 52.dp)
                             Column(Modifier.weight(1f)) {
                                 Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text)
                                 Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("program_item_name_$i"))
                                 unavailable[item.exerciseId]?.let { Text(stringResource(Res.string.programs_missing_item, name, it.missing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("program_item_unavailable_$i")) }
                             }
-                            IconButton(onClick = { swapIndex = i }, modifier = Modifier.testTag("program_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
-                            IconButton(onClick = { content = content.copy(items = content.items.filterIndexed { k, _ -> k != i }) }, modifier = Modifier.testTag("program_remove_$i")) { Icon(Icons.Filled.Close, stringResource(Res.string.preview_remove)) }
+                            IconButton(onClick = { swapIndex = i }, modifier = Modifier.size(40.dp).testTag("program_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
+                            IconButton(onClick = removeItem, modifier = Modifier.size(40.dp).testTag("program_remove_$i")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_remove)) }
                         }
                         val seconds = item.reps == null
                         val levelFiveTarget = item.levelFiveTarget
@@ -236,6 +282,12 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
                 AddButton({ addAfter = i }, Modifier.align(Alignment.End).testTag("program_add_after_$i"))
             }
             Spacer(Modifier.height(Spacing.l))
+        }
+        PreviewVideoOverlay(
+            variation = previewVideoId?.let { data.catalog.variation(it) },
+            onDismiss = { previewVideoId = null },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         }
     }
 

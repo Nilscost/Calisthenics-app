@@ -12,6 +12,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.layout.RowScope
 import io.github.gonbei774.calisthenicsmemory.ui.icons.filled.Add
@@ -163,25 +165,61 @@ private fun movementTag(v: ExerciseVariation?): StringResource = when (v?.patter
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ExerciseRow(index: Int, e: CircuitEntry, v: ExerciseVariation?, name: String, levels: Int, onStep: (Int) -> Unit, onSwap: () -> Unit, onRemove: () -> Unit, sfx: String = "", onTypeNumber: (() -> Unit)? = null, badge: Int? = null, chain: Pair<Int, Int>? = null, swapKind: SwapKind? = null) {
-    val removeLabel = stringResource(Res.string.preview_remove)
+private fun ExerciseRow(
+    index: Int,
+    count: Int,
+    e: CircuitEntry,
+    v: ExerciseVariation?,
+    name: String,
+    levels: Int,
+    onStep: (Int) -> Unit,
+    onSwap: () -> Unit,
+    onRemove: () -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onPreviewStart: () -> Unit,
+    onPreviewEnd: () -> Unit,
+    dragController: DragReorderController,
+    sfx: String = "",
+    onTypeNumber: (() -> Unit)? = null,
+    badge: Int? = null,
+    chain: Pair<Int, Int>? = null,
+    swapKind: SwapKind? = null,
+) {
     val largeText = LocalDensity.current.fontScale > 1.2f
-    val removeNow by rememberUpdatedState(onRemove)   // the pointer handler outlives recompositions: always call the current slot's callback
-    Card(Modifier.fillMaxWidth().pointerInput(e.slotId) { detectTapGestures(onLongPress = { removeNow() }) }
-        .semantics { onLongClick(label = removeLabel) { onRemove(); true } }.testTag("exercise_${e.slotId}$sfx"), shape = MaterialTheme.shapes.large) {
+    val cardKey = "ex_${e.slotId}$sfx"
+    Card(
+        Modifier.fillMaxWidth()
+            .then(dragController.dragModifier(cardKey, index, count, onMove))
+            .then(dragController.holdToPreviewOrDragModifier(cardKey, index, count, onPreviewStart, onPreviewEnd, onMove))
+            .previewCardSemantics(
+                index = index,
+                count = count,
+                onMoveUp = { if (index > 0) onMove(index, index - 1) },
+                onMoveDown = { if (index < count - 1) onMove(index, index + 1) },
+                onRemove = onRemove,
+                onShowVideo = onPreviewStart,
+            )
+            .testTag("exercise_${e.slotId}$sfx"),
+        shape = MaterialTheme.shapes.large,
+    ) {
         Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                GripHandle(
+                    Modifier.then(dragController.gripDragModifier(cardKey, index, count, onMove))
+                        .testTag("grip_${e.slotId}$sfx"),
+                )
                 if (badge != null) Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AppAccentTheme.colors.accent), contentAlignment = Alignment.Center) {
                     Text(badge.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.background, modifier = Modifier.testTag("round_badge_${e.slotId}$sfx"))
                 }
-                io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(e.variationId, name, 56.dp)
+                io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(e.variationId, name, 52.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stringResource(Res.string.preview_slot_tag, index + 1, stringResource(movementTag(v))), style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text, modifier = Modifier.testTag("slot_tag_${e.slotId}$sfx"))
                     if (!largeText) Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
                     swapKind?.let { Caption(stringResource(swapCaption(it)), Modifier.testTag("swap_kind_${e.slotId}$sfx")) }
                 }
-                if (v != null && v.primaryMuscles.isNotEmpty()) io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 24.dp)
-                IconButton(onClick = onSwap, modifier = Modifier.testTag("swap_${e.slotId}$sfx")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
+                if (v != null && v.primaryMuscles.isNotEmpty() && !largeText) io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 24.dp)
+                IconButton(onClick = onSwap, modifier = Modifier.size(40.dp).testTag("swap_${e.slotId}$sfx")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
+                IconButton(onClick = onRemove, modifier = Modifier.size(40.dp).testTag("remove_${e.slotId}$sfx")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_remove)) }
             }
             // Give long exercise names the card width when system text is enlarged.
             if (largeText) Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
@@ -337,8 +375,11 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
     var swapSlot by remember { mutableStateOf<String?>(null) }
     var coolAdd by remember { mutableStateOf(false) }   // R7.2-T04: the picker for a stretch added to the cool-down
     var coolSwap by remember { mutableStateOf<Int?>(null) }   // R7-T13: the cool-down stretch being swapped
-    var removeSlot by remember { mutableStateOf<String?>(null) }
     var beforeLastRemoval by remember { mutableStateOf<PlanEdits?>(null) }
+    var removedLabel by remember { mutableStateOf<String?>(null) }
+    var previewVideoId by remember { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
+    val dragController = remember(scrollState, scope) { DragReorderController(scrollState, scope) }
     var breakSlot by remember { mutableStateOf<Pair<String, Int?>?>(null) }   // slot and, in the Detailed edit, the one set it is for
     var typeFor by remember { mutableStateOf<Pair<String, Int>?>(null) }      // slot and set of the number being typed
     var addAfter by remember { mutableStateOf<String?>("") }   // "" = closed, null = at the start, else after that slot
@@ -359,6 +400,20 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
         topBar = { TopAppBar(title = { Text(stringResource(Res.string.preview_title).uppercase(), style = MaterialTheme.typography.headlineMedium) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back)) } }) },
         bottomBar = {
             Column {
+                val undoTarget = beforeLastRemoval
+                if (undoTarget != null && result is PlanResult.Ready) {
+                    Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(removedLabel ?: stringResource(Res.string.preview_remove), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            AppTextButton(onClick = { edits = undoTarget; beforeLastRemoval = null; removedLabel = null }, modifier = Modifier.testTag("remove_undo")) {
+                                Text(stringResource(Res.string.preview_undo_remove))
+                            }
+                        }
+                    }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().padding(Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
                     AppOutlinedButton(onClick = { saveDialog = true }, enabled = result is PlanResult.Ready, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("save_routine_button")) { Text(stringResource(Res.string.routine_save), textAlign = TextAlign.Center) }
@@ -372,7 +427,8 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
             }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Box(Modifier.padding(pad).fillMaxSize().onSizeChanged { dragController.reportViewportHeight(it.height) }) {
+        Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = Spacing.l, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             when (val r = result) {
                 is PlanResult.Infeasible -> {
                     if (emptyAfterRemoval) {
@@ -485,10 +541,20 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                     // R7-T10 (O1): under a range rule the numbers are the range, so the stepper steps through the exercises of the chain
                     if (rule.isRange) Text(stringResource(Res.string.rule_range_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("rule_range_note"))
                     // one tile: the same design in the round view and in the full timeline
-                    @Composable fun Tile(i: Int, e: CircuitEntry, st: Int, sfx: String, badge: Int?, typed: Boolean) {
+                    @Composable fun Tile(i: Int, e: CircuitEntry, allEntries: List<CircuitEntry>, st: Int, sfx: String, badge: Int?, typed: Boolean) {
                         val options = if (rule.isRange) mainPathOptions(data.catalog, e.variationId, profile, p.goalId) else emptyList()
                         val idx = options.indexOfFirst { it.id == e.variationId }
-                        ExerciseRow(i, e, data.catalog.variation(e.variationId), names[e.variationId] ?: e.variationId, data.catalog.policyForVariation(e.variationId)?.tiers?.size ?: 5,
+                        val moveEntry: (Int, Int) -> Unit = { from, to ->
+                            val currentIds = allEntries.map { it.slotId }
+                            edits = edits.copy(order = reorderIds(currentIds, from, to))
+                        }
+                        ExerciseRow(
+                            index = i,
+                            count = allEntries.size,
+                            e = e,
+                            v = data.catalog.variation(e.variationId),
+                            name = names[e.variationId] ?: e.variationId,
+                            levels = data.catalog.policyForVariation(e.variationId)?.tiers?.size ?: 5,
                             onStep = { d ->
                                 if (rule.isRange) options.getOrNull(idx + d)?.let { o -> edits = edits.copy(swaps = edits.swaps + (e.slotId to o.id), tierOverrides = edits.tierOverrides - e.slotId, levelFiveTargets = edits.levelFiveTargets - e.slotId, freeTargets = edits.freeTargets.filterKeys { k -> k != e.slotId && !k.endsWith(":" + e.slotId) }) }
                                 else {
@@ -509,10 +575,25 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                                         freeTargets = edits.freeTargets.filterKeys { k -> k != e.slotId && !k.endsWith(":" + e.slotId) }).stampOverride(e.slotId, e.variationId, todayEpochDay())
                                 }
                             },
-                            onSwap = { swapSlot = e.slotId }, onRemove = { removeSlot = e.slotId }, sfx = sfx,
+                            onSwap = { swapSlot = e.slotId },
+                            onRemove = {
+                                beforeLastRemoval = edits
+                                removedLabel = names[e.variationId] ?: e.variationId
+                                edits = edits.copy(
+                                    removed = edits.removed + e.slotId,
+                                    added = edits.added.filter { it.slot.id != e.slotId },
+                                    order = edits.order.filter { it != e.slotId },
+                                )
+                            },
+                            onMove = moveEntry,
+                            onPreviewStart = { previewVideoId = e.variationId },
+                            onPreviewEnd = { if (previewVideoId == e.variationId) previewVideoId = null },
+                            dragController = dragController,
+                            sfx = sfx,
                             onTypeNumber = if (typed) ({ typeFor = e.slotId to st }) else null, badge = badge,
                             chain = if (rule.isRange && idx >= 0) idx to options.size else null,
-                            swapKind = p.swaps.firstOrNull { it.variationId == e.variationId }?.kind)
+                            swapKind = p.swaps.firstOrNull { it.variationId == e.variationId }?.kind,
+                        )
                         BreakRow(e.slotId, p, st, names, onChange = { breakSlot = e.slotId to (if (typed) st else null) }, onRestChange = { restDurations = restDurations + (e.slotId to it) }, onAdd = { addAfter = e.slotId }, sfx = sfx)
                     }
                     // R8.2-T03 (G3): the included warm-up as a block, its items removable
@@ -533,7 +614,8 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                     Text(stringResource(Res.string.preview_all_sets, (estimateBlocksDurationSeconds(p.blocks.filter { it.roundIndex == set }, p.timed, data.progress.sessionPace) + 30) / 60), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("all_sets_header").padding(top = Spacing.xs))
                     Caption(stringResource(Res.string.preview_applies_to_all))
                     AddButton({ addAfter = null }, Modifier.align(Alignment.End).testTag("add_start"))
-                    circuitOf(p, set).forEachIndexed { i, e -> Tile(i, e, set, "", null, false) }
+                    val roundEntries = circuitOf(p, set)
+                    roundEntries.forEachIndexed { i, e -> Tile(i, e, roundEntries, set, "", null, false) }
                     // R7-T13 (D10): the cool-down after the last set: timed minutes with - / +, or stretches that can be swapped
                     // R8.2-T03 (G3): the included conditioning finisher: minutes with - / + and its exercises removable
                     val condBlocks = p.blocks.filter { it.slotId?.startsWith("cond") == true }
@@ -566,22 +648,39 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                             }
                         } else {
                             val ids = cool.mapNotNull { it.variationId }.distinct()
-                            val removeLabel = stringResource(Res.string.preview_remove)
+                            val moveCool: (Int, Int) -> Unit = { from, to ->
+                                val next = reorderIds(ids, from, to)
+                                edits = edits.copy(cooldownStretches = next, cooldownAdded = emptyList(), cooldownRemoved = emptySet())
+                            }
                             ids.forEachIndexed { i, id ->
                                 val secs = cool.filter { it.variationId == id }.sumOf { it.durationSeconds }
                                 val removeThis = { edits = edits.copy(cooldownRemoved = edits.cooldownRemoved + id, cooldownAdded = edits.cooldownAdded - id) }
-                                val removeNow by rememberUpdatedState(removeThis)
-                                // R7.2-T04 (F5): a long press removes the stretch; the visible x does the same
-                                Card(Modifier.fillMaxWidth().pointerInput(id) { detectTapGestures(onLongPress = { removeNow() }) }
-                                    .semantics { onLongClick(label = removeLabel) { removeThis(); true } }.testTag("cooldown_stretch_$i"), shape = MaterialTheme.shapes.large) {
-                                    Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                                val coolKey = "cool_$id"
+                                // 9.7 D7: hold shows the video, hold+drag or grip handle reorders, minus removes.
+                                Card(
+                                    Modifier.fillMaxWidth()
+                                        .then(dragController.dragModifier(coolKey, i, ids.size, moveCool))
+                                        .then(dragController.holdToPreviewOrDragModifier(coolKey, i, ids.size, { previewVideoId = id }, { if (previewVideoId == id) previewVideoId = null }, moveCool))
+                                        .previewCardSemantics(
+                                            index = i,
+                                            count = ids.size,
+                                            onMoveUp = { if (i > 0) moveCool(i, i - 1) },
+                                            onMoveDown = { if (i < ids.size - 1) moveCool(i, i + 1) },
+                                            onRemove = removeThis,
+                                            onShowVideo = { previewVideoId = id },
+                                        )
+                                        .testTag("cooldown_stretch_$i"),
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                                        GripHandle(Modifier.then(dragController.gripDragModifier(coolKey, i, ids.size, moveCool)).testTag("cooldown_grip_$i"))
                                         io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(id, names[id] ?: id, 44.dp)
                                         Column(Modifier.weight(1f)) {
                                             Text(names[id] ?: id, style = MaterialTheme.typography.titleMedium)
                                             Text(formatClock(secs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                                         }
-                                        IconButton(onClick = { coolSwap = i }, modifier = Modifier.testTag("cooldown_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, names[id] ?: id)) }
-                                        IconButton(onClick = removeThis, modifier = Modifier.testTag("cooldown_remove_$i")) { Icon(Icons.Filled.Close, stringResource(Res.string.preview_cooldown_remove, names[id] ?: id)) }
+                                        IconButton(onClick = { coolSwap = i }, modifier = Modifier.size(40.dp).testTag("cooldown_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, names[id] ?: id)) }
+                                        IconButton(onClick = removeThis, modifier = Modifier.size(40.dp).testTag("cooldown_remove_$i")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_cooldown_remove, names[id] ?: id)) }
                                     }
                                 }
                             }
@@ -600,11 +699,18 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                         Caption(stringResource(Res.string.preview_detailed_caption))
                         for (st in 1..p.rounds) {
                             Caption(stringResource(Res.string.preview_set, st), Modifier.padding(top = Spacing.s).testTag("set_header_$st"))
-                            circuitOf(p, st).forEachIndexed { i, e -> Tile(i, e, st, "_s$st", st, true) }
+                            val stEntries = circuitOf(p, st)
+                            stEntries.forEachIndexed { i, e -> Tile(i, e, stEntries, st, "_s$st", st, true) }
                         }
                     }
                 }
             }
+        }
+        PreviewVideoOverlay(
+            variation = previewVideoId?.let { data.catalog.variation(it) },
+            onDismiss = { previewVideoId = null },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         }
     }
 
@@ -658,15 +764,6 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                 }
                 swapSlot = null
             },
-        )
-    }
-    removeSlot?.let { id ->
-        val nm = (result as? PlanResult.Ready)?.plan?.let { pl -> circuitOf(pl).firstOrNull { it.slotId == id }?.variationId }?.let { names[it] } ?: id
-        AlertDialog(
-            onDismissRequest = { removeSlot = null },
-            title = { Text(stringResource(Res.string.preview_remove_title, nm)) }, text = { Text(stringResource(Res.string.preview_remove_text)) },
-            confirmButton = { AppTextButton(onClick = { beforeLastRemoval = edits; edits = edits.copy(removed = edits.removed + id, added = edits.added.filter { it.slot.id != id }); removeSlot = null }, modifier = Modifier.testTag("remove_confirm")) { Text(stringResource(Res.string.preview_remove)) } },
-            dismissButton = { AppTextButton(onClick = { removeSlot = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
     coolSwap?.let { idx ->
