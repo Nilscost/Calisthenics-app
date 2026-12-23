@@ -142,15 +142,19 @@ fun withExerciseCount(c: Catalog, routine: Routine, focus: Set<StrengthFocus>, c
     val abVarIds = if (isGeneralAB) setOf(
         "pallof-press", "pallof-hold", "plank-shoulder-tap", "plank-arm-leg-reach", "bird-dog",
     ) else emptySet()
-    val extra = extensionSlots(c, routine, focus, profile, progress, stretchOn)
-        .filter { slot ->
-            !isGeneralAB || (
-                slot.progressionRouteId !in abRouteIds &&
-                    slot.preferredVariationId !in abVarIds &&
-                    c.logicalRoutesOf(slot.preferredVariationId).intersect(abRouteIds).isEmpty()
-                )
+    val allExtras = extensionSlots(c, routine, focus, profile, progress, stretchOn)
+    val extra = if (!isGeneralAB) {
+        allExtras.take(want - inFocus.size)
+    } else {
+        // Prefer fillers that don't overlap an active A/B rotating pair; only use A/B routes when no other filler exists
+        // so requested counts (e.g. 9 on no-bar / travel or 10 in Preview) are still honoured.
+        val (nonAb, ab) = allExtras.partition { slot ->
+            slot.progressionRouteId !in abRouteIds &&
+                slot.preferredVariationId !in abVarIds &&
+                c.logicalRoutesOf(slot.preferredVariationId).intersect(abRouteIds).isEmpty()
         }
-        .take(want - inFocus.size)
+        (nonAb + ab).take(want - inFocus.size)
+    }
     return routine.copy(slots = routine.slots + extra)
 }
 

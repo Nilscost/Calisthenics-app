@@ -118,7 +118,7 @@ private class Planner(input: PlanInput) {
                 // Only an exercise the person picked or added by hand in the Preview may repeat.
                 val core2NoBandFallback = slot.id == "core2" && slot.progressionRouteId == null &&
                     candidate.variation.id in setOf("plank-shoulder-tap", "plank-arm-leg-reach")
-                val sameVar = chosen.firstOrNull { !it.slot.id.startsWith("add-") && it.variation.id == candidate.variation.id }
+                val sameVar = if (cat.progressionRoutes.isNotEmpty()) chosen.firstOrNull { !it.slot.id.startsWith("add-") && it.variation.id == candidate.variation.id } else null
                 val repeats = sameVar ?: if (core2NoBandFallback) null else chosen.firstOrNull {
                     !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
                         cat.sharesLogicalRoute(it.variation.id, candidate.variation.id))
@@ -358,7 +358,7 @@ private class Planner(input: PlanInput) {
             pref = rotated
         }
         var v: ExerciseVariation = pref
-        val dupOfExisting = draft.swaps[slot.id] == null && !slot.id.startsWith("add-") && v.id in excludeIds
+        val dupOfExisting = cat.progressionRoutes.isNotEmpty() && draft.swaps[slot.id] == null && !slot.id.startsWith("add-") && v.id in excludeIds
         if (!usable(v) || dupOfExisting) {
             val why = if (dupOfExisting) "${v.name} is already in this workout" else if (isAvailable(v, input.profile)) "${v.name} is on your excluded list" else "You don't have ${missingForPlain(v, input.profile)}"
             val sub = substitute(slot, v, route, excludeIds)

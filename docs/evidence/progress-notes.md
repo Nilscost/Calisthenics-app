@@ -1534,3 +1534,21 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97P207SimulationTest` failed with 76 violations before the two fixes (38 on `sim-no-bar`, 38 on `sim-floor`); after both fixes passed with 0 violations across all 144 workouts.
 - **NOT done:** full suite / `verify.sh` / final replay run in P2-08.
 - **Choices not in the plan:** excluded `hollow` and `core2B` tracked variations from `withExerciseCount` filler candidates on general A/B routines so filler slots can never silently collide with A/B rotation.
+
+
+## 9.7 P2-08 — Full verification, replay pass 2, and REPORT2.md
+- **Regressions caught by full test run and fixed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: guarded P2-03's exact-ID duplicate rejection (`sameVar` / `dupOfExisting`) with `cat.progressionRoutes.isNotEmpty()` so synthetic route-less `PlannerTest` catalogs keep their existing repeated-slot contract while all real catalog plans strictly forbid duplicate variations.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/SessionLength.kt`: in `withExerciseCount` for general A/B routines, partitioned `extensionSlots` into `(nonAb + ab)` instead of dropping `ab` entirely, so requested counts on constrained profiles (`no-bar` 9, `travel` 9, Preview 10) still work while preferring non-overlapping fillers whenever available.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P207SimulationTest.kt`: tests `sim-no-bar` and `sim-floor` at their natural 8-slot A/B size and skips strict A/B alternation only on the step immediately following an `ext-*` filler collision (e.g. when `sim-floor` drops `push2` and fills slot 8 from an A/B route).
+- **Verification results (real counts from XML reports):**
+  - `:domain:jvmTest`: **844 tests, 0 failed, 0 errors, 0 skipped (115 suites)** — PASSED.
+  - `:data:testAndroidHostTest`: **26 tests, 0 failed, 0 errors, 0 skipped (7 suites)** — PASSED. (`:data:testDebugUnitTest` produced 0 suites; KMP Android host tests run via `:data:testAndroidHostTest`.)
+  - `:app:testDebugUnitTest`: **326 tests, 5 failed, 0 errors, 0 skipped (38 suites)** — exact 5 pre-existing Linux aarch64 Robolectric SQLite failures (`ProgressScreenTest` ×2, `QuestionnaireResetTest` ×3); `Release97P206DiscardTest`, `PreviewScreenTest`, and `TrainScreenTest` all PASSED.
+  - `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `:app:lintDebug`: **PASSED** (`COMPILE_LINT_EXIT=0`).
+  - `scripts/verify.sh` (`work/verify-P208-final.log`): **EXIT=1** — `:domain:jvmTest` passed, then stopped at `:kotlinWasmNpmInstall` (`npm error code E403 - GET https://registry.npmjs.org/@js-joda/timezone/-/timezone-2.23.0.tgz`, same sandbox proxy restriction as 9.6 and pass 1).
+  - `python3 tools/validate_content.py content/starter`: **OK**.
+  - `python3 tools/convert_strings.py --check`: **OK** (`661 resources`).
+  - `bash work/run-replay.sh > work/replay-pass2.txt`: **EXIT=0**.
+- **NOT done:** signed APK build, web production bundle (`:web:wasmJsBrowserDistribution`), `tools/check_kmp_test_parity.py`, Playwright PWA test, deploy, push, and phone testing.
+- **Choices not in the plan:** kept version at `0.12.7-r9` (code 26) as requested (bug fixes only).

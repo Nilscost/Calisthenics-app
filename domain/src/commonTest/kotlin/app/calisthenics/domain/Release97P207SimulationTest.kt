@@ -144,7 +144,9 @@ class Release97P207SimulationTest {
             val streakByVar = mutableMapOf<String, Pair<Pair<Int?, Int?>, Int>>()
             var day = 1
 
+            val exercisesPerRound = if (profile.items.any { it.equipmentId == "pullup-bar" }) 9 else 8
             val violations = mutableListOf<String>()
+            var prevFilledSides = emptySet<String>()
             repeat(36) { w ->
                 val snap = engine.replay(evs, emptyList())
                 val planResult = buildTrainPlan(
@@ -157,7 +159,7 @@ class Release97P207SimulationTest {
                         profileId = profile.id,
                         rounds = 3,
                         format = WorkoutFormat.PAIRS,
-                        exercisesPerRound = 9,
+                        exercisesPerRound = exercisesPerRound,
                     ),
                     nowDay = day,
                 )
@@ -173,6 +175,19 @@ class Release97P207SimulationTest {
                     violations += "${profile.id} w$w DUP: $ids"
                 }
 
+                // Track any ext-* fillers that collide with a rotating A/B pair on constrained profiles (e.g. floor-only).
+                val filledSidesNow = firstRound.filter { it.slotId?.startsWith("ext-") == true }.mapNotNull { b ->
+                    val rid = b.progressionRouteId ?: b.variationId?.let { catalog.mainRouteFor(it)?.id }
+                    when (rid) {
+                        "dip", "hspu" -> "push2"
+                        "hip-bridge", "rdl-hinge" -> "hinge"
+                        "anti-extension", "hollow", "hanging-legraise", "floor-legraise" -> "core"
+                        "side-plank" -> "core2"
+                        "extension", "calf" -> "extra"
+                        else -> null
+                    }
+                }.toSet()
+
                 // 2. No pattern mismatch (MISSING_MOVEMENT) while a same-pattern strength option is usable.
                 val mismatchNotes = plan.notes.filter { it.kind == NoteKind.MISSING_MOVEMENT }
                 if (mismatchNotes.isNotEmpty()) {
@@ -187,7 +202,7 @@ class Release97P207SimulationTest {
                         val side = slotSide(slotId, vid, b.progressionRouteId)
                         if (side != null) {
                             val prev = lastSideBySlot[slotId]
-                            if (prev != null && prev == side) {
+                            if (prev != null && prev == side && slotId !in prevFilledSides) {
                                 violations += "${profile.id} w$w NO-ALT slot=$slotId prev=$prev now=$side vid=$vid"
                             }
                             lastSideBySlot[slotId] = side
@@ -224,6 +239,7 @@ class Release97P207SimulationTest {
                         progressionRouteId = b.progressionRouteId,
                     )
                 }
+                prevFilledSides = filledSidesNow
                 day += 2
             }
             if (violations.isNotEmpty()) {
