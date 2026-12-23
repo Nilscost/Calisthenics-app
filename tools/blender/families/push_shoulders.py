@@ -211,24 +211,14 @@ def planche_adv_tuck():
     return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
 
 
-def _dip(pz, px, p1, legs, wz=1.05, wx=0.0, lean_p=3):
-    bars = [dict(kind="rod", a=[-0.20, 0.25, 1.0], b=[0.20, 0.25, 1.0], r=0.017),
-            dict(kind="rod", a=[-0.20, -0.25, 1.0], b=[0.20, -0.25, 1.0], r=0.017)]
-    return base_pose(pelvis=[px, 0.0, pz], p1=p1, p2=p1 + lean_p, hp=0,
-                     **both(wrist=[wx, 0.25, wz], elbow=[-1, 0.2, 0.0], hand=[1, 0, 0], palm=[0, 0, -1],
-                            grip=0.9, knee=[1, 0, 0], ankle_rel=legs, foot=[1, 0, 0])), bars
-
-
 def dip_support_hold():
-    a, bars = _dip(1.15, 0.0, 2, [0.03, 0.07, -0.84])
-    b, _ = _dip(1.13, 0.0, 2, [0.03, 0.07, -0.84])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=bars)
+    from families.dip_planche import _parallel_variant
+    return _parallel_variant('hold')
 
 
 def dip_negative():
-    a, bars = _dip(1.15, 0.0, 2, [0.03, 0.07, -0.84])
-    b, _ = _dip(0.85, 0.0, 12, [0.30, 0.07, -0.60])
-    return dict(seconds=4.0, keys=rep(a, b, down_end=0.80), cam_az=30, cam_el=10, props=bars)
+    from families.dip_planche import _parallel_variant
+    return _parallel_variant('negative')
 
 
 def _pike(px, pz, p, ankle=(-0.9, 0.10, 0.08), wx=0.05, wy=0.20):

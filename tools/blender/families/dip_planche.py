@@ -57,48 +57,57 @@ def dip_bench_straight_leg(): return _bench_dip()
 def dip_bench_feet_elevated(): return _bench_dip(elevated=True)
 
 
-def dip_feet_supported():
-    bars=_bars()
-    box=dict(kind='box',center=[.70,0,.27],size=[.55,.9,.54])
-    def key(t):
-        pz=1.14-.27*t;lean=3+9*t
-        k=_bar_dip(pz,px=-.02*t,p1=lean,p2=lean,wx=0.0,
-                   ankle_rel=[.78,.02,-.90],knee=(1,0,0))
-        # Feet rest 8 cm above the box surface while the arms still carry the load.
-        hipx=k['pelvis'][0]
-        k['ankle_l']=[.55,.10,.62];k['ankle_r']=[.55,-.10,.62]
-        k.pop('ankle_l_rel',None);k.pop('ankle_r_rel',None)
+def _parallel_variant(mode):
+    # The same upper-arm depth cap for support, assisted reps and eccentric work.
+    z = .92 if mode in ('jump','negative') else 1.
+    props = _bars(z)
+    if mode == 'feet':
+        props.append(dict(kind='box',center=[.69,0,.22],size=[.48,.65,.44]))
+
+    def key(d):
+        lean = 9+15*d
+        t = math.radians(lean)
+        sx = .04+.248*d
+        sz = z+.05+math.sqrt((.565-.165*d)**2-sx*sx)
+        px, pz = sx-.47*math.sin(t), sz-.47*math.cos(t)
+        k = _bar_dip(pz,px,lean,lean,wx=0,wz=z+.05,ankle_rel=[.03,.02,-.866])
+        if mode != 'hold':
+            # Legs finish extending before the toes leave the floor.
+            ankle = [.55,.1,.52] if mode == 'feet' else [.015,.1,max(.08,pz-.887)]
+            for side in 'lr':
+                del k['ankle_'+side+'_rel']
+            k.update(**both(ankle=ankle))
         return k
-    keys=dense(key,[(0,{'t':0}),(1,{'t':1})],48)
-    return dict(seconds=3.2,keys=keys,cam_az=28,cam_el=12,props=bars+[box])
+
+    if mode == 'negative':
+        phases = [(0,0),(.05,0),(.85,1),(.91,1),(.99,0)]
+    elif mode == 'jump':
+        phases = [(0,1),(.09,1),(.23,0),(.38,0),(.94,1)]
+    elif mode == 'hold':
+        phases = [(0,0),(.5,.004)]
+    else:
+        phases = [(0,0),(.09,0),(.48,1),(.57,1),(.96,0)]
+    seconds = dict(negative=6.25,jump=3.6,hold=3,feet=3.2)[mode]
+    return dict(seconds=seconds, keys=dense(key,[(t,dict(d=d)) for t,d in phases],round(seconds*24)),
+                cam_az=26,cam_el=8,props=props)
+
+
+def dip_feet_supported():
+    return _parallel_variant('feet')
 
 
 def dip_jumping():
-    bars=_bars()
-    def key(t):
-        # Begin in a floor-supported crouch, push up between the bars, then land softly.
-        if t<.30:
-            u=t/.30;pz=.88+.27*u;az=.08+.24*u;ax=-.20+.30*u;pitch=12-7*u
-        elif t<.68:
-            u=(t-.30)/.38;pz=1.15-.28*u;az=.32-.08*u;ax=.10+.08*u;pitch=5+8*u
-        else:
-            u=(1-t)/.32;pz=.88+.27*u;az=.08+.24*u;ax=-.20+.30*u;pitch=12-7*u
-        p=_bar_dip(pz,p1=pitch,p2=pitch,wx=0.0,ankle_rel=[.1,.02,-.7],knee=(1,0,0))
-        p['ankle_l']=[ax,.10,az];p['ankle_r']=[ax,-.10,az]
-        p.pop('ankle_l_rel',None);p.pop('ankle_r_rel',None)
-        return p
-    keys=dense(key,[(0,{'t':0}),(1,{'t':1})],48)
-    return dict(seconds=3.0,keys=keys,cam_az=28,cam_el=12,props=bars)
+    return _parallel_variant('jump')
 
 
 def dip_straight_bar():
-    bar=[dict(kind='bar',z=1.05,half=.65,r=.017,x=0)]
-    def k(pz,p1,legs):
-        return base_pose(pelvis=[0,0,pz],p1=p1,p2=p1,hp=0,
-          **both(wrist=[-.08,.25,1.05],elbow=[-1,.2,0],hand=[1,0,0],palm=[0,0,-1],grip=.9,
-                 ankle_rel=list(legs),knee=[1,0,0],foot=[1,0,0]))
-    top=k(1.10,43,[.40,.02,-.72]);bottom=k(.72,25,[.40,.02,-.45])
-    return dict(seconds=3,keys=rep(top,bottom),cam_az=28,cam_el=12,props=bar)
+    def key(lean,x,z):
+        t = math.radians(lean)
+        return base_pose(pelvis=[x-.47*math.sin(t),0,z-.47*math.cos(t)],p1=lean,p2=lean,hp=-10,
+            **both(wrist=[-.045,.26,1.10],elbow=[-1,.32,.1],hand=[1,0,0],palm=[0,0,-1],grip=.95,
+                   ankle_rel=[-.34,.02,-.59],knee=[1,0,0],foot=[.5,0,-1]))
+    keys = dense(key,rep(dict(lean=24,x=.045,z=1.656),dict(lean=40,x=.07,z=1.305)),72)
+    return dict(seconds=3,keys=keys,cam_az=22,cam_el=9,props=[dict(kind='bar',z=1.05,half=.65,r=.017)])
 
 
 def dip_l_sit():
