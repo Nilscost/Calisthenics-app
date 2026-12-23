@@ -1680,3 +1680,10 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 
 
 
+
+## Release 9.7 Pass 5 — preview drag with real touch input (2026-12-23)
+- **P5-01 (`d137f9893`):** Fixed `DragReorderController` in `PreviewGestures.kt` (viewport-relative `LayoutCoordinates` instead of card-local `change.position.y`; single continuous edge auto-scroll coroutine; content-space offset keeping card pinned under finger during scroll and swaps; real neighbour height/stride checks including break rows; synchronous multi-swap safety). Wrapped draggable lists with stable `key(...)` in `PreviewScreen.kt` (round 1, cooldown, timeline) and token keys in `ProgramPreview.kt` (handles duplicate items such as `army-prt`). Failing test `PreviewDragTouchTest.draggingInMiddleOfScreenDoesNotScroll` failed before fix (`1890.0 -> 1854.0`) and passed after fix.
+- **P5-02 (`6c3111ed9`):** Added 11 real-touch Compose tests in `PreviewDragTouchTest` covering hold overlay, drag down/up past two cards (and started plan order), immediate grip drag, quick swipe scrolling, middle-screen no-scroll, continuous bottom/top edge auto-scroll, Pairs partners following visible order, and `ProgramPreview` hold + drag/grip. Added direction-aware gating for edge auto-scroll so dragging down from near the top edge (or up from near the bottom) never scrolls against the finger. Renamed `PreviewScreenTest.longPressRemovesAnExerciseAfterConfirmationAndUndoRestoresIt` to `holdShowsVideoAndMinusRemovesExerciseWithUndo` and updated `config/app-test-baseline.txt`.
+- **P5-03:** Updated `STATUS.md`; full domain/data/app test run, content validation, string check, and `work/REPORT5.md` recorded after commit.
+- **Choices not in the plan:** Gated edge auto-scroll by drag direction (`viewportY <= dragStartFingerViewportY` for top, `>=` for bottom); used token keys in `ProgramPreview.kt` so duplicate `exerciseId` items in `army-prt` never collide.
+- **NOT done:** Signed APK build, web deploy, `git push`, Wasm/npm tests (proxy restriction), `QuestionnaireResetTest` x3 on Linux aarch64, and physical phone verification.
