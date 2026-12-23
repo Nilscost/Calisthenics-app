@@ -108,31 +108,47 @@ def bridge_wall_walkdown():
 
 # --- lying face down: superman, arch, reverse hyperextension ------------------
 
+def _arch(style):
+    # Rotate around the pelvis, not the wrists or feet. Only rocks pitch
+    # the whole arc; holds breathe at the top before settling back down.
+    def pose(lift, rock):
+        k = base_pose(pelvis=[0, 0, .115], p1=90-7*lift-rock,
+                      p2=90-14*lift-rock, hp=0, **FLAT_PALM)
+        leg = math.radians(8*lift-rock-2)
+        for side, sign in (('l', 1), ('r', -1)):
+            del k['ankle_'+side]
+            k['ankle_'+side+'_rel'] = [-.8699*math.cos(leg), 0, .8699*math.sin(leg)]
+            k['foot_'+side] = [-1, 0, math.tan(leg)]
+            k['knee_'+side] = [0, 0, -1]
+            dy = .32 if style == 'y' else .065
+            dz = -.075 + .075*lift + .009*rock
+            dx = math.sqrt(.5699**2-dy**2-dz**2)
+            if style == 'sides':
+                dx = -dx
+            k['wrist_'+side+'_rel'] = [dx, sign*dy, dz]
+            k['elbow_'+side] = [0, 0, 1]
+            k['hand_'+side] = [dx, sign*dy, .015*rock]
+        return k
+
+    if style == 'rock':
+        phases = [(0, 1, -4), (.5, 1, 4)]
+    else:
+        phases = [(0, 1, 0), (.18, .96, 0), (.37, 1, 0),
+                  (.61, 0, 0), (.73, 0, 0)]
+    keys = dense(pose, [(t, dict(lift=l, rock=r)) for t, l, r in phases], 96)
+    return dict(seconds=4., keys=keys, cam_az=18, cam_el=16 if style == 'y' else 9, props=[])
+
+
 def superman_hold():
-    # Face down, arms straight forward together, legs straight; a small lift of chest and legs.
-    arms = _overhead(1.00, 0.08, 0.12)
-    legs = _prone_legs(0.14, x=-0.895)
-    a = base_pose(pelvis=[0.0, 0, 0.13], p1=90, p2=90, hp=-10, **arms, **legs)
-    b = base_pose(pelvis=[0.0, 0, 0.16], p1=90, p2=90, hp=-10, **arms, **legs)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=35, cam_el=20, props=[])
+    return _arch('sides')
 
 
 def arch_hold_y():
-    # Face down, arms wide in a Y overhead, chest and legs lifted higher than the superman; long neck.
-    arms = _overhead(0.90, 0.38, 0.12)
-    legs = _prone_legs(0.20)
-    a = base_pose(pelvis=[0.0, 0, 0.15], p1=90, p2=84, hp=-30, **arms, **legs)
-    b = base_pose(pelvis=[0.0, 0, 0.17], p1=90, p2=84, hp=-30, **arms, **legs)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=35, cam_el=20, props=[])
+    return _arch('y')
 
 
 def arch_rocks():
-    # Arch position with arms together overhead; the body rocks forward and back a few centimetres.
-    arms = _overhead(0.95, 0.10, 0.12)
-    legs = _prone_legs(0.18, x=-0.86)
-    a = base_pose(pelvis=[0.04, 0, 0.15], p1=90, p2=80, hp=-15, **arms, **legs)
-    b = base_pose(pelvis=[-0.05, 0, 0.15], p1=90, p2=80, hp=-15, **arms, **legs)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=20, props=[])
+    return _arch('rock')
 
 
 def reverse_hyperextension():
