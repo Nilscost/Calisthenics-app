@@ -1583,3 +1583,16 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97P207SimulationTest` passed (2/2, 0 violations across all 5 starts × 36 workouts = 180 workouts).
 - **NOT done:** full domain/data/app suite on final commit, content validation, string check, `replay-pass3.txt`, and `work/REPORT3.md` (P3-03).
 - **Choices not in the plan:** holds previously had no cap when raising `topTarget`; added `MAX_HOLD_TOP_SECONDS = 90` in `ProgressionEngine.kt` so raised level-5 holds stop at 90 s (matching P3-02).
+
+
+## 9.7 P3-03 — Full verification, replay pass 3, and REPORT3.md
+- **Verification on final code commit `61e51e370` (real counts from XML reports):**
+  - `:domain:jvmTest`: **854 tests, 0 failed, 0 errors, 0 skipped (116 suites)** — PASSED.
+  - `:data:testAndroidHostTest`: **26 tests, 0 failed, 0 errors, 0 skipped (7 suites)** — PASSED.
+  - `:app:testDebugUnitTest`: **326 tests, 3 failed, 0 errors, 0 skipped (38 suites)** — only `QuestionnaireResetTest` ×3 failed with `The Robolectric native runtime is not supported on Linux (aarch64)`. (`ProgressScreenTest` passed 36/36 on this run.)
+  - `python3 tools/validate_content.py content/starter`: **OK**.
+  - `python3 tools/convert_strings.py --check`: **OK** (`661 resources`).
+  - `bash work/run-replay.sh > work/replay-pass3.txt`: **EXIT=0**.
+- **Replay diff (`work/replay-pass2.txt` vs `work/replay-pass3.txt`):** zero behavioral differences (only two leading `Picked up JAVA_TOOL_OPTIONS` lines absent in `replay-pass3.txt`).
+- **Report:** wrote `work/REPORT3.md` (git-ignored).
+- **NOT done:** `scripts/verify.sh` / Wasm npm tests (proxy E403), `QuestionnaireResetTest` ×3 (Linux aarch64 Robolectric), signed APK, web deploy, push, and phone testing.
