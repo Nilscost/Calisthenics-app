@@ -1471,3 +1471,13 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97P201EasierCleanTest` failed before the fix (5/6 failed); after fix `:domain:jvmTest` passed (`828 tests, 0 failed`). Owner replay confirms: `glute-bridge` `tier=5, achieved=[5]`, `pushup-uneven` `tier=5, achieved=[1, 2, 3, 4]`, `inverted-row` `tier=2, achieved=[1], reduced=null` (`L2 target=6 reps`).
 - **NOT done:** full `verify.sh` / final replay diff deferred to P2-08.
 - **Choices not in the plan:** tracked `cleanAtTier` and `lastOutcomeAtTier` as local replay state (no model/serialization changes needed).
+
+
+## 9.7 P2-02 — Substitutes: no mobility/stretch/Pilates-flow while strength fallbacks exist
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: added `isMobilityStretchOrPilatesFlow(v)` and updated `substitute()` order to: (1) next usable step or same-rung alternate of the route (keeping `FLOOR_BACK_WORK` for pull without pull equipment), (2) latest mastered main-path exercise before `original` (usable, not mobility/stretch/Pilates-flow), (3) same-pattern strength exercise (preferring `hollow-*` family for `CORE_ANTI_EXTENSION`), (4) anything else with `MISSING_MOVEMENT` note.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: added `isPastOnMainRoute` so `topTarget` rises for a mastered main-path exercise trained while the route has moved past it (fallback when the next step needs missing equipment).
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P202SubstitutesTest.kt`: tests `body-saw` without sliders stays on mastered `plank-long-lever` and raises target 45s -> 50s, without mastered plank uses `hollow-*` family instead of `pilates-*`, and general workout without sliders never substitutes `pilates-*`.
+- **Tests:** `Release97P202SubstitutesTest` failed before fix (`v-up-straddle` instead of `plank-long-lever`); after fix + `FLOOR_BACK_WORK` fix for `prehab-shoulder` prones, `Release97P202SubstitutesTest` and `FirstWorkoutAnswersTest` both passed (and full `:domain:jvmTest` passed 829/831 prior to those 2 fixes; full suite will rerun in P2-08).
+- **NOT done:** phone check / full `verify.sh` deferred to P2-08.
+- **Choices not in the plan:** excluded `prehab-*` from `strengthPool` while letting `floorBackWork` search `allPool` so the curated owner-approved `FLOOR_BACK_WORK` list (`prone-*-raise`) remains intact for pull slots with no equipment.

@@ -1021,8 +1021,10 @@ class ProgressionEngine(private val catalog: Catalog) {
             }
             return achieved
         }
-        // W2 (owner): the top of a route (level 5 earned, no next exercise): keep raising the target after each qualifying streak (+1 rep, +5 s for holds); the planner also keeps alternating same-rung variations.
-        if (p0.tier == 5 && 5 in p0.achievedTiers && !routeHasNext(p0.variationId, routeId) && catalog.variation(p0.variationId)?.isLoaded() != true && gateWouldPass(pol, p0, day, days)) {
+        // W2 (owner): the top of a route (level 5 earned, no next exercise), or a mastered exercise trained while the route moved past it (fallback):
+        // keep raising the target after each qualifying streak (+1 rep, +5 s for holds).
+        val raiseTop = !routeHasNext(p0.variationId, routeId) || isPastOnMainRoute(p0.variationId, active[p0.familyId], routeId)
+        if (p0.tier == 5 && 5 in p0.achievedTiers && raiseTop && catalog.variation(p0.variationId)?.isLoaded() != true && gateWouldPass(pol, p0, day, days)) {
             val five = pol.tier(5).target
             val current = p0.topTarget ?: five.value
             val raised = current + if (five.type == app.calisthenics.domain.model.TargetType.HOLD_SECONDS) 5 else 1
@@ -1045,6 +1047,15 @@ class ProgressionEngine(private val catalog: Catalog) {
             return at >= 0 && at + 1 < route.mainPath.size
         }
         return policy(vid)?.progressionSuccessors()?.isNotEmpty() == true
+    }
+
+    /** 9.7 P2-02: true when [vid] is on [routeId]'s mainPath and [activeVid] has already moved past it (fallback to mastered step). */
+    private fun isPastOnMainRoute(vid: String, activeVid: String?, routeId: String?): Boolean {
+        if (activeVid == null || activeVid == vid) return false
+        val route = selectedRoute(vid, routeId) ?: return false
+        val myIdx = route.mainPath.indexOf(vid)
+        val actIdx = route.mainPath.indexOf(activeVid)
+        return myIdx >= 0 && actIdx > myIdx
     }
 
     private fun gateWouldPass(pol: ProgressionPolicy, p: VariationProgress, day: Int, days: List<Int> = p.streakDays): Boolean {
@@ -1138,8 +1149,9 @@ class ProgressionEngine(private val catalog: Catalog) {
             }
             return achieved
         }
-        // Top of route (L5 already achieved, no next exercise): keep climbing +1 rep
-        if (!routeHasNext(p0.variationId, routeId) && catalog.variation(p0.variationId)?.isLoaded() != true) {
+        // Top of route (L5 already achieved, no next exercise) or mastered main-path fallback: keep climbing +1 rep
+        val raiseTop = !routeHasNext(p0.variationId, routeId) || isPastOnMainRoute(p0.variationId, active[p0.familyId], routeId)
+        if (raiseTop && catalog.variation(p0.variationId)?.isLoaded() != true) {
             val raised = curTarget + 1
             val cap = pol.maxRepsPerSet
             if (raised <= 999 && (cap == null || raised <= cap)) {

@@ -460,6 +460,12 @@ private class Planner(input: PlanInput) {
     private fun floorBackWork(pool: List<ExerciseVariation>): ExerciseVariation? =
         FLOOR_BACK_WORK.firstNotNullOfOrNull { id -> pool.firstOrNull { it.id == id && it.equipmentAlternatives.any { set -> set.needs.isEmpty() } } }
 
+    private fun isMobilityStretchOrPilatesFlow(v: ExerciseVariation): Boolean =
+        v.kind == Kind.MOBILITY || v.kind == Kind.STRETCH ||
+            v.familyId == "pilates" || v.id.startsWith("pilates-") ||
+            v.familyId.startsWith("prehab-") ||
+            Pattern.STRETCH in v.patterns || Pattern.MOBILITY in v.patterns
+
     private fun substitute(slot: RoutineSlot, original: ExerciseVariation, route: ProgressionRoute?): Sub? {
         val floor = route?.let { routeFloor(it) } ?: -1
         fun belowFloor(c: ExerciseVariation): Boolean {
@@ -467,7 +473,12 @@ private class Planner(input: PlanInput) {
             val idx = cat.routeAnchorFor(c.id, route)?.let { route.mainPath.indexOf(it) } ?: return false
             return idx in 0 until floor
         }
-        val pool = cat.variations.filter { !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id && cat.policyFor(it) != null && !belowFloor(it) && app.calisthenics.domain.goals.Goals.unmet(cat, it.id, input.progress).isEmpty() }
+        val allPool = cat.variations.filter {
+            !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id &&
+                cat.policyFor(it) != null && app.calisthenics.domain.goals.Goals.unmet(cat, it.id, input.progress).isEmpty()
+        }
+        val strengthPool = allPool.filterNot(::isMobilityStretchOrPilatesFlow)
+        val pool = strengthPool.filter { !belowFloor(it) }
         val minShownRank = if (route != null && floor >= 0) {
             route.mainPath.take(floor + 1).mapNotNull { cat.variation(it)?.difficultyRank }.maxOrNull() ?: 0
         } else 0
@@ -476,6 +487,7 @@ private class Planner(input: PlanInput) {
             val hardEnough = list.filter { it.difficultyRank >= minShownRank }
             return rank(hardEnough.ifEmpty { list }).firstOrNull()
         }
+        // (1) Next usable step or same-rung alternate of the route (never mobility, stretch, or Pilates flow).
         val sameRungAlternatives = if (route == null || cat.progressionRoutes.isEmpty()) pool else pool.filter { candidate ->
             route.members.any { it.variationId == candidate.id && it.role == ProgressionRole.ALTERNATE && it.atVariationId == original.id } &&
                 cat.exerciseGroups.any { it.mainVariationId == original.id && candidate.id in it.alternativeVariationIds }
@@ -489,10 +501,32 @@ private class Planner(input: PlanInput) {
             }).firstOrNull()?.let { return Sub(it, true) }
         }
         // a pull with no pull equipment: back work on the floor, labelled as back work and needing no acceptance
-        if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(pool)?.let { return Sub(it, true, floorBack = true) }
+        if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(allPool.filter { !belowFloor(it) })?.let { return Sub(it, true, floorBack = true) }
+        // (2) The mastered exercise the person was on (latest mastered main-path step before original), with its level 5 target rising.
+        if (route != null) {
+            val origIdx = cat.routeAnchorFor(original.id, route)?.let { route.mainPath.indexOf(it) } ?: -1
+            if (origIdx > 0) {
+                route.mainPath.take(origIdx).asReversed()
+                    .firstOrNull { id ->
+                        val v = cat.variation(id)
+                        val vp = input.progress.variations[id]
+                        v != null && vp != null && 5 in vp.achievedTiers &&
+                            !v.demonstrationHold && !v.routineOnly && usable(v) && cat.policyFor(v) != null && !isMobilityStretchOrPilatesFlow(v)
+                    }
+                    ?.let { id -> return Sub(cat.variation(id)!!, true) }
+            }
+        }
+        // (3) A same-pattern strength exercise (for core: hollow hold family first). Never mobility, stretch, or Pilates flow while one is usable.
+        if (slot.area == Area.CORE && slot.intent == Pattern.CORE_ANTI_EXTENSION) {
+            val hollowFamily = strengthPool.filter { it.id.startsWith("hollow-") && slot.intent in it.patterns && slot.area in it.areas }
+            rankNotEasier(hollowFamily)?.let { return Sub(it, true) }
+        }
         // D2: skip exercises clearly easier than what the person has shown on this slot's route when a harder usable one exists
         rankNotEasier(pool.filter { slot.intent in it.patterns && slot.area in it.areas })?.let { return Sub(it, true) }
+        rankNotEasier(strengthPool.filter { slot.intent in it.patterns && slot.area in it.areas })?.let { return Sub(it, true) }
+        // (4) Anything else with MISSING_MOVEMENT note (prefer strength over mobility/stretch/Pilates flow).
         rankNotEasier(pool.filter { slot.area in it.areas })?.let { return Sub(it, false) }
+        rankNotEasier(allPool.filter { slot.area in it.areas })?.let { return Sub(it, false) }
         return null
     }
 
