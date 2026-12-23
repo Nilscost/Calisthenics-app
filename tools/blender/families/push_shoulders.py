@@ -155,24 +155,26 @@ def pushup_archer():
                 anatomy_detail=True)
 
 
+def _one_arm(a, wx, wy_r=-0.14, elbow_r=(-0.6, -0.7, 1.0), ankle_x=-0.99):
+    """One hand under the chest (right, near side), left hand behind the back (not on the floor), feet wide."""
+    ar = math.radians(a)
+    d = [math.cos(ar), 0.0, math.sin(ar)]
+    pelvis = add([ankle_x, 0.0, 0.08], mul(d, 0.898))
+    pitch = 90 - a
+    return base_pose(pelvis=pelvis, p1=pitch, p2=pitch, hp=-8,
+                     ankle_l=[ankle_x, 0.18, 0.08], ankle_r=[ankle_x, -0.18, 0.08],
+                     foot_l=[0.95, 0, -0.3], foot_r=[0.95, 0, -0.3], knee_l=[0, 0, -1], knee_r=[0, 0, -1],
+                     wrist_r=[wx, wy_r, 0.035], elbow_r=list(elbow_r), hand_r=[1, 0, 0], palm_r=[0, 0, -1],
+                     grip_r=0.0,
+                     wrist_l_rel=[-0.25, 0.08, 0.04], elbow_l=[-0.6, 0.7, 1.0], hand_l=[0, 0, -1],
+                     palm_l=[0, 0, 1], grip_l=0.0)
+
+
 def pushup_one_arm_negative():
-    from families.pushup_new import _supported_plank
-    from poses import dense
-    # Reach around the outside of the ribs before the two-handed return.
-    def key(a, reach):
-        k = _supported_plank(a)
-        t = math.radians(a)
-        sh = [1.355*math.cos(t), .18, .11+1.355*math.sin(t)]
-        rest = add(sh, k.pop('wrist_l_rel'))
-        planted = [1.18,.27,.035]
-        k['wrist_l'] = add(add(mul(rest,1-reach),mul(planted,reach)),[0,1.45*reach*(1-reach),0])
-        k['elbow_l'] = [-1,.8,.3]
-        k['hand_l'] = [.2+.8*reach,reach-1,0]
-        k['palm_l'] = [0,0,-1]
-        return k
-    phases = [(t,dict(a=a,reach=h)) for t,a,h in
-              [(0,20,0),(.04,20,0),(.64,2,0),(.74,2,1),(.89,20,1),(.99,20,0)]]
-    return dict(seconds=6.6, keys=dense(key,phases,158), cam_az=45, cam_el=24, props=[])
+    # Slow lowering on one arm (about 4 s); the chest stops just above the floor, then both hands reset.
+    top = _one_arm(16, -0.06)
+    bottom = _one_arm(4, -0.05)
+    return dict(seconds=4.0, keys=rep(top, bottom, down_end=0.80), cam_az=30, cam_el=10, props=[])
 
 
 def pushup_one_arm():
