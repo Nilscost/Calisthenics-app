@@ -3,8 +3,8 @@
     python3 tools/blender/install_clips.py [ids] [--dry]
 
 For every id with complete frames in work/clips-bakeoff/<id>/blender/frames:
-- app/src/main/assets/demos/<id>.mp4: 480x360, 24 fps, H.264 Main, CRF 30, faststart, no audio
-  (frames composited on white); must stay under the ClipAssetsTest cap (120 KB);
+- app/src/main/assets/demos/<id>.mp4: size, quality and byte cap from clip_format.py, 24 fps, H.264 Main,
+  faststart, no audio (frames composited on white); the cap matches ClipAssetsTest;
 - app/src/main/assets/thumbs/<id>.webp: 128x128 RGBA, the start frame cropped to the
   figure and its props on a transparent background (same format as the v3 thumbnails).
 clip_meta.json (muscles, kind) is left as is. Prints a table and a list of problems.
@@ -20,11 +20,12 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from encode import FFMPEG, WORK, ROOT, flat  # noqa: E402
 from camera_views import camera_stamp  # noqa: E402
+from clip_format import BYTE_CAP, CRF_STEPS  # noqa: E402
 
 DEMOS = os.path.join(ROOT, "app", "src", "main", "assets", "demos")
 THUMBS = os.path.join(ROOT, "app", "src", "main", "assets", "thumbs")
 CATALOG = os.path.join(ROOT, "app", "src", "main", "assets", "catalog.json")
-CAP = 120 * 1024
+CAP = BYTE_CAP
 
 
 def catalog_ids():
@@ -142,7 +143,7 @@ def install(ex, dry=False):
         try:
             for i, n in enumerate(names):
                 flat(os.path.join(src, n)).save(os.path.join(frames_tmp.name, f"{i:04d}.png"))
-            for crf in (30, 32, 34):
+            for crf in CRF_STEPS:
                 subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-framerate", "24", "-i",
                                 os.path.join(frames_tmp.name, "%04d.png"), "-an", "-c:v", "libx264",
                                 "-profile:v", "main", "-pix_fmt", "yuv420p", "-crf", str(crf),

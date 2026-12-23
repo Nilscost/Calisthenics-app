@@ -27,7 +27,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORK = os.environ.get("CALISTHENICS_RENDER_WORK", os.path.join(ROOT, "work", "clips-bakeoff"))
-RES = (640, 480)  # the app shows 480x360; 640x480 keeps edges clean and halves render time
+RES = (960, 720)  # clip_format.SIZE: rendered at the shipped size (9.7)
 
 FIGURE = (0.60, 0.61, 0.64)
 JOINT = (0.50, 0.51, 0.55)

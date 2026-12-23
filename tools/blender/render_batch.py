@@ -29,7 +29,8 @@ RENDER = ROOT / "tools/blender/render.py"
 ENCODE = ROOT / "tools/blender/encode.py"
 GEOMETRY_CHECK = ROOT / "tools/blender/check_batch_geometry.py"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-BYTE_CAP = 120 * 1024
+sys.path.insert(0, str(ROOT / "tools/blender"))
+from clip_format import BYTE_CAP, SIZE  # noqa: E402
 
 
 def _atomic_json(path, value):
@@ -185,11 +186,11 @@ def _probe_video(path, expected_frames, duration):
                  "frames": int(v.get("nb_read_frames") or v.get("nb_frames") or 0),
                  "duration_s": float(info.get("format", {}).get("duration", 0)), "bytes": path.stat().st_size}
         required = (facts["codec"], facts["profile"], facts["pix_fmt"], facts["width"], facts["height"], facts["frame_rate"])
-        if required != ("h264", "Main", "yuv420p", 480, 360, "24/1"): return False, "unexpected encoded format", facts
+        if required != ("h264", "Main", "yuv420p", *SIZE, "24/1"): return False, "unexpected encoded format", facts
         if audios: return False, "audio stream present", facts
         if facts["frames"] != expected_frames: return False, "decoded frame count metadata mismatch", facts
         if abs(facts["duration_s"] - duration) > 0.05: return False, "duration mismatch", facts
-        if facts["bytes"] > BYTE_CAP: return False, "video exceeds 120 KiB cap", facts
+        if facts["bytes"] > BYTE_CAP: return False, f"video exceeds {BYTE_CAP // 1024} KiB cap", facts
         subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-f", "null", "-"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         return True, "", facts
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
