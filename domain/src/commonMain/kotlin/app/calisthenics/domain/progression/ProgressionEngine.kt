@@ -360,9 +360,9 @@ class ProgressionEngine(private val catalog: Catalog) {
             val start = p
             raiseActive(active, p.familyId, vid, ev.progressionRouteId, ev.completedWorkBlocks > 0 && !ev.skippedOrPartial)
             var hold = holds[p.familyId]
-            // W2: a clean session on the easier prescription ends the hold; normal progression resumes from that (easier) level, this session being the first one.
+            // W2 / 9.7 D3: a clean session at or above the easier prescription ends the hold; normal progression resumes from there, this session being the first one.
             if (hold != null && ev.variationId == hold.easierVariationId && ev.day > hold.sinceDay && ev.completedWorkBlocks > 0 && !ev.skippedOrPartial && !ev.discomfort &&
-                (ev.prescribedTier == null || hold.easierAcceptedTier == null || ev.prescribedTier <= hold.easierAcceptedTier)) {
+                (ev.prescribedTier == null || hold.easierAcceptedTier == null || ev.prescribedTier >= hold.easierAcceptedTier)) {
                 holds.remove(p.familyId)
                 val route = selectedRoute(vid, ev.progressionRouteId)
                 if (!isRotationAlternative(vid, ev.progressionRouteId) && (route == null || vid in route.mainPath)) active[p.familyId] = vid

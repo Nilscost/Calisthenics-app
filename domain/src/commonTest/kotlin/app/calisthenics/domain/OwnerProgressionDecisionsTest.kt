@@ -42,8 +42,10 @@ class OwnerProgressionDecisionsTest {
         assertEquals(listOf(5), clean.variations.getValue("pushup-std").streakDays)   // that clean session is success 1 at the easier level
         val later = engine.replay(base + listOf(ev(5, "pushup-std", 2), ev(7, "pushup-std", 2), ev(9, "pushup-std", 2)), act)
         assertEquals(3, later.tierFor("pushup-std")); assertTrue(2 in later.variations.getValue("pushup-std").achievedTiers)
-        // another discomfort session while the easier one is not done keeps it held (a harder session does not clear it)
-        assertNotNull(engine.replay(base + ev(5, "pushup-std", 3), act).holdFor("pushup"))
+        // another discomfort session while the easier one is not done keeps it held
+        assertNotNull(engine.replay(base + ev(5, "pushup-std", 3, discomfort = true), act).holdFor("pushup"))
+        // 9.7 D3: a clean session above the easier level ends the hold
+        assertNull(engine.replay(base + ev(5, "pushup-std", 3), act).holdFor("pushup"))
         // the session on the same day as the report does not count as "the next workout"
         assertNotNull(engine.replay(base + ev(3, "pushup-std", 2), act).holdFor("pushup"))
     }

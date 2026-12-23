@@ -467,7 +467,7 @@ private fun CardCorrection(
         Caption(stringResource(Res.string.end_rate_caption))
         RoundEditor(
             editor.target, editor.rounds, sets = editor.sets, tooHard0 = editor.tooHard, tooEasy0 = editor.tooEasy, pain0 = editor.pain, tag = "end_$vid",
-            alternating = editor.alternating, judged = editor.judged, showRounds = expanded, chipsFirst = true,
+            alternating = editor.alternating, judged = editor.judged, showRounds = expanded, chipsFirst = true, confirmPain = true,
             onRating = { hard, easy ->
                 if (hard != tooHard || easy != tooEasy) acted = null // a changed rating is a new question
                 tooHard = hard; tooEasy = easy

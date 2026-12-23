@@ -72,6 +72,7 @@ import app.calisthenics.domain.routine.updateSaved
 import io.github.gonbei774.calisthenicsmemory.ui.session.startWorkout
 import io.github.gonbei774.calisthenicsmemory.ui.theme.Radius
 import io.github.gonbei774.calisthenicsmemory.ui.theme.Spacing
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 fun formatClock(sec: Int) = formatClockText(sec / 60, sec % 60)
@@ -128,13 +129,20 @@ fun planNotesOf(p: WorkoutPlan): List<PlanNote> =
 private const val NOTES_VISIBLE = 3
 
 @Composable
-private fun InfoRow(p: WorkoutPlan) {
+private fun InfoRow(p: WorkoutPlan, onRemovePain: ((PlanNote) -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     val notes = planNotesOf(p)
     if (notes.isEmpty()) return
     val shown = notes.take(NOTES_VISIBLE); val rest = notes.drop(NOTES_VISIBLE)
     Column(Modifier.fillMaxWidth().testTag("info_row"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        (if (open) notes else shown).forEachIndexed { i, n -> Text(n.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("plan_note_$i")) }
+        (if (open) notes else shown).forEachIndexed { i, n ->
+            Text(n.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("plan_note_$i"))
+            if (n.kind == NoteKind.PAIN && onRemovePain != null) {
+                AppTextButton(onClick = { onRemovePain(n) }, modifier = Modifier.testTag("pain_note_remove_$i")) {
+                    Text(stringResource(Res.string.pain_note_remove))
+                }
+            }
+        }
         if (rest.isNotEmpty()) Text(
             stringResource(if (open) Res.string.preview_less_notes else Res.string.preview_more_notes, rest.size),
             style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text,
@@ -256,22 +264,24 @@ fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 fun PreviewScreen(modifier: Modifier = Modifier, onBack: () -> Unit, onStarted: () -> Unit, dataOverride: TrainData? = null) {
     val ctx = currentPlatformContext()
     val rawSettings = remember { TrainSettingsStore.load(ctx) }
-    val loadedData by rememberTrainData()
+    var dataRefresh by remember { mutableIntStateOf(0) }
+    val loadedData by rememberTrainData(dataRefresh)
     val data = dataOverride ?: loadedData
     val currentDraftKey = remember { draftKey(rawSettings) }
     val draft = remember { PreviewDraftStore.get(ctx, currentDraftKey) }
     val stored = effectiveTrainSettings(rawSettings, draft, TrainSettingsStore.modeRevision(ctx, currentDraftKey))
     val programMode = remember(data.catalog, stored, draft) { resolveProgramMode(ctx, data.catalog, stored, draft) }
     if (programMode != null) ProgramPreview(modifier, data, programMode, stored, onBack, onStarted)
-    else WorkoutPreview(modifier, data, stored, draft, onBack, onStarted)
+    else WorkoutPreview(modifier, data, stored, draft, onBack, onStarted, onRefreshData = { dataRefresh++ })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSettings, draft: PreviewDraft?, onBack: () -> Unit, onStarted: () -> Unit) {
+private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSettings, draft: PreviewDraft?, onBack: () -> Unit, onStarted: () -> Unit, onRefreshData: () -> Unit = {}) {
     val ctx = currentPlatformContext()
     val trainStrings = rememberTrainStrings()
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val resolved = remember(data) { resolveTrain(ctx, data.routine, stored, data.catalog) }   // V18: the usual plan, or the saved routine chosen on Train
     val profile = remember { ProfileStore.selected(ctx) }
     val selectedSaved = remember(data.catalog, stored.routineId, stored.profileId) {
@@ -405,7 +415,25 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                         )
                     }
                     EquipmentNeededRow(app.calisthenics.domain.equipment.planEquipment(data.catalog, p.blocks.mapNotNull { it.variationId }, profile))
-                    InfoRow(p)
+                    InfoRow(p, onRemovePain = { note ->
+                        scope.launch {
+                            val src = io.github.gonbei774.calisthenicsmemory.ui.history.RoomHistorySource(ctx)
+                            val matchingFamily = data.catalog.variations.firstOrNull { note.text.startsWith(it.name) }?.familyId
+                            val families = if (matchingFamily != null) setOf(matchingFamily) else data.progress.holds.keys
+                            val sessions = try { src.sessions() } catch (_: Throwable) { emptyList() }
+                            var changed = false
+                            for (s in sessions) {
+                                for (vid in io.github.gonbei774.calisthenicsmemory.ui.history.painVariationsOf(s)) {
+                                    val fam = data.catalog.variation(vid)?.familyId
+                                    if (fam != null && fam in families) {
+                                        io.github.gonbei774.calisthenicsmemory.ui.history.removePainFromSession(src, s, vid)
+                                        changed = true
+                                    }
+                                }
+                            }
+                            if (changed) onRefreshData()
+                        }
+                    })
                     // R8.1-T05 (F5): Straight sets / Pairs / Circuit, and the number of sets, in the Preview
                     Column(Modifier.fillMaxWidth().testTag("format_picker"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Caption(stringResource(Res.string.train_format_caption))

@@ -350,6 +350,12 @@
     <string name="logger_seconds_held">Seconds you held</string>
     <string name="logger_too_hard">Too hard</string>
     <string name="logger_pain">Pain</string>
+    <string name="pain_confirm_title">Pain or discomfort?</string>
+    <string name="pain_confirm_text">The next workout uses an easier option.</string>
+    <string name="pain_confirm_report">Report</string>
+    <string name="pain_reported_tag">Pain reported</string>
+    <string name="pain_remove">Remove</string>
+    <string name="pain_note_remove">Not right? Remove</string>
     <string name="logger_too_easy">Too easy</string>
     <string name="logger_done">Done</string>
     <string name="logger_name_set">%1$s · set %2$d</string>

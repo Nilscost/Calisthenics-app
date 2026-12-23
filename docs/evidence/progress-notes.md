@@ -1341,3 +1341,17 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97T02CoreFallbackTest`, `Release96T07GeneralRotationTest`, `LevelNeverBelowTest`, `Release97T01PairsTest` passed; owner replay confirms Session B `core2` is `plank-shoulder-tap` (never `bird-dog`) and `body-saw` fallback is `pilates-open-leg-rocker` (same-movement `CORE_ANTI_EXTENSION` instead of `elbow-lever-umbrella`).
 - **NOT done:** nothing for T02 (full `:domain:jvmTest` will run on next step / T09).
 - **Choices not in the plan:** when `body-saw` lacks sliders, the general `substitute()` rule selects `pilates-open-leg-rocker` (highest same-intent `CORE_ANTI_EXTENSION` candidate >= `minShownRank`) rather than `elbow-lever-umbrella` (`PUSH_HORIZONTAL`). Worth revisiting during the T05 route audit if `pilates-open-leg-rocker` is not an ideal substitute.
+
+## 9.7 T03 — Pain (R3, R3b, D3)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: fixed R3b so a clean session at or ABOVE the easier level (`ev.prescribedTier >= hold.easierAcceptedTier`) ends the hold.
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`640 resources`): added `pain_confirm_title`, `pain_confirm_text`, `pain_confirm_report`, `pain_reported_tag`, `pain_remove`, `pain_note_remove`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/RoundEditor.kt`: added `confirmPain: Boolean = false`, confirmation `AlertDialog` (`Report` / `Cancel`) when turning Pain on, and keyed `pain` state on `(tag, pain0)`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/EndScreen.kt`: passed `confirmPain = true` to `RoundEditor`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/history/HistoryScreen.kt`: added `painVariationsOf` and `removePainFromSession` (appends `discomfort = false` revisions preserving ratings/values for all rounds and any legacy whole-exercise row), plus visible `"Pain reported"` tag with `"Remove"` on History list rows and workout detail cards.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/PreviewScreen.kt`: added `"Not right? Remove"` button on `NoteKind.PAIN` notes in `InfoRow` and wired `rememberTrainData(dataRefresh)` to reload after removing pain revisions.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T03PainTest.kt`: tests clean session above easier level ends hold; report then remove matches never-reported snapshot; removal survives `BackupPayload` JSON round-trip.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/OwnerProgressionDecisionsTest.kt`: updated assertion so a clean session at level 3 (> easier level 2) ends the hold, while a discomfort session keeps it.
+- **Tests:** `Release97T03PainTest`, `OwnerProgressionDecisionsTest`, `EndScreenTest`, `HistorySettingsTest`, `:shared:compileKotlinWasmJs`, and `python3 tools/convert_strings.py --check` passed. `bash scripts/verify.sh > work/verify-T03.log 2>&1` launched in background (check exit code in log).
+- **NOT done:** nothing for T03 code; if `verify-T03.log` fails only at sandbox npm 403 / aarch64 Robolectric, record honestly in T09/REPORT.md.
+- **Choices not in the plan:** kept Pain chip toggle direct (no confirm dialog) inside History detail, with confirmation only on EndScreen (`confirmPain = true`).
