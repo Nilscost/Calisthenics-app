@@ -24,13 +24,16 @@ def one_arm(a, wx=-.03, ankle_x=-.99, wide=True):
       hand_l=[0,0,-1],palm_l=[0,0,1],grip_l=0,grip_r=0)
 
 def pushup_uneven():
-    box=dict(kind='box',center=[-.13,.27,.095],size=[.28,.24,.12])
-    def k(a):
-        p=line(a,wrist_x=-.13)
-        p['wrist_l']=[-.14,.27,.155]
-        return p
-    keys=dense(lambda a:k(a),rep({'a':17},{'a':4}),48)
-    return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[box])
+    box = dict(kind='box',center=[-.06,.31,.06],size=[.32,.24,.12])
+    def key(a):
+        k = line(a,wrist_x=-.13)
+        k['pelvis'][2] += .03
+        k['ankle_l'][2] = k['ankle_r'][2] = .11
+        k['wrist_l'] = [-.14,.31,.155]
+        return k
+    keys = dense(key,rep(dict(a=15.2),dict(a=2)),72)
+    return dict(seconds=3,keys=keys,cam_az=72,cam_el=14,props=[box])
+
 
 def pushup_half_one_arm():
     keys = dense(_supported_plank, rep({'a':20},{'a':11}), 72)

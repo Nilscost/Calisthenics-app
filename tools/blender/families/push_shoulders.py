@@ -253,11 +253,34 @@ def pike_pushup():
 
 
 def pike_pushup_elevated():
-    # Toes on a chair seat (top z 0.53), legs straight; the head lowers between the hands.
-    chair = [dict(kind="chair", x=-0.95, seat=0.45)]
-    top = _pike(-0.38, 0.92, 140, ankle=(-1.15, 0.10, 0.53), wx=0.15)
-    bottom = _pike(-0.30, 0.72, 150, ankle=(-1.15, 0.10, 0.53), wx=0.15)
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=10, props=chair)
+    return _pike_rep(True)
+
+
+def _wall_press(mode):
+    from poses import dense
+    # At 180 degrees the chest faces -X. Keep toes against that face, not the back wall.
+    props = [dict(kind='box',center=[-.365,0,1.12],size=[.05,.74,2.24])]
+    if mode != 'hold':
+        props.append(dict(kind='box',center=[-.14,0,.02],size=[.32,.28,.04]))
+
+    def pose(d):
+        pz = 1.073-.234*d
+        px = -.06*d
+        p = 180+6*d
+        hip_x = px+.03*math.sin(math.radians(6*d))
+        az = pz+.03+math.sqrt(.869**2-(hip_x+.12)**2)
+        return base_pose(pelvis=[px,0,pz],p1=p,p2=p,
+            **both(ankle=[-.12,.08,az],foot=[-1,0,0],knee=[-.28,.8,0],
+                   wrist=[0,.21,.035],elbow=[1,.42,0],hand=[-1,0,0],palm=[0,0,-1],grip=0))
+
+    amplitude = .009 if mode == 'hold' else 1
+    seconds = 3
+    keys = dense(pose, rep(dict(d=0),dict(d=amplitude)),seconds*24)
+    return dict(seconds=seconds,keys=keys,cam_az=16,cam_el=6,props=props)
+
+
+def wall_handstand_hold():
+    return _wall_press('hold')
 
 
 def _inv(px, pz, p, ax=-0.20, az=1.97, wx=-0.20, wy=0.20):
@@ -271,13 +294,6 @@ def _wall_props():
     return [dict(kind="box", center=[0.025, 0, 1.2], size=[0.05, 1.6, 2.4])]
 
 
-def wall_handstand_hold():
-    # Chest to the wall, arms straight, body tight; the breath moves the hips about 1 cm.
-    a = _inv(-0.20, 1.07, 180, ax=-0.20, az=1.965)
-    b = _inv(-0.20, 1.07, 180, ax=-0.20, az=1.965)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=-30, cam_el=10, props=_wall_props())
-
-
 def hspu_wall_negative():
     # Kick up to the wall, then lower slowly (about 4 s) until the head touches the folded mat.
     top = _inv(-0.20, 1.07, 180, ax=-0.20, az=1.965)
@@ -288,11 +304,7 @@ def hspu_wall_negative():
 
 
 def hspu_wall():
-    # Same wall handstand: lower to the mat, then press to full lockout.
-    top = _inv(-0.20, 1.07, 180, ax=-0.20, az=1.965)
-    bottom = _inv(-0.20, 0.85, 180, ax=-0.20, az=1.745)
-    mat = [dict(kind="box", center=[-0.25, 0, 0.02], size=[0.45, 0.60, 0.04])]
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=-30, cam_el=10, props=_wall_props() + mat)
+    return _wall_press('full')
 
 
 EXERCISES = {
