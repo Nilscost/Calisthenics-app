@@ -114,16 +114,8 @@ def dip_parallel():
 def inverted_row():
     """Straight body under a low bar, heels planted, chest to the bar. Uses the family's row solver
     (shoulders on the body line from the heels), now with pauses and a continuous path."""
-    from families.pull_row import LOW_Z, _ankles, _row_pose, _S_from_ankle
-    A = (1.287, .08)
-
-    def pose(ang):
-        k = _row_pose(_S_from_ankle(A, ang), ang, _ankles(*A))
-        k['head_detail'] = 1
-        return k
-    phases = [(0, dict(ang=-34.0)), (.10, dict(ang=-34.0)), (.46, dict(ang=-12.1)), (.58, dict(ang=-12.1)), (.92, dict(ang=-34.0))]
-    return dict(seconds=3.6, keys=_dense(lambda ang: pose(ang), phases, 3.6), cam_az=30, cam_el=14,
-                props=[dict(kind='bar', z=LOW_Z, half=.65, r=.017)], anatomy_detail=True, motion_profile='inverted-row')
+    from families.pull_row import _planted_row
+    return dict(_planted_row('straight'), anatomy_detail=True, motion_profile='inverted-row')
 
 
 # ---------------------------------------------------------------- 8. plank shoulder taps (alternating)

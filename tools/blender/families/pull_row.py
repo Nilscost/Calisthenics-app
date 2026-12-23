@@ -269,23 +269,42 @@ def inverted_row_wide():
     return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=15, props=[dict(kind="bar", z=LOW_Z, half=0.65, r=0.017)])
 
 
+def _planted_row(mode):
+    from motion_constraints import bisect_target
+    from poses import dense, both
+    bent = mode == 'bent'
+    lift = .79 if mode == 'raised' else 0
+    # Solve full extension from the same fixed support used for sternum contact.
+    radius = .94 if bent else 1.368
+    z = .51 if bent else .08+lift
+    high = .91 if not lift else .88
+    top = math.degrees(math.asin((z-high)/radius))
+    x = radius*math.cos(math.radians(top)) - (.085 if not lift else .045)
+    def shoulder(angle):
+        _, (c,s) = _ang(angle)
+        return x-radius*c,z-radius*s
+    def span(angle):
+        sx,sz = shoulder(angle)
+        return math.hypot(sx+.045,sz-WRIST_ROW,.17)
+    bottom = bisect_target(span,top,top+49,.569)
+    def key(ang):
+        k = _row_pose(shoulder(ang),ang,_ankles(x,.08+lift),grip=.35)
+        k.update(**both(elbow=[.55,.45,-1]))
+        k['head_detail'] = 1
+        return k
+    phases = rep(dict(ang=bottom),dict(ang=top),down_end=.42)
+    props = [_bar(LOW_Z)]
+    if lift:
+        props.append(dict(kind='box',center=[x+.125,0,lift/2],size=[.33,.60,lift]))
+    return dict(seconds=3.6,keys=dense(key,phases,86),cam_az=16,cam_el=11,props=props)
+
+
 def inverted_row_bent_knees():
-    # Body in one line from the shoulders to the knees; knees bent, heels on the floor under the knees.
-    K = (0.886, 0.51)
-    ankles = _ankles(K[0], 0.08)
-    bottom = _row_pose(_S_from_knee(K, 8.3), 8.3, ankles)
-    top = _row_pose(_S_from_knee(K, -21.0), -21.0, ankles)
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=15, props=[dict(kind="bar", z=LOW_Z, half=0.65, r=0.017)])
+    return _planted_row('bent')
 
 
 def inverted_row_feet_elevated():
-    # Heels on a box of 0.45 m; body nearly level.
-    A = (1.311, 0.53)
-    box = dict(kind="box", center=[1.311, 0.0, 0.225], size=[0.40, 0.80, 0.45])
-    bottom = _row_pose(_S_from_ankle(A, 6.9), 6.9, _ankles(*A))
-    top = _row_pose(_S_from_ankle(A, -13.5), -13.5, _ankles(*A))
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=15,
-                props=[dict(kind="bar", z=LOW_Z, half=0.65, r=0.017), box])
+    return _planted_row('raised')
 
 
 def archer_row():
@@ -299,29 +318,25 @@ def archer_row():
 
 
 def towel_door_row():
-    # Feet near the door, body leaning back with straight arms; the towel is held at the handle.
-    door_x, hand_x = 0.50, 0.40
-    towel = [dict(kind="rod", a=[door_x - 0.03, 0.0, 1.0], b=pt("wrist_l"), r=0.02),
-             dict(kind="rod", a=[door_x - 0.03, 0.0, 1.0], b=pt("wrist_r"), r=0.02)]
-    door = dict(kind="box", center=[door_x + 0.02, 0.0, 1.1], size=[0.04, 0.8, 2.2])
-    wrists = [[hand_x, 0.20, 1.0], [hand_x, -0.20, 1.0]]
-
-    def key(phi):
-        a = math.radians(phi)
-        h = (-math.cos(a), math.sin(a))           # feet -> head direction in XZ
-        A = (0.353, 0.08)                         # feet fixed in both keys
-        pelvis = [A[0] + 0.895 * h[0], 0.0, A[1] + 0.895 * h[1]]
-        p = phi - 90.0
-        ankles = _ankles(*A)
-        return base_pose(pelvis=pelvis, p1=p, p2=p, hp=0.0,
-                         wrist_l=wrists[0], wrist_r=wrists[1],
-                         palm_l=[0, 0, -1], palm_r=[0, 0, -1], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-                         grip_l=0.95, grip_r=0.95,
-                         elbow_l=[0.0, 1.0, -0.4], elbow_r=[0.0, -1.0, -0.4],
-                         ankle_l=ankles[0], ankle_r=ankles[1], knee_l=[1, 0, 0], knee_r=[1, 0, 0],
-                         foot_l=[0.3, 0.95, 0], foot_r=[0.3, -0.95, 0])
-
-    return dict(seconds=4.0, keys=rep(key(75), key(88)), cam_az=-30, cam_el=10, props=[door] + towel)
+    from motion_constraints import bisect_target
+    from poses import dense, both
+    anchor = [.60,0,1.10]
+    props = [dict(kind='box',center=[.70,0,1.03],size=[.05,.72,2.06]),
+             dict(kind='rod',a=[.675,0,1.10],b=anchor,r=.025)]
+    for side in 'lr':
+        props.append(dict(kind='rod',a=anchor,b=pt('wrist_'+side),r=.021))
+    def span(a):
+        t = math.radians(a)
+        return math.hypot(.42-1.368*math.cos(t)-.14,.08+1.368*math.sin(t)-1.29,.03)
+    low = bisect_target(span,40,69,.569)
+    def key(a):
+        t = math.radians(a)
+        pelvis = [.42-.898*math.cos(t),0,.08+.898*math.sin(t)]
+        return base_pose(pelvis=pelvis,p1=a-90,p2=a-90,
+            **both(ankle=[.42,.10,.08],foot=[1,0,0],knee=[1,0,0],wrist=[.14,.21,1.29],
+                   elbow=[-1,.35,-1],hand=[1,0,-.4],palm=[0,-1,0],grip=.95))
+    keys = dense(key,rep(dict(a=low),dict(a=71),down_end=.42),96)
+    return dict(seconds=4,keys=keys,cam_az=-17,cam_el=10,props=props)
 
 
 def kettlebell_one_arm_row():
