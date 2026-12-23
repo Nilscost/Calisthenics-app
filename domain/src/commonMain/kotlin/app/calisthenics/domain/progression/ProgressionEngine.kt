@@ -1042,6 +1042,7 @@ class ProgressionEngine(private val catalog: Catalog) {
     private fun routeHasNext(vid: String, routeId: String?): Boolean {
         val route = selectedRoute(vid, routeId)
         if (route != null) {
+            if (isRotationAlternative(vid, routeId)) return false
             val anchor = catalog.routeAnchorFor(vid, route) ?: return false
             val at = route.mainPath.indexOf(anchor)
             return at >= 0 && at + 1 < route.mainPath.size

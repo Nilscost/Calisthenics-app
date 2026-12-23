@@ -534,9 +534,16 @@ private class Planner(input: PlanInput) {
             val hollowFamily = strengthPool.filter { it.id.startsWith("hollow-") && slot.intent in it.patterns && slot.area in it.areas }
             rankNotEasier(hollowFamily)?.let { return Sub(it, true) }
         }
+        // 9.7 P2-04: when Core 1 Option A (anti-extension) needs a substitute, avoid stealing Option B (hanging-legraise / floor-legraise).
+        val coreBOther = if (slot.id == "core" && route?.id == "anti-extension") {
+            setOf("hanging-legraise", "floor-legraise")
+        } else emptySet()
+        fun avoidOtherCore(list: List<ExerciseVariation>) =
+            if (coreBOther.isEmpty()) list
+            else list.filter { v -> cat.logicalRoutesOf(v.id).intersect(coreBOther).isEmpty() }.ifEmpty { list }
         // D2: skip exercises clearly easier than what the person has shown on this slot's route when a harder usable one exists
-        rankNotEasier(pool.filter { slot.intent in it.patterns && slot.area in it.areas })?.let { return Sub(it, true) }
-        rankNotEasier(strengthPool.filter { slot.intent in it.patterns && slot.area in it.areas })?.let { return Sub(it, true) }
+        rankNotEasier(avoidOtherCore(pool.filter { slot.intent in it.patterns && slot.area in it.areas }))?.let { return Sub(it, true) }
+        rankNotEasier(avoidOtherCore(strengthPool.filter { slot.intent in it.patterns && slot.area in it.areas }))?.let { return Sub(it, true) }
         // (4) Anything else with MISSING_MOVEMENT note (prefer strength over mobility/stretch/Pilates flow).
         rankNotEasier(pool.filter { slot.area in it.areas })?.let { return Sub(it, false) }
         rankNotEasier(allPool.filter { slot.area in it.areas })?.let { return Sub(it, false) }

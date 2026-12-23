@@ -1490,3 +1490,18 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97P203NoDuplicatesTest` failed before fix (`hingeWithoutBandUsesSlidingLegCurlWhenUsable`); after fix `Release97P203NoDuplicatesTest` and `OneExercisePerRouteTest` passed.
 - **NOT done:** full suite / simulation / `verify.sh` deferred to P2-07/P2-08.
 - **Choices not in the plan:** kept `Model.sharesLogicalRoute` unchanged and added the exact-ID check directly in `Planner.run()` plus `excludeIds` propagation into `chooseFor`/`substitute`.
+
+
+## 9.7 P2-04 — Core stuck at `home-2` (`hanging-knee-raise-twisting` at L5@12)
+- **Root causes found:**
+  1. **A/B alternation lost:** `core` Option A (`anti-extension`) reached `body-saw` (needs `sliders`; `home-2` has none), and before P2-02 `substitute()` picked `hanging-knee-raise-twisting` (`SUPPORT` member of `hanging-legraise`, Option B!). Training it updated `lastSessionOrdByVariation` for Option B instead of Option A, so `pickAB` picked Option A every workout forever. Also, even after P2-02 falls back to `hollow-*` (before `plank-long-lever` is mastered), `hollow` was not in `core1A.trackedRoutes`.
+  2. **No move-on:** `hanging-knee-raise-twisting` has role `SUPPORT` on `hanging-legraise` (not `MAIN`), so `isRotationAlternative` is `true` and `mainSuccessor` intentionally returns `null` (a support drill does not hijack the main progression).
+  3. **Level 5 target stalled:** `routeHasNext` only checked whether the anchor (`hanging-knee-raise`) had a next step on `mainPath`, returning `true` even though `mainSuccessor` returned `null` — trapping `hanging-knee-raise-twisting` between "has next" (no `topTarget` rise) and "no successor" (no move-on).
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: `routeHasNext` now returns `false` when `isRotationAlternative(vid, routeId)` is `true`, so mastered `SUPPORT`/`ALTERNATE` exercises raise their level 5 target instead of stalling.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/GeneralRotation.kt`: added `"hollow"` to `core1A.trackedRoutes` and `routesA` in `generalSessionSummary`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: when `core` Option A (`anti-extension`) substitutes, prefer non-`hanging-legraise`/`floor-legraise` exercises so Option A does not steal Option B.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P204HomeCoreTest.kt`: tests mastered `hanging-knee-raise-twisting` raises `topTarget > 12`, 16-workout `home-2` core simulation alternates A/B every workout without stalling on `hanging-knee-raise-twisting`, and `hollow` fallback updates Option A so the next workout selects Option B.
+- **Tests:** `Release97P204HomeCoreTest` failed before fix (2/3 failed); after fix `Release97P204HomeCoreTest`, `Release96T07GeneralRotationTest`, and `Release97T02CoreFallbackTest` passed.
+- **NOT done:** 36-workout 4-profile simulation runs in P2-07; full suite / replay in P2-08.
+- **Choices not in the plan:** kept `hanging-knee-raise-twisting` as `SUPPORT` (not hijacking `active[hanging-legraise]`) and fixed `routeHasNext` so its own level 5 target climbs.
