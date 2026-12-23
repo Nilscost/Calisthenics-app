@@ -1629,3 +1629,19 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Choices not in the plan:** catalog `pike-pushup-elevated` is `[3, 5, 7, 9, 12]` (not `[3, 5, 7, 9, 11]`; 10 -> L4, 6 -> L2 match either way); when all sets explicitly demonstrate a higher level than the finding formula, `demonstratedTier` takes precedence so `GentlerStepsTest` and `Release96T06ProgressionRulesTest` stay intact; rep finding-set window adds `+ 15 s` per side and holds cap at `minOf(60, maxOf(l5Val + 15, target))`; `StarterPlanTest` starts from 15 min because 1 round of 6 fresh finding-set exercises takes 12m15s.
 
 
+## 9.7 P4-03 — Exercises first in the preview
+- **Changed:**
+  - `app/src/main/res/values/strings.xml` + `shared/src/commonMain/composeResources/values/strings.xml` (via `tools/convert_strings.py`): added `preview_summary_line` (`"%1$d min · %2$s · %3$s · %4$s"`), `preview_settings_row` (`"Settings"`), and `preview_notes_row` (`"Notes (%1$d)"`) (669 resources).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/PreviewScreen.kt`:
+    - Ordered the first screen: title (`TopAppBar`), one-line summary (`preview_header`: time, exercises, sets/rounds, format), always-visible single-line pain notes with `"Not right? Remove"`, collapsed `"Settings"` row (`preview_settings_toggle`, `rememberSaveable`), collapsed `"Notes (n)"` row (`preview_notes_toggle`, `rememberSaveable`, shown only when non-pain notes exist), then the exercise list immediately.
+    - Moved format, sets, exercises per round, preparation time, between-set selector, and `Workout settings` (`RulePicker`) inside the collapsible `"Settings"` row so open/closed state survives setting changes.
+    - Split `InfoRow` into always-visible `PainNotesRow` and collapsible `InfoRow` (non-pain notes inside `"Notes (n)"`).
+    - Moved `all_sets_header`, `preview_applies_to_all`, `add_start`, `general_session_summary`, and `EquipmentNeededRow` below the exercise list; kept blocking infeasible states at the top and sticky Save/Start bottom bar reachable.
+    - Tightened `ExerciseRow`, `BreakRow`, and bottom bar vertical padding slightly so 3 exercise cards fit inside a `360 x 780 dp` first screen above `Start`.
+  - Tests: added `PreviewFirstScreenTest` (3/3: 3 full exercise cards within `360 x 780 dp` with 9 exercises/notes/settings, expand/collapse + state surviving setting change, pain note staying visible) and `PreviewFirstScreenLargeTextTest` (`360 dp`, `fontScale = 1.3f`); updated 11 `PreviewScreenTest` cases to expand `Settings` / `Notes (n)` (and check format in summary line).
+- **Tests:** `PreviewFirstScreenTest` (3/3), `PreviewFirstScreenLargeTextTest` (1/1), and `PreviewScreenTest` (50/50) all passed.
+- **NOT done:** visual browser/phone inspection.
+- **Choices not in the plan:** kept `EquipmentNeededRow` and `general_session_summary` visible below the exercise list instead of hiding them in a collapsed row so existing visibility remains intact while keeping exercises first; changed summary line format from `rounds · min · Reps` to `min · exercises · rounds · format` per P4-03.
+
+
+

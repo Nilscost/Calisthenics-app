@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.calisthenics.domain.model.*
 import app.calisthenics.domain.model.Target
@@ -131,25 +132,32 @@ fun planNotesOf(p: WorkoutPlan): List<PlanNote> =
 private const val NOTES_VISIBLE = 3
 
 @Composable
-private fun InfoRow(p: WorkoutPlan, onRemovePain: ((PlanNote) -> Unit)? = null) {
-    var open by remember { mutableStateOf(false) }
-    val notes = planNotesOf(p)
+private fun PainNotesRow(notes: List<PlanNote>, onRemovePain: ((PlanNote) -> Unit)?) {
     if (notes.isEmpty()) return
-    val shown = notes.take(NOTES_VISIBLE); val rest = notes.drop(NOTES_VISIBLE)
-    Column(Modifier.fillMaxWidth().testTag("info_row"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        (if (open) notes else shown).forEachIndexed { i, n ->
-            Text(n.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("plan_note_$i"))
-            if (n.kind == NoteKind.PAIN && onRemovePain != null) {
-                AppTextButton(onClick = { onRemovePain(n) }, modifier = Modifier.testTag("pain_note_remove_$i")) {
-                    Text(stringResource(Res.string.pain_note_remove))
+    Column(Modifier.fillMaxWidth().testTag("pain_notes_row"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        notes.forEachIndexed { i, n ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(n.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("pain_note_$i"))
+                if (onRemovePain != null) {
+                    AppTextButton(
+                        onClick = { onRemovePain(n) },
+                        modifier = Modifier.heightIn(min = 32.dp).testTag("pain_note_remove_$i"),
+                    ) {
+                        Text(stringResource(Res.string.pain_note_remove), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
                 }
             }
         }
-        if (rest.isNotEmpty()) Text(
-            stringResource(if (open) Res.string.preview_less_notes else Res.string.preview_more_notes, rest.size),
-            style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text,
-            modifier = Modifier.clickable { open = !open }.padding(vertical = Spacing.xs).testTag("notes_more"),
-        )
+    }
+}
+
+@Composable
+private fun InfoRow(notes: List<PlanNote>) {
+    if (notes.isEmpty()) return
+    Column(Modifier.fillMaxWidth().testTag("info_row"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        notes.forEachIndexed { i, n ->
+            Text(n.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("plan_note_$i"))
+        }
     }
 }
 
@@ -202,7 +210,7 @@ private fun ExerciseRow(
             .testTag("exercise_${e.slotId}$sfx"),
         shape = MaterialTheme.shapes.large,
     ) {
-        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 GripHandle(
                     Modifier.then(dragController.gripDragModifier(cardKey, index, count, onMove))
@@ -211,10 +219,10 @@ private fun ExerciseRow(
                 if (badge != null) Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AppAccentTheme.colors.accent), contentAlignment = Alignment.Center) {
                     Text(badge.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.background, modifier = Modifier.testTag("round_badge_${e.slotId}$sfx"))
                 }
-                io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(e.variationId, name, 52.dp)
+                io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(e.variationId, name, 44.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stringResource(Res.string.preview_slot_tag, index + 1, stringResource(movementTag(v))), style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text, modifier = Modifier.testTag("slot_tag_${e.slotId}$sfx"))
-                    if (!largeText) Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
+                    if (!largeText) Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
                     if (e.findingSet) Text(
                         stringResource(Res.string.preview_finding_chip),
                         style = MaterialTheme.typography.labelSmall,
@@ -224,20 +232,20 @@ private fun ExerciseRow(
                     swapKind?.let { Caption(stringResource(swapCaption(it)), Modifier.testTag("swap_kind_${e.slotId}$sfx")) }
                 }
                 if (v != null && v.primaryMuscles.isNotEmpty() && !largeText) io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 24.dp)
-                IconButton(onClick = onSwap, modifier = Modifier.size(40.dp).testTag("swap_${e.slotId}$sfx")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
-                IconButton(onClick = onRemove, modifier = Modifier.size(40.dp).testTag("remove_${e.slotId}$sfx")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_remove)) }
+                IconButton(onClick = onSwap, modifier = Modifier.size(36.dp).testTag("swap_${e.slotId}$sfx")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
+                IconButton(onClick = onRemove, modifier = Modifier.size(36.dp).testTag("remove_${e.slotId}$sfx")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_remove)) }
             }
             // Give long exercise names the card width when system text is enlarged.
             if (largeText) Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
             // D3: the level stepper; the number between - and + is the target of that level
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                FilledTonalIconButton(onClick = { onStep(-1) }, enabled = if (chain != null) chain.first > 0 else e.tier > 1, modifier = Modifier.size(Spacing.touch).testTag("level_minus_${e.slotId}$sfx")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.stepper_decrease)) }
+                FilledTonalIconButton(onClick = { onStep(-1) }, enabled = if (chain != null) chain.first > 0 else e.tier > 1, modifier = Modifier.size(40.dp).testTag("level_minus_${e.slotId}$sfx")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.stepper_decrease)) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(targetText(e.target, e.perSide, e.loadGrams, e.alternating), style = MaterialTheme.typography.headlineMedium, color = if (e.free) AppAccentTheme.colors.text else MaterialTheme.colorScheme.onSurface,
-                        modifier = (if (onTypeNumber != null) Modifier.clickable(onClick = onTypeNumber).heightIn(min = Spacing.touch).wrapContentHeight(Alignment.CenterVertically) else Modifier).testTag("exercise_target_${e.slotId}$sfx"))
+                        modifier = (if (onTypeNumber != null) Modifier.clickable(onClick = onTypeNumber).heightIn(min = 40.dp).wrapContentHeight(Alignment.CenterVertically) else Modifier).testTag("exercise_target_${e.slotId}$sfx"))
                 Text(if (e.free) stringResource(Res.string.preview_free_number) else if (e.levelFiveEligible) stringResource(Res.string.preview_level_extension) else if (chain != null) stringResource(Res.string.preview_chain_pos, chain.first + 1, chain.second) else stringResource(Res.string.preview_level, e.tier, levels), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("level_${e.slotId}$sfx"))
                 }
-                FilledTonalIconButton(onClick = { onStep(1) }, enabled = if (chain != null) chain.first < chain.second - 1 else e.tier < levels || e.tier == levels, modifier = Modifier.size(Spacing.touch).testTag("level_plus_${e.slotId}$sfx")) { Icon(Icons.Filled.Add, stringResource(Res.string.stepper_increase)) }
+                FilledTonalIconButton(onClick = { onStep(1) }, enabled = if (chain != null) chain.first < chain.second - 1 else e.tier < levels || e.tier == levels, modifier = Modifier.size(40.dp).testTag("level_plus_${e.slotId}$sfx")) { Icon(Icons.Filled.Add, stringResource(Res.string.stepper_increase)) }
             }
         }
     }
@@ -265,11 +273,11 @@ private fun BreakRow(slotId: String, p: WorkoutPlan, round: Int, names: Map<Stri
                     )
                     IconButton(onClick = onChange, modifier = Modifier.testTag("break_change_$slotId$sfx")) { Icon(Icons.Filled.Refresh, changeLabel) }
                 } else Row(
-                    Modifier.padding(start = Spacing.m, top = Spacing.xs, bottom = Spacing.xs),
+                    Modifier.padding(start = Spacing.m, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(Res.string.preview_break_stretch, stretches.joinToString(" + "), formatClock(secs)), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                    Box(Modifier.size(Spacing.touch), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Refresh, changeLabel) }
+                    Text(stringResource(Res.string.preview_break_stretch, stretches.joinToString(" + "), formatClock(secs)), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Refresh, changeLabel, Modifier.size(18.dp)) }
                 }
             }
             val breakModifier = Modifier.weight(1f).testTag("break_$slotId$sfx")
@@ -390,6 +398,8 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
     var typeFor by remember { mutableStateOf<Pair<String, Int>?>(null) }      // slot and set of the number being typed
     var addAfter by remember { mutableStateOf<String?>("") }   // "" = closed, null = at the start, else after that slot
     var timelineOpen by remember { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var notesOpen by rememberSaveable { mutableStateOf(false) }
     var workoutSettingsOpen by rememberSaveable { mutableStateOf(false) }
     val live by SessionBus.state.collectAsState()
     val running = live?.takeIf { !it.isTerminal } != null   // a workout is already running: START would be ignored by the service, so the button opens it
@@ -421,12 +431,12 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth().padding(Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                    AppOutlinedButton(onClick = { saveDialog = true }, enabled = result is PlanResult.Ready, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("save_routine_button")) { Text(stringResource(Res.string.routine_save), textAlign = TextAlign.Center) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    AppOutlinedButton(onClick = { saveDialog = true }, enabled = result is PlanResult.Ready, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("save_routine_button")) { Text(stringResource(Res.string.routine_save), textAlign = TextAlign.Center) }
                     Button(
                         onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (!running) startPlan(ctx, withRestDurations((result as PlanResult.Ready).plan, restDurations)); onStarted() },
                         enabled = running || result is PlanResult.Ready,
-                        modifier = Modifier.weight(1.6f).heightIn(min = 56.dp).testTag("start_button"),
+                        modifier = Modifier.weight(1.6f).heightIn(min = 50.dp).testTag("start_button"),
                         shape = RoundedCornerShape(Radius.button),
                     ) { Text(stringResource(if (running) Res.string.train_open_workout else Res.string.train_start).uppercase(), style = MaterialTheme.typography.titleLarge) }
                 }
@@ -464,20 +474,27 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                         return@Column
                     }
                     val set = 1
+                    val allNotes = planNotesOf(p)
+                    val painNotes = allNotes.filter { it.kind == NoteKind.PAIN }
+                    val otherNotes = allNotes.filter { it.kind != NoteKind.PAIN }
+                    val formatLabel = stringResource(when (format) { WorkoutFormat.CIRCUIT -> Res.string.format_circuit; WorkoutFormat.PAIRS -> Res.string.format_pairs; WorkoutFormat.STRAIGHT -> Res.string.format_straight })
+                    val estMin = (estimateDurationSeconds(p, data.progress.sessionPace) + 30) / 60
+                    val roundEntries = circuitOf(p, set)
+                    // 9.7 P4-03: title (TopAppBar), one summary line, pain notes (always visible), collapsed Settings & Notes rows, then the exercise list.
                     Text(
-                        stringResource(Res.string.preview_header, io.github.gonbei774.calisthenicsmemory.ui.components.countText(Res.plurals.count_rounds, p.rounds), (estimateDurationSeconds(p, data.progress.sessionPace) + 30) / 60, stringResource(if (p.timed) Res.string.style_timed else Res.string.style_reps)),
-                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("preview_header"),
+                        stringResource(
+                            Res.string.preview_summary_line,
+                            estMin,
+                            io.github.gonbei774.calisthenicsmemory.ui.components.countText(Res.plurals.count_exercises, roundEntries.size),
+                            io.github.gonbei774.calisthenicsmemory.ui.components.countText(Res.plurals.count_rounds, p.rounds),
+                            formatLabel,
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("preview_header"),
                     )
-                    generalSessionSummary(p, data.catalog)?.let { summary ->
-                        Text(
-                            stringResource(Res.string.preview_general_session, summary.label.toString(), summary.variationIds.joinToString(", ") { names[it] ?: it }),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AppAccentTheme.colors.text,
-                            modifier = Modifier.testTag("general_session_summary"),
-                        )
-                    }
-                    EquipmentNeededRow(app.calisthenics.domain.equipment.planEquipment(data.catalog, p.blocks.mapNotNull { it.variationId }, profile))
-                    InfoRow(p, onRemovePain = { note ->
+                    PainNotesRow(painNotes, onRemovePain = { note ->
                         scope.launch {
                             val src = io.github.gonbei774.calisthenicsmemory.ui.history.RoomHistorySource(ctx)
                             val matchingFamily = data.catalog.variations.firstOrNull { note.text.startsWith(it.name) }?.familyId
@@ -496,54 +513,86 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                             if (changed) onRefreshData()
                         }
                     })
-                    // R8.1-T05 (F5): Straight sets / Pairs / Circuit, and the number of sets, in the Preview
-                    Column(Modifier.fillMaxWidth().testTag("format_picker"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Caption(stringResource(Res.string.train_format_caption))
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            WorkoutFormat.entries.forEachIndexed { i, f ->
-                                SegmentedButton(selected = format == f, onClick = { format = f; TrainSettingsStore.save(ctx, TrainSettingsStore.load(ctx).copy(format = f)) }, colors = appSegmentedColors(), shape = SegmentedButtonDefaults.itemShape(i, WorkoutFormat.entries.size), icon = {}, modifier = Modifier.testTag("preview_format_${f.name}")) {
-                                    Text(stringResource(when (f) { WorkoutFormat.CIRCUIT -> Res.string.format_circuit; WorkoutFormat.PAIRS -> Res.string.format_pairs; WorkoutFormat.STRAIGHT -> Res.string.format_straight }), maxLines = 1)
+                    val rule = edits.rule ?: routine.rule
+                    // Collapsed single-line "Settings" row (opens in place).
+                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { settingsOpen = !settingsOpen }.heightIn(min = 38.dp).padding(horizontal = Spacing.m, vertical = 4.dp).testTag("preview_settings_toggle"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(Res.string.preview_settings_row), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("$formatLabel · ${p.rounds}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1)
+                                Icon(if (settingsOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            if (settingsOpen) Column(Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                // R8.1-T05 (F5): Straight sets / Pairs / Circuit, and the number of sets, in the Preview
+                                Column(Modifier.fillMaxWidth().testTag("format_picker"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Caption(stringResource(Res.string.train_format_caption))
+                                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                        WorkoutFormat.entries.forEachIndexed { i, f ->
+                                            SegmentedButton(selected = format == f, onClick = { format = f; TrainSettingsStore.save(ctx, TrainSettingsStore.load(ctx).copy(format = f)) }, colors = appSegmentedColors(), shape = SegmentedButtonDefaults.itemShape(i, WorkoutFormat.entries.size), icon = {}, modifier = Modifier.testTag("preview_format_${f.name}")) {
+                                                Text(stringResource(when (f) { WorkoutFormat.CIRCUIT -> Res.string.format_circuit; WorkoutFormat.PAIRS -> Res.string.format_pairs; WorkoutFormat.STRAIGHT -> Res.string.format_straight }), maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                    if (!(edits.rule ?: routine.rule).isRange) Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(stringResource(if (format == WorkoutFormat.CIRCUIT) Res.string.train_rounds_caption else Res.string.train_sets_caption), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                        io.github.gonbei774.calisthenicsmemory.ui.components.Stepper(sets, { sets = it; TrainSettingsStore.save(ctx, TrainSettingsStore.load(ctx).copy(rounds = it)) }, MIN_TRAIN_ROUNDS..MAX_EXPLICIT_ROUNDS, tag = "preview_rounds")
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    val maxEx = remember(data, routine, profile, settings.goalId, settings.additionalPools, settings.focus, betweenMode) { reachableExercisesPerRound(data.catalog, routine, data.progress, profile, settings) }
+                                    val shownCount = exercisesPerRoundOf(p).coerceAtLeast(1)   // what the list holds, hand edits included
+                                    Text(stringResource(Res.string.train_exercises_stepper_caption), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                    io.github.gonbei774.calisthenicsmemory.ui.components.Stepper(shownCount, { chooseCount(it) }, 1..maxOf(maxEx, shownCount), tag = "preview_exercises")
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(Res.string.feedback_preparation_time), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                    Stepper(preparationSeconds, { preparationSeconds = it.coerceIn(1, 30); TrainSettingsStore.save(ctx, TrainSettingsStore.load(ctx).copy(preparationSeconds = it.coerceIn(1, 30))) }, 1..30, tag = "preparation_seconds", valueText = { "$it s" })
+                                }
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                    Caption(stringResource(Res.string.train_between_caption))
+                                    BetweenSetSelector(betweenMode, ::chooseBetween)
+                                }
+                                // 9.6 D11: collapse Rep range / Custom progression rule selector into a "Workout settings" row.
+                                val ruleSummary = stringResource(when (rule.kind) { RuleKind.APP_LEVELS -> Res.string.rule_app_levels; RuleKind.REP_RANGE -> Res.string.rule_rep_range; RuleKind.CUSTOM -> Res.string.rule_custom })
+                                Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable { workoutSettingsOpen = !workoutSettingsOpen }.padding(horizontal = Spacing.m, vertical = Spacing.s).heightIn(min = 48.dp).testTag("workout_settings_toggle"),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(stringResource(Res.string.preview_workout_settings), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                            Text(ruleSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                            Icon(if (workoutSettingsOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                                        }
+                                        if (workoutSettingsOpen) Column(Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.m)) {
+                                            RulePicker(rule) { edits = edits.copy(rule = it) }
+                                        }
+                                    }
                                 }
                             }
                         }
-                        if (!(edits.rule ?: routine.rule).isRange) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(if (format == WorkoutFormat.CIRCUIT) Res.string.train_rounds_caption else Res.string.train_sets_caption), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            io.github.gonbei774.calisthenicsmemory.ui.components.Stepper(sets, { sets = it; TrainSettingsStore.save(ctx, TrainSettingsStore.load(ctx).copy(rounds = it)) }, MIN_TRAIN_ROUNDS..MAX_EXPLICIT_ROUNDS, tag = "preview_rounds")
+                    }
+                    // Collapsed single-line "Notes (n)" row (opens in place).
+                    if (otherNotes.isNotEmpty()) {
+                        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { notesOpen = !notesOpen }.heightIn(min = 38.dp).padding(horizontal = Spacing.m, vertical = 4.dp).testTag("preview_notes_toggle"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(stringResource(Res.string.preview_notes_row, otherNotes.size), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Icon(if (notesOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                                if (notesOpen) Column(Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.s)) {
+                                    InfoRow(otherNotes)
+                                }
+                            }
                         }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val maxEx = remember(data, routine, profile, settings.goalId, settings.additionalPools, settings.focus, betweenMode) { reachableExercisesPerRound(data.catalog, routine, data.progress, profile, settings) }
-                        val shownCount = exercisesPerRoundOf(p).coerceAtLeast(1)   // what the list holds, hand edits included
-                        Text(stringResource(Res.string.train_exercises_stepper_caption), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        io.github.gonbei774.calisthenicsmemory.ui.components.Stepper(shownCount, { chooseCount(it) }, 1..maxOf(maxEx, shownCount), tag = "preview_exercises")
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(Res.string.feedback_preparation_time), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Stepper(preparationSeconds, { preparationSeconds = it.coerceIn(1, 30); TrainSettingsStore.save(ctx, TrainSettingsStore.load(ctx).copy(preparationSeconds = it.coerceIn(1, 30))) }, 1..30, tag = "preparation_seconds", valueText = { "$it s" })
-                    }
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Caption(stringResource(Res.string.train_between_caption))
-                        BetweenSetSelector(betweenMode, ::chooseBetween)
                     }
                     savedNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AppAccentTheme.colors.text, modifier = Modifier.testTag("routine_saved_note")) }
-                    val rule = edits.rule ?: routine.rule
-                    // 9.6 D11: collapse Rep range / Custom progression rule selector into a "Workout settings" row.
-                    val ruleSummary = stringResource(when (rule.kind) { RuleKind.APP_LEVELS -> Res.string.rule_app_levels; RuleKind.REP_RANGE -> Res.string.rule_rep_range; RuleKind.CUSTOM -> Res.string.rule_custom })
-                    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Row(
-                                Modifier.fillMaxWidth().clickable { workoutSettingsOpen = !workoutSettingsOpen }.padding(horizontal = Spacing.m, vertical = Spacing.s).heightIn(min = 48.dp).testTag("workout_settings_toggle"),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(stringResource(Res.string.preview_workout_settings), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                Text(ruleSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-                                Icon(if (workoutSettingsOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
-                            }
-                            if (workoutSettingsOpen) Column(Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.m)) {
-                                RulePicker(rule) { edits = edits.copy(rule = it) }
-                            }
-                        }
-                    }
                     // R7-T10 (O1): under a range rule the numbers are the range, so the stepper steps through the exercises of the chain
                     if (rule.isRange) Text(stringResource(Res.string.rule_range_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("rule_range_note"))
                     // one tile: the same design in the round view and in the full timeline
@@ -616,12 +665,20 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                             }
                         }
                     }
-                    // R7.2-T01 (F1): one round view for all sets (the edits apply to every set), no set tabs; the full timeline below lists every set
+                    // 9.7 P4-03: exercise list starts immediately on the first screen; secondary headers & equipment follow below it.
+                    roundEntries.forEachIndexed { i, e -> Tile(i, e, roundEntries, set, "", null, false) }
                     Text(stringResource(Res.string.preview_all_sets, (estimateBlocksDurationSeconds(p.blocks.filter { it.roundIndex == set }, p.timed, data.progress.sessionPace) + 30) / 60), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("all_sets_header").padding(top = Spacing.xs))
                     Caption(stringResource(Res.string.preview_applies_to_all))
                     AddButton({ addAfter = null }, Modifier.align(Alignment.End).testTag("add_start"))
-                    val roundEntries = circuitOf(p, set)
-                    roundEntries.forEachIndexed { i, e -> Tile(i, e, roundEntries, set, "", null, false) }
+                    generalSessionSummary(p, data.catalog)?.let { summary ->
+                        Text(
+                            stringResource(Res.string.preview_general_session, summary.label.toString(), summary.variationIds.joinToString(", ") { names[it] ?: it }),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppAccentTheme.colors.text,
+                            modifier = Modifier.testTag("general_session_summary"),
+                        )
+                    }
+                    EquipmentNeededRow(app.calisthenics.domain.equipment.planEquipment(data.catalog, p.blocks.mapNotNull { it.variationId }, profile))
                     // R7-T13 (D10): the cool-down after the last set: timed minutes with - / +, or stretches that can be swapped
                     // R8.2-T03 (G3): the included conditioning finisher: minutes with - / + and its exercises removable
                     val condBlocks = p.blocks.filter { it.slotId?.startsWith("cond") == true }

@@ -659,4 +659,7 @@
     <string name="preview_finding_chip">Finding your level</string>
     <string name="end_finding_result_reps">You did %1$d. We start you at level %2$d: %3$d reps next time.</string>
     <string name="end_finding_result_hold">You did %1$d s. We start you at level %2$d: %3$d s next time.</string>
+    <string name="preview_summary_line">%1$d min · %2$s · %3$s · %4$s</string>
+    <string name="preview_settings_row">Settings</string>
+    <string name="preview_notes_row">Notes (%1$d)</string>
 </resources>

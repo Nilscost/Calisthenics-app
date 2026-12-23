@@ -70,6 +70,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("between_stretch").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("preview_button").performClick(); rule.waitForIdle()
 
+        openSettings()
         rule.onNodeWithTag("between_stretch").assertIsSelected()
         assertEquals(BetweenSetMode.STRETCH,
             io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)?.betweenSetMode)
@@ -137,6 +138,7 @@ class PreviewScreenTest {
         io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.put(app,
             io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraft(key, edits = PlanEdits(extraStretches = mapOf("push" to listOf(extraId))), rest = mapOf("push" to 75), betweenSetMode = BetweenSetMode.REST, ruleDefaultVersion = 1))
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("between_flow").performScrollTo().performClick(); rule.waitForIdle()
         val currentSettings = TrainSettingsStore.load(app)
         val currentDraft = io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)!!
@@ -265,6 +267,16 @@ class PreviewScreenTest {
         CalisthenicsMemoryTheme(darkTheme = false) { PreviewScreen(onBack = {}, onStarted = onStarted) }
     }
 
+    private fun openSettings() {
+        rule.onNodeWithTag("preview_settings_toggle").performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    private fun openNotes() {
+        rule.onNodeWithTag("preview_notes_toggle").performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
     // R7-T13 (D10): the cool-down is part of the Preview: timed minutes with - / +, or stretches that can be swapped
     @Test fun aTimedCooldownShowsItsMinutesAndTheyCanBeChanged() {
         app.getSharedPreferences("train", Context.MODE_PRIVATE).edit().putBoolean("cooldown", true).putString("cooldown_mode", "TIMED").commit()
@@ -306,6 +318,7 @@ class PreviewScreenTest {
     // R8.1-T05 (F5): Straight sets / Pairs / Circuit and the number of sets are chosen in the Preview too
     @Test fun theSetFormatAndTheNumberOfSetsAreChosenInThePreview() {
         show(); rule.waitForIdle()
+        openSettings()
         for (f in listOf("CIRCUIT", "PAIRS", "STRAIGHT")) rule.onNodeWithTag("preview_format_$f").performScrollTo().assertExists()
         rule.onNodeWithTag("preview_format_CIRCUIT").assertIsSelected()
         rule.onNodeWithTag("preview_format_STRAIGHT").performScrollTo().performClick(); rule.waitForIdle()
@@ -319,6 +332,7 @@ class PreviewScreenTest {
     // R8.2 (train-count): the exercises per round are chosen in the Preview too; same setting as Train, the list holds exactly that many
     @Test fun theExercisesPerRoundAreChosenInThePreviewAndStayInSyncWithTheSetting() {
         show(); rule.waitForIdle()
+        openSettings()
         fun shown() = rule.onNodeWithTag("preview_exercises_value").performScrollTo().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("").trim().toInt()
         val before = shown()
         rule.onNodeWithTag("preview_exercises_plus").performScrollTo().performClick(); rule.waitForIdle()
@@ -334,6 +348,7 @@ class PreviewScreenTest {
         val s = TrainSettingsStore.load(app)
         TrainSettingsStore.save(app, s.copy(betweenSetMode = BetweenSetMode.FLOW, flow = true, stretchOn = false))
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("preview_flow_switch").assertDoesNotExist()
         rule.onNodeWithTag("preparation_seconds_value").performScrollTo().assertTextEquals("5 s")
         rule.onNodeWithTag("preparation_seconds_plus").performScrollTo().performClick(); rule.waitForIdle()
@@ -352,6 +367,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("swap_option_pushup-knee").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
         rule.onNodeWithTag("level_plus_squat").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rest_pull_plus").performScrollTo().performClick(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("preview_format_PAIRS").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("remove_core2").performScrollTo().performClick(); rule.waitForIdle()
         val level = rule.onNodeWithTag("level_squat").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.toString()
@@ -363,6 +379,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("exercise_core2").assertDoesNotExist()
         assertEquals(level, rule.onNodeWithTag("level_squat").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.toString())
         assertEquals(rest, rest())
+        openSettings()
         rule.onNodeWithTag("preview_format_PAIRS").assertIsSelected()
     }
 
@@ -386,7 +403,8 @@ class PreviewScreenTest {
     @Test fun headerSaysRoundsMinutesAndStyle() {
         show(); rule.waitForIdle()
         rule.onNodeWithTag("preview_header").assertTextContains("4 rounds", substring = true)
-        rule.onNodeWithTag("preview_header").assertTextContains("Reps", substring = true)
+        rule.onNodeWithTag("preview_header").assertTextContains("Circuit", substring = true)
+        rule.onNodeWithTag("preview_header").assertTextContains("min", substring = true)
     }
 
     @Test fun oneCardPerExerciseOfTheCircuit() {
@@ -462,10 +480,12 @@ class PreviewScreenTest {
         io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.put(app,
             io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraft(key, PlanEdits(swaps = mapOf("push" to "squat-air"))))
         show(); rule.waitForIdle()
-        // R8.1-T08 (F10): was asserting the "unreviewed draft" bubble; the row now only points at the notes, and no draft bubble exists anywhere in the Preview
+        // R8.1-T08 (F10) / 9.7 P4-03: non-pain notes sit behind the collapsed "Notes (n)" row and open in place.
+        rule.onNodeWithTag("preview_notes_toggle").assertExists()
+        rule.onNodeWithTag("plan_note_0").assertDoesNotExist()
+        openNotes()
         rule.onNodeWithTag("info_row").assertExists()
         rule.onNodeWithTag("plan_note_0").assertExists()
-        rule.onNodeWithTag("plan_note_2").assertDoesNotExist()   // at most two lines until More is opened
         rule.onNodeWithText("Check the notes", substring = true).assertDoesNotExist()
         rule.onNodeWithText("unreviewed draft", substring = true).assertDoesNotExist()
     }
@@ -757,6 +777,7 @@ class PreviewScreenTest {
     // R7-T10 (O1, D12): under a range rule the stepper steps through the exercises of the chain and the numbers stay the range
     @Test fun underARepRangeTheStepperMovesToTheNextExerciseOfTheChainAndKeepsTheRange() {
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("rule_picker").assertDoesNotExist()   // 9.6 D11: collapsed by default under Workout settings
         rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_REP_RANGE").performScrollTo().performClick(); rule.waitForIdle()
@@ -778,6 +799,7 @@ class PreviewScreenTest {
     // ---- V21: the progression rule picker
     @Test fun theRuleDefaultsToAppLevelsAndRepRangeShowsRangesAndThreeSets() {
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_APP_LEVELS").performScrollTo().assertIsSelected()
         rule.onNodeWithTag("rule_REP_RANGE").performClick(); rule.waitForIdle()
@@ -790,6 +812,7 @@ class PreviewScreenTest {
 
     @Test fun customHasEditableSetsRangeAndSessions() {
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_CUSTOM").performScrollTo().performClick(); rule.waitForIdle()
         for (t in listOf("rule_sets", "rule_from", "rule_to", "rule_sessions")) rule.onNodeWithTag("${t}_value").assertExists()
