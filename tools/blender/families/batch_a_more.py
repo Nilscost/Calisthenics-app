@@ -95,8 +95,8 @@ def dip_parallel():
 
     def pose(d):
         lean = 10 + 14 * d
-        drop = .565 - (.565 - .26) * d
-        dx = .02 + .07 * d
+        drop = .565 - (.565 - .400) * d
+        dx = .02 + .268 * d
         sh_mid = [wx + dx, 0, wz + math.sqrt(max(drop ** 2 - dx ** 2, 0))]
         up = [_s(lean), 0, _c(lean)]
         pelvis = sub(sh_mid, mul(up, .47))

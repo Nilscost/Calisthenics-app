@@ -139,7 +139,7 @@ def pushup_archer():
         values=sample(phases,t)
         return pose(values['a'],1 if t<.5 else -1)
     return dict(seconds=6, keys=[(i/144,frame(i/144)) for i in range(145)],
-                cam_az=65,cam_el=28,props=[],motion_profile='archer-alternating',
+                cam_az=84,cam_el=37,props=[],motion_profile='archer-alternating',
                 anatomy_detail=True)
 
 
@@ -228,11 +228,28 @@ def _pike(px, pz, p, ankle=(-0.9, 0.10, 0.08), wx=0.05, wy=0.20):
                             elbow=[-0.3, 0.5, 1.0], hand=[1, 0, 0], palm=[0, 0, -1], grip=0.0))
 
 
+def _pike_rep(elevated):
+    from poses import dense
+    lift = .36 if elevated else 0
+    start, end = ((39, 21), (151, 155)) if elevated else ((66, 44), (140, 145))
+    def pose(a, p):
+        # Pivot the straight legs on the ankles, then add the hip-pelvis offset.
+        t, u = math.radians(a), math.radians(p)
+        x = .869*math.cos(t) + .03*math.sin(u)
+        z = .11 + lift + .869*math.sin(t) + .03*math.cos(u)
+        k = _pike(x, z, p, ankle=(0,.10,.11+lift), wx=wx)
+        k.update(**both(elbow=[-.85,.4,.3], foot=[.95,0,-.3]))
+        return k
+    a, p = math.radians(start[0]), math.radians(end[0])
+    dz = .075 + lift + .869*math.sin(a) + .5*math.cos(p)
+    wx = .869*math.cos(a) + .5*math.sin(p) + math.sqrt(.569**2 - dz**2 - .02**2)
+    phases = rep(dict(a=start[0],p=end[0]), dict(a=start[1],p=end[1]))
+    props = [dict(kind='box',center=[.05,0,.18],size=[.48,.55,.36])] if elevated else []
+    return dict(seconds=3, keys=dense(pose,phases,72), cam_az=22, cam_el=12, props=props)
+
+
 def pike_pushup():
-    # Toes on the floor, legs straight; the head lowers between the hands and the upper arms bend.
-    top = _pike(-0.6, 0.85, 140, ankle=(-0.95, 0.10, 0.08))
-    bottom = _pike(-0.35, 0.70, 145, ankle=(-0.95, 0.10, 0.08))
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=10, props=[])
+    return _pike_rep(False)
 
 
 def pike_pushup_elevated():

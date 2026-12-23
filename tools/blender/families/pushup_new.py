@@ -36,15 +36,23 @@ def pushup_half_one_arm():
     keys=dense(lambda a:one_arm(a,wx=.02),rep({'a':17},{'a':8}),48)
     return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[])
 
+def _supported_plank(a, elevated=False):
+    # Wide stance, fixed toes. Rotate the free hand and its elbow pole with the trunk.
+    t = math.radians(a)
+    c, s = math.cos(t), math.sin(t)
+    return base_pose(pelvis=[.885*c, 0, .11+.885*s], p1=90-a, p2=90-a, hp=-5,
+        **both(ankle=[0,.245,.11], knee=[0,0,-1], foot=[.95,0,-.30], grip=0),
+        wrist_r=[1.19,-.1,.555] if elevated else [1.11,-.1,.035],
+        elbow_r=[-1,-.42,.3], hand_r=[1,0,0], palm_r=[0,0,-1],
+        wrist_l_rel=[-.41*c-.145*s,-.10,-.41*s+.145*c],
+        elbow_l=[-c,.95,-s], hand_l=[.2*c,-1,.2*s], palm_l=[s,0,-c])
+
+
 def pushup_one_arm_elevated():
-    # A narrow counter edge: the hand stays at its front edge throughout the rep.
-    box=dict(kind='box',center=[.60,-.1,.46],size=[.40,.72,.92])
-    def k(a):
-        p=one_arm(a,wx=.40,ankle_x=-1.0)
-        p['wrist_r']=[.40,-.10,.92]
-        return p
-    keys=dense(lambda a:k(a),rep({'a':50.3},{'a':40}),48)
-    return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[box])
+    counter = dict(kind='box', center=[1.36,0,.26], size=[.40,.72,.52])
+    keys = dense(lambda a: _supported_plank(a, True), rep({'a':45},{'a':24}), 72)
+    return dict(seconds=3, keys=keys, cam_az=-22, cam_el=22, props=[counter])
+
 
 def pushup_one_arm_straight_body():
     keys=dense(lambda a: one_arm(a,wide=False),rep({'a':17},{'a':4}),48)
