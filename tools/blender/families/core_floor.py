@@ -192,103 +192,69 @@ def _kneeling_rollout(s):
                      palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0.8,grip_r=0.8)
 
 
-def _rollout_kneeling(stop=False):
-    limit=0.55 if stop else 1.0
-    def pose(s): return _kneeling_rollout(limit*s)
-    keyed=[(0.0,{"s":0.0}),(0.14,{"s":0.0}),(0.55,{"s":1.0}),
-           (0.63,{"s":1.0}),(0.98,{"s":0.0})]
-    keys=dense(pose,keyed,steps=48)
-    end=pose(1.0)["wrist_r"][0]
-    wall=[dict(kind="box",center=[end+0.115,0,0.55],size=[0.05,0.8,1.1])] if stop else []
-    return dict(seconds=4.0,keys=keys,cam_az=28,cam_el=18,
-                props=_wheel_prop()+wall)
+def _rollout(style):
+    # Drive both the standing and kneeling arcs from fixed toes. Angles
+    # below are ankle->knee, knee->hip and hip->shoulder above horizontal.
+    kneel = math.degrees(math.asin((.056-.22)/.43))
+    pike = (43, 43, -17)
+    long = (-2, -2, -2)
+    sit = (kneel, 87, 26)
+    low = (kneel, 6, 6)
+    if style == 'negative':
+        phases = [(0, pike), (.04, pike), (.46, long), (.56, low),
+                  (.79, sit), (.83, sit), (.99, pike)]
+    else:
+        start = sit if style == 'knees' else pike
+        end = low if style == 'knees' else (19, 19, -9) if style == 'wall' else long
+        phases = [(0, start), (.07, start), (.49, end), (.59, end), (.98, start)]
+
+    def pose(shin, thigh, back):
+        x = -.8+.43*_c(shin)+.44*_c(thigh)
+        z = .22+.43*_s(shin)+.44*_s(thigh)
+        if style == 'negative' and thigh > 43:
+            # Fold at the hip as the knees leave the mat on the reset.
+            back -= 4*_s(180*(thigh-43)/44)
+        sx, sz = x+.50*_c(back), z+.50*_s(back)
+        # Keep the axis of the grip just below the wrists.
+        wx = sx+math.sqrt(max(0, .5699**2-(sz-.15)**2))
+        return base_pose(pelvis=[x+.03*_c(back), 0, z+.03*_s(back)],
+                         p1=90-back, p2=90-back, hp=0,
+                         **both(ankle=[-.8, .09, .22], foot=[0, 0, -1], knee=[0, 0, -1],
+                                wrist=[wx, .18, .15], elbow=[0, 1, 0],
+                                hand=[.92, 0, -1], palm=[-1, 0, -.92], grip=.87))
+
+    keys = dense(pose, [(t, dict(shin=a, thigh=b, back=c)) for t, (a, b, c) in phases], 144)
+    props = []
+    # Twelve joint-attached segments put the bottom of the rim at z=0.
+    def rim(i):
+        return pt('wrist_r', (.09*_c(30*i), .18, -.048+.09*_s(30*i)))
+    for i in range(12):
+        props.append(dict(kind='rod', a=rim(i), b=rim(i+1), r=.012))
+    props.append(dict(kind='rod', a=pt('wrist_r', (0, -.05, -.048)),
+                      b=pt('wrist_l', (0, .05, -.048)), r=.017))
+    if style == 'wall':
+        stop = pose(*end)['wrist_r'][0]+.127
+        props.append(dict(kind='box', center=[stop, 0, .55], size=[.05, .8, 1.1]))
+    if style in ('knees', 'negative'):
+        props.append(dict(kind='box', center=[-.4, 0, .003], size=[.55, .65, .006]))
+    return dict(seconds=6. if style == 'negative' else 4., keys=keys,
+                cam_az=21, cam_el=13, props=props)
 
 
 def rollout_knees():
-    return _rollout_kneeling(False)
+    return _rollout('knees')
 
 
 def rollout_ramp():
-    return _rollout_kneeling(True)
-
-
-def _standing_rollout_pose(phase):
-    # High-hip pike folds at the hips, then unfolds to a straight plank;
-    # the toes remain planted while the wheel follows the hands.
-    leg_pitch=50+30*phase
-    pitch1=80
-    pitch2=120-40*phase
-    leg=math.radians(leg_pitch); lower=math.radians(pitch1)
-    hip=[-0.80+0.868*math.sin(leg),0,0.08+0.868*math.cos(leg)]
-    pelvis=[hip[0]+0.03*math.sin(lower),0,hip[2]+0.03*math.cos(lower)]
-    wl=_reach_wrist(pelvis,pitch1,1,pitch2)
-    wr=_reach_wrist(pelvis,pitch1,-1,pitch2)
-    return base_pose(pelvis=pelvis,p1=pitch1,p2=pitch2,hp=-8,
-                     ankle_l=[-0.80,0.10,0.08],ankle_r=[-0.80,-0.10,0.08],
-                     knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[-1,0,0],foot_r=[-1,0,0],
-                     wrist_l=wl,wrist_r=wr,
-                     elbow_l=[0,0.5,-1],elbow_r=[0,-0.5,-1],hand_l=[1,0,0],hand_r=[1,0,0],
-                     palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0.8,grip_r=0.8)
-
-
-def _blend_pose(a,b,t):
-    out={}
-    for k,v in a.items():
-        w=b[k]
-        out[k]=[x+(y-x)*t for x,y in zip(v,w)] if isinstance(v,list) else v+(w-v)*t
-    return out
-
-
-def _kneeling_transition(a,b,t):
-    pose=_blend_pose(a,b,t)
-    # Clear the knees during the standing-to-kneeling fold, then settle onto
-    # the mat at the kneeling endpoint instead of interpolating through it.
-    pose["pelvis"][2]+=0.06*math.sin(math.pi*t)
-    pose["wrist_l"]=_reach_wrist(pose["pelvis"],pose["p1"],1)
-    pose["wrist_r"]=_reach_wrist(pose["pelvis"],pose["p1"],-1)
-    p=math.radians(pose["p1"])
-    hx=pose["pelvis"][0]-0.03*math.sin(p)
-    hz=pose["pelvis"][2]-0.03*math.cos(p)
-    dx=math.sqrt(max(0.0,0.862**2-(hz-0.08)**2))
-    pose["ankle_l"]=[hx-dx,0.10,0.08]
-    pose["ankle_r"]=[hx-dx,-0.10,0.08]
-    return pose
-
-
-def _negative_kneel(s):
-    pose=_kneeling_rollout(s)
-    pose["pelvis"][2]+=0.04*math.sin(math.pi*s)
-    pose["wrist_l"]=_reach_wrist(pose["pelvis"],pose["p1"],1)
-    pose["wrist_r"]=_reach_wrist(pose["pelvis"],pose["p1"],-1)
-    return pose
+    return _rollout('wall')
 
 
 def rollout_negative():
-    mat=dict(kind="box",center=[-0.45,0,0.015],size=[1.5,0.9,0.03])
-    # Roll out from a fixed-foot pike, lower the knees, return from the knees,
-    # then restore the pike for a seamless loop.
-    stand0=_standing_rollout_pose(0.0)
-    stand1=_standing_rollout_pose(1.0)
-    kneel0=_kneeling_rollout(0.0)
-    kneel1=_kneeling_rollout(1.0)
-    def pose(s):
-        if s<0.32: return _standing_rollout_pose(s/0.32)
-        if s<0.42: return _kneeling_transition(stand1,kneel1,(s-0.32)/0.10)
-        if s<0.62: return _negative_kneel(1-(s-0.42)/0.20)
-        if s<0.72: return _kneeling_transition(kneel0,stand0,(s-0.62)/0.10)
-        return stand0
-    keyed=[(0.0,{"s":0.0}),(0.14,{"s":0.0}),(0.62,{"s":1.0}),
-           (0.72,{"s":1.0}),(0.98,{"s":0.0})]
-    return dict(seconds=4.0,keys=dense(pose,keyed,steps=48),cam_az=28,cam_el=18,
-                props=_wheel_prop()+[mat])
+    return _rollout('negative')
 
 
 def rollout_standing():
-    # Same full straight-body reach, but return all the way to a straight-knee pike.
-    keyed=[(0.0,{"phase":0.0}),(0.14,{"phase":0.0}),(0.52,{"phase":1.0}),
-           (0.62,{"phase":1.0}),(0.98,{"phase":0.0})]
-    keys=dense(_standing_rollout_pose,keyed,steps=48)
-    return dict(seconds=4.0,keys=keys,cam_az=25,cam_el=18,props=_wheel_prop())
+    return _rollout('standing')
 
 
 def rollout_one_arm():
