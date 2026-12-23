@@ -4,29 +4,6 @@ import math
 from poses import base_pose, dense, rep
 
 
-def _dense(fn, t0, t1, n=36):
-    return [(t0 + (t1 - t0) * i / n, fn(i / n)) for i in range(1, n + 1)]
-
-
-def _cycle(fn):
-    """High start, controlled lower, pause at stretch, then return high."""
-    high, low = fn(1.0), fn(0.0)
-    keys = [(0.0, high), (.12, high)]
-    keys += _dense(lambda s: fn(1 - s), .12, .49)
-    keys += [(.58, low)]
-    keys += _dense(fn, .58, .94)
-    return keys
-
-
-def _wall_hand():
-    return dict(wrist_l=[.43, .20, 1.45], elbow_l=[-1, .2, 0], hand_l=[1, 0, 0],
-                palm_l=[1, 0, 0], grip_l=.25)
-
-
-def _wall():
-    return dict(kind="box", center=[.46, 0, 1.2], size=[.05, .80, 2.4])
-
-
 def _toe_pivot(x, y, z, theta):
     """Ankle/orientation that keeps the rendered foot-tip cap on its surface."""
     a = math.radians(theta)
@@ -64,47 +41,6 @@ def calf_motion(single=False, loaded=False, bent=False, step=False):
     return dict(seconds=4, keys=keys, cam_az=-12, cam_el=4, props=props)
 
 
-def _standing_key(phase, bent=False, single=False, step=False):
-    # phase 0 = heel below step / flat floor, phase 1 = high plantar flexion.
-    step_z = .20 if step else 0.0
-    theta = (34 - 69 * phase) if step else (-34 * phase)
-    toe_x = .20
-    if single:
-        toe_r = _toe_pivot(toe_x, -.10, step_z, theta)
-        reach = .84 if bent else .868
-        dx = toe_r[0][0]
-        dy = -.10 - (-.09)
-        dz = math.sqrt(max(.01, reach * reach - dx * dx - dy * dy))
-        pz = toe_r[0][2] + dz + .03
-        free = [0.25, .10, .55]
-        return base_pose(pelvis=[0, 0, pz], p1=0, p2=0,
-                         ankle_r=toe_r[0], foot_r=toe_r[1], knee_r=[1, 0, 0],
-                         ankle_l_rel=free, foot_l=[1, 0, -.15], knee_l=[1, 0, 0],
-                         **_wall_hand())
-    left = _toe_pivot(toe_x, .10, step_z, theta)
-    right = _toe_pivot(toe_x, -.10, step_z, theta)
-    reach = .84 if bent else .868
-    # Set pelvis height from the actual hip-to-ankle reach so knee flex is
-    # constant even as the foot rotates around its planted ball.
-    vertical = math.sqrt(max(.01, reach * reach - (right[0][0]) ** 2 - .01 ** 2))
-    pz = right[0][2] + vertical + .03
-    knee = [1, 0, 0]
-    return base_pose(pelvis=[0, 0, pz], p1=0, p2=0,
-                     ankle_r=right[0], ankle_l=left[0],
-                     foot_r=right[1], foot_l=left[1], knee_r=knee, knee_l=knee,
-                     **_wall_hand())
-
-
-def _calf(bent=False, single=False, step=False):
-    props = [_wall()]
-    if step:
-        # Compact support only under the ball/toe contact; the heel/ankle stays
-        # beyond its rear footprint so it can descend freely below step height.
-        props.append(dict(kind="box", center=[.155, 0, .10], size=[.07, .60, .20]))
-    keys = _cycle(lambda s: _standing_key(s, bent=bent, single=single, step=step))
-    return dict(seconds=4.0, keys=keys, cam_az=28, cam_el=12, props=props)
-
-
 def calf_raise_bent_knee():
     return calf_motion(bent=True)
 
@@ -113,10 +49,20 @@ def calf_raise_single_bent_knee():
     return calf_motion(bent=True, single=True)
 
 
-def calf_raise_step_bent_knee(): return _calf(bent=True, step=True)
-def calf_raise_step(): return _calf(step=True)
-def calf_raise_step_single_bent_knee(): return _calf(bent=True, single=True, step=True)
-def calf_raise_step_single(): return _calf(single=True, step=True)
+def calf_raise_step_bent_knee():
+    return calf_motion(bent=True, step=True)
+
+
+def calf_raise_step():
+    return calf_motion(step=True)
+
+
+def calf_raise_step_single_bent_knee():
+    return calf_motion(bent=True, single=True, step=True)
+
+
+def calf_raise_step_single():
+    return calf_motion(single=True, step=True)
 
 
 def _balance(eyes_closed=False, cushion=False):
