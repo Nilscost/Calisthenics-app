@@ -1505,3 +1505,13 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `Release97P204HomeCoreTest` failed before fix (2/3 failed); after fix `Release97P204HomeCoreTest`, `Release96T07GeneralRotationTest`, and `Release97T02CoreFallbackTest` passed.
 - **NOT done:** 36-workout 4-profile simulation runs in P2-07; full suite / replay in P2-08.
 - **Choices not in the plan:** kept `hanging-knee-raise-twisting` as `SUPPORT` (not hijacking `active[hanging-legraise]`) and fixed `routeHasNext` so its own level 5 target climbs.
+
+
+## 9.7 P2-05 — Reorder in Pairs end-to-end check and fixes
+- **Verified:** `PreviewScreen.kt` `moveEntry` writes `edits.order`; `applyEdits` sorts slots and clears explicit `group = null`; `assignPairs` then pairs sequentially `(0+1, 2+3, ...)` so the timeline alternates `A,B,A,B` following the new visible order (even for explicit-group and triplet routines). `savedFrom` bakes the new order and `group = null` into `saved.routine.slots`.
+- **Bugs found and fixed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/PlanEdits.kt`: `applyEdits` previously inserted `added` slots before sorting by `order`, pushing any exercise added after reordering to the end instead of `afterSlotId`. Now `added` entries already in `order` are sorted with `order`, and `added` entries not yet in `order` are inserted at `afterSlotId` with `group = null`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/routine/SavedRoutine.kt`: `savedFrom` now clears `order = emptyList()` in `overlay` after baking the order into `saved.routine.slots`, so later edits/adds on the saved routine do not get pushed to the end by a stale `overlay.order`.
+- **Tests:** `Release97P205PairsReorderTest` failed before fix (`reorderThenAddAndSaveRoutineKeepInsertionPositionAndPairsOrder`); after fix `Release97P205PairsReorderTest` (4/4) passed, and `Release97T07ReorderTest`, `Release97T01PairsTest`, `SavedRoutineTest` passed (18/18).
+- **NOT done:** physical touch/mouse/TalkBack drag check on phone/web; full suite in P2-08.
+- **Choices not in the plan:** cleared `group = null` on slots added when `e.order.isNotEmpty()` so Pairs stays strictly sequential with the visible order.

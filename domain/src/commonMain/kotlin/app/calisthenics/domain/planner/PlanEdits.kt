@@ -91,20 +91,36 @@ fun reorderIds(current: List<String>, from: Int, to: Int): List<String> {
     return current.toMutableList().apply { add(to, removeAt(from)) }
 }
 
-/** The routine with the removed slots taken out, the added ones inserted, and any explicit [PlanEdits.order] applied. */
+/** The routine with the removed slots taken out, any explicit [PlanEdits.order] applied, and the added ones inserted. */
 fun applyEdits(routine: Routine, e: PlanEdits): Routine {
     if (e.removed.isEmpty() && e.added.isEmpty() && e.order.isEmpty()) return routine
-    val kept = routine.slots.filter { it.id !in e.removed }.toMutableList()
-    for (a in e.added) {
-        val at = a.afterSlotId?.let { id -> kept.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1) ?: if (a.afterSlotId == null) 0 else kept.size
-        kept.add(at.coerceIn(0, kept.size), a.slot)
+    val filtered = routine.slots.filter { it.id !in e.removed }.toMutableList()
+    if (e.order.isEmpty()) {
+        for (a in e.added) {
+            val at = a.afterSlotId?.let { id -> filtered.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
+                ?: if (a.afterSlotId == null) 0 else filtered.size
+            filtered.add(at.coerceIn(0, filtered.size), a.slot)
+        }
+        return routine.copy(slots = filtered)
     }
-    if (e.order.isEmpty()) return routine.copy(slots = kept)
+    val orderedIds = e.order.toSet()
+    val (addedInOrder, addedAfterOrder) = e.added.partition { it.slot.id in orderedIds }
+    for (a in addedInOrder) {
+        val at = a.afterSlotId?.let { id -> filtered.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
+            ?: if (a.afterSlotId == null) 0 else filtered.size
+        filtered.add(at.coerceIn(0, filtered.size), a.slot)
+    }
     val pos = e.order.withIndex().associate { (i, id) -> id to i }
     // When the person explicitly reorders slots, clear explicit pair groups so PAIRS partners follow the new order (9.7 D7).
-    val ordered = kept.withIndex()
+    val ordered = filtered.withIndex()
         .sortedWith(compareBy({ pos[it.value.id] ?: Int.MAX_VALUE }, { it.index }))
         .map { it.value.copy(group = null) }
+        .toMutableList()
+    for (a in addedAfterOrder) {
+        val at = a.afterSlotId?.let { id -> ordered.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
+            ?: if (a.afterSlotId == null) 0 else ordered.size
+        ordered.add(at.coerceIn(0, ordered.size), a.slot.copy(group = null))
+    }
     return routine.copy(slots = ordered)
 }
 
