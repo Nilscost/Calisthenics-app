@@ -28,6 +28,56 @@ def _forearm_pose(ax=-1.35, angle=11, shift=0.0, bump=0.0, lever=0.27):
                      knee_l=[0,0,1], knee_r=[0,0,1], foot_l=[0.95,0,-0.3], foot_r=[0.95,0,-0.3])
 
 
+def _reach_pose(kneeling, right=0., left=0., arms=True, legs=True, breath=0.):
+    # A slight incline keeps wrists and knees stacked despite the rig's
+    # longer arms. Rotate extended arms rather than blending wrist targets.
+    hip_z = .49 if kneeling else .191+.8698*(.6048-.191)/1.3698
+    a = math.asin((.6048-hip_z)/.50)
+    hip_x = -.15
+    px = hip_x+.03*math.cos(a)
+    pz = hip_z+.03*math.sin(a)
+    sx = hip_x+.50*math.cos(a)
+    pitch = 90-math.degrees(a)
+    k = base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch, hp=breath)
+    for side, sign, arm, leg in (('r', -1, right, left), ('l', 1, left, right)):
+        q = arm if arms else 0.
+        u = leg if legs else 0.
+        angle = math.pi*q/2
+        del k['wrist_'+side+'_rel']
+        k['wrist_'+side] = [sx+.5698*math.sin(angle), sign*.18, .6048-.5698*math.cos(angle)]
+        k['elbow_'+side] = [-1, sign*.35, -.2]
+        k['hand_'+side] = [1, 0, 0]
+        k['palm_'+side] = [0, -sign*math.sin(angle), -math.cos(angle)]
+        k['grip_'+side] = 0.
+        k['knee_'+side] = [0, 0, -1]
+        if kneeling:
+            # Sweep the heel back near the ground before lifting to hip height.
+            t = math.pi*(1-u)/2
+            z = .08+(hip_z-.08)*u**2
+            dz = z-hip_z+.44*math.sin(t)
+            x = hip_x-.44*math.cos(t)-math.sqrt(.4299**2-dz**2)
+            k['foot_'+side] = [-1, 0, -.35*u]
+        else:
+            x = hip_x-.8698*math.cos(a*(1-u))
+            z = hip_z-.8698*math.sin(a*(1-u))
+            k['foot_'+side] = [-u, 0, -1+.65*u]
+        k['ankle_'+side] = [x, sign*.09, z]
+    return k
+
+
+def _alternate(kneeling, pause, arms=True, legs=True):
+    half = 2.+pause
+    phases = []
+    for start, side in ((0, 'right'), (half, 'left')):
+        for t, q in ((0, 0), (.1, 0), (1, 1), (1+pause, 1), (1.9+pause, 0)):
+            values = dict(right=0, left=0)
+            values[side] = q
+            phases.append(((start+t)/(2*half), values))
+    def pose(right, left):
+        return _reach_pose(kneeling, right, left, arms, legs)
+    return dict(seconds=2*half, keys=dense(pose, phases, round(48*half)), cam_az=24, cam_el=16, props=[])
+
+
 def _high_plank(angle=22.5, ax=-1.245, reach=None):
     p0 = [ax + 0.898*_c(angle), 0.0, 0.08 + 0.898*_s(angle)]
     sx = p0[0] + L_SH*_c(angle)
@@ -368,33 +418,20 @@ def _quadruped(arm=None,leg=None,breath=0.0):
 
 
 def bird_dog_quadruped():
-    a=_quadruped(breath=0.005); b=_quadruped(breath=-0.005)
-    return dict(seconds=3.0,keys=rep(a,b),cam_az=30,cam_el=20,props=[])
+    return dict(seconds=3., keys=rep(_reach_pose(True), _reach_pose(True, breath=2)),
+                cam_az=24, cam_el=16, props=[])
 
 
 def bird_dog_arm_raise():
-    neutral=_quadruped()
-    reach=_quadruped(arm="r")
-    left=_quadruped(arm="l")
-    keys=[(0.0,neutral),(0.12,neutral),(0.30,reach),(0.42,reach),(0.52,neutral),
-          (0.70,left),(0.78,left),(0.88,neutral)]
-    return dict(seconds=4.0,keys=keys,cam_az=30,cam_el=20,props=[])
+    return _alternate(True, .5, legs=False)
 
 
 def bird_dog_leg_raise():
-    neutral=_quadruped()
-    right=_quadruped(leg="r"); left=_quadruped(leg="l")
-    keys=[(0.0,neutral),(0.12,neutral),(0.34,right),(0.42,right),
-          (0.52,neutral),(0.68,left),(0.76,left),(0.86,neutral)]
-    return dict(seconds=4.0,keys=keys,cam_az=30,cam_el=20,props=[])
+    return _alternate(True, .5, arms=False)
 
 
 def bird_dog():
-    neutral=_quadruped()
-    right=_quadruped(arm="r",leg="l"); left=_quadruped(arm="l",leg="r")
-    keys=[(0.0,neutral),(0.12,neutral),(0.32,right),(0.42,right),
-          (0.54,neutral),(0.68,left),(0.78,left),(0.90,neutral)]
-    return dict(seconds=4.0,keys=keys,cam_az=30,cam_el=20,props=[])
+    return _alternate(True, 2.)
 
 
 def quadraplex():
