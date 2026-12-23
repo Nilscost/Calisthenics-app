@@ -105,8 +105,14 @@ def _calf(bent=False, single=False, step=False):
     return dict(seconds=4.0, keys=keys, cam_az=28, cam_el=12, props=props)
 
 
-def calf_raise_bent_knee(): return _calf(bent=True)
-def calf_raise_single_bent_knee(): return _calf(bent=True, single=True)
+def calf_raise_bent_knee():
+    return calf_motion(bent=True)
+
+
+def calf_raise_single_bent_knee():
+    return calf_motion(bent=True, single=True)
+
+
 def calf_raise_step_bent_knee(): return _calf(bent=True, step=True)
 def calf_raise_step(): return _calf(step=True)
 def calf_raise_step_single_bent_knee(): return _calf(bent=True, single=True, step=True)

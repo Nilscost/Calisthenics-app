@@ -19,21 +19,21 @@ def _s(deg):
 
 
 # --- planks (face down, hands or forearms on the floor) ---------------------------------------
-def _forearm_plank(bump=0.0):
-    # Toes at x=-1.35, body line about 10 deg above the floor (shoulders ~0.31 high); elbows on the floor under the shoulders.
-    a, ax = 11, -1.35
-    p0 = [ax + 0.898 * _c(a), 0.0, 0.08 + 0.898 * _s(a)]
-    sx = p0[0] + L_SH * _c(a)
-    return base_pose(pelvis=[p0[0], 0.0, p0[2] + bump], p1=90 - a, p2=90 - a, hp=-8,
-                     **both(wrist=[sx + 0.27, 0.20, 0.05], elbow=[-0.2, 0.3, -1.0], hand=[1, 0, 0],
-                            palm=[0, 0, -1], grip=0.0, knee=[0, 0, 1], foot=[0.95, 0, -0.3]),
-                     ankle_l=[ax, 0.10, 0.08], ankle_r=[ax, -0.10, 0.08])
+def _forearm_plank(bump):
+    # Roll onto the toe cap, accounting for the offset of the rendered sole.
+    az = .026 + .165 * .8 + .045 * .6
+    a = math.asin((.344 - az) / 1.3698)
+    sx = 1.3698 * math.cos(a)
+    return base_pose(pelvis=[.8998 * math.cos(a), 0, az + .8998 * math.sin(a) + bump],
+                     p1=90 - math.degrees(a), p2=90 - math.degrees(a), hp=0,
+                     **both(ankle=[0, .09, az], knee=[0, 0, -1], foot=[.6, 0, -.8],
+                            wrist=[sx + .270, .18, .036], elbow=[-1, 0, -1],
+                            hand=[1, 0, 0], palm=[0, 0, -1]))
 
 
 def plank():
-    a = _forearm_plank(0.005)
-    b = _forearm_plank(-0.005)
-    return dict(seconds=3.0, keys=rep(a, b, down_end=0.5), cam_az=30, cam_el=10, props=[])
+    return dict(seconds=3, keys=[(0, _forearm_plank(0)), (.5, _forearm_plank(-.003))],
+                cam_az=22, cam_el=10, props=[])
 
 
 def _side_forearm_base(pz, top_ankle, bottom_ankle=(-0.867, 0.0, 0.08)):
