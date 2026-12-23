@@ -1,7 +1,7 @@
 """Squat and lower-leg exercises (tools/blender/POSES.md, HAIKU-TASK.md). squat-air is the worked example."""
 import math
 
-from poses import base_pose, both, rep
+from poses import base_pose, both, dense, rep
 from families.calf_balance import calf_motion
 
 
@@ -56,48 +56,44 @@ def squat_shrimp_advanced():
     return _shrimp(0, dict(wrist_r_rel=[0.0, -0.55, 0.0], hand_r=[0, -1, 0]))
 
 
-def squat_pistol_assisted():
-    # Stands on the right (near) leg, left leg straight out in front, right hand on a door post.
-    post = dict(kind="box", center=[0.40, -0.30, 1.05], size=[0.05, 0.05, 2.0])
-    r = math.radians(35)
+def _forward_pistol(variant):
+    assisted, seat = variant == 'post', variant == 'seat'
+    if assisted:
+        props = [dict(kind="box", center=[.44, -.30, .59], size=[.045, .045, 1.18])]
+    elif seat:
+        props = [dict(kind="chair", x=-.32, seat=.45)]
+    else:
+        props = [dict(kind="weight", type="dumbbell", joint="wrist_" + side, off=[0, 0, 0])
+                 for side in 'lr']
 
-    def key(pz, px, p1, p2, ankle_l):
-        return base_pose(pelvis=[px, 0.0, pz], p1=p1, p2=p2, hp=-10,
-                         ankle_r=[0.0, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.15, 0],
-                         ankle_l=ankle_l, foot_l=[1, 0, 0.3], knee_l=[1, 0, 0],
-                         wrist_r=[0.36, -0.30, 1.05], hand_r=[1, 0, 0], palm_r=[0, 1, 0], grip_r=0.8)
-    top = key(0.975, 0.0, 2, 4, [0.60, 0.10, 0.36])
-    bottom = key(0.50, -0.22, 24, 26, [0.60, 0.10, 0.25])
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=22, cam_el=10, props=[post])
+    def key(q):
+        pitch = 3 + (29 if seat else 42) * q
+        # Rotate the free leg about the hip rather than tweening ankle targets.
+        a = math.radians(56 + (14 if seat else 25) * q)
+        z = .973 - (.44 if seat else .64) * q
+        arms = both(wrist_rel=[.569, 0, 0], hand=[1, 0, 0], elbow=[0, .1, -1],
+                    grip=.9 if variant == 'weight' else 0)
+        if assisted:
+            del arms['wrist_r_rel']
+            arms.update(wrist_r=[.37, -.30, 1.05], palm_r=[0, 1, 0], grip_r=.86)
+        return base_pose(pelvis=[-.235 * q, 0, z], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_r=[0, -.045, .076], knee_r=[1, 0, 0], foot_r=[1, 0, 0],
+                         ankle_l_rel=[.8699 * math.sin(a), 0, -.8699 * math.cos(a)],
+                         knee_l=[0, 0, 1], foot_l=[math.cos(a), 0, math.sin(a)], **arms)
+    keys = dense(key, rep(dict(q=0), dict(q=1), down_end=.55), 96)
+    return dict(seconds=4, keys=keys, cam_az=-19 if assisted else 20, cam_el=9, props=props)
+
+
+def squat_pistol_assisted():
+    return _forward_pistol('post')
 
 
 def squat_pistol_box():
-    # Sits down onto a chair behind on the right leg; the left leg stays straight out in front.
-    chair = dict(kind="chair", x=-0.30, seat=0.45)
-    top = base_pose(pelvis=[0.0, 0.0, 0.975], p1=2, p2=4, hp=-5,
-                    ankle_r=[0.12, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.15, 0],
-                    ankle_l=[0.75, 0.10, 0.50], foot_l=[1, 0, 0.4], knee_l=[1, 0, 0])
-    bottom = base_pose(pelvis=[-0.08, 0.0, 0.56], p1=28, p2=30, hp=-5,
-                       ankle_r=[0.12, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.15, 0],
-                       ankle_l=[0.70, 0.10, 0.22], foot_l=[1, 0, 0.2], knee_l=[1, 0, 0])
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=22, cam_el=10, props=[chair])
+    return _forward_pistol('seat')
 
 
 def squat_pistol_counterbalance():
-    # Both arms straight out in front holding a light dumbbell each; no support; torso leans forward at the bottom.
-    weights = [dict(kind="weight", type="dumbbell", joint="wrist_l", off=[0, 0, 0]),
-               dict(kind="weight", type="dumbbell", joint="wrist_r", off=[0, 0, 0])]
-
-    def key(pz, px, p1, p2, ankle_l):
-        return base_pose(pelvis=[px, 0.0, pz], p1=p1, p2=p2, hp=-10,
-                         ankle_r=[0.0, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.15, 0],
-                         ankle_l=ankle_l, foot_l=[1, 0, 0.3], knee_l=[1, 0, 0],
-                         wrist_l_rel=[0.565, 0.04, -0.02], wrist_r_rel=[0.565, -0.04, -0.02],
-                         elbow_l=[0, 0.3, -1], elbow_r=[0, -0.3, -1], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-                         grip_l=0.9, grip_r=0.9)
-    top = key(0.975, 0.0, 2, 4, [0.60, 0.10, 0.36])
-    bottom = key(0.40, -0.25, 40, 48, [0.60, 0.10, 0.45])
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=22, cam_el=10, props=weights)
+    return _forward_pistol('weight')
 
 
 def calf_raise():

@@ -73,33 +73,36 @@ def squat_cossack():
     return dict(seconds=4.0, keys=rep(top, bottom), cam_az=35, cam_el=15, props=[])
 
 
-def _pistol(elevated=False):
-    step_z = 0.20 if elevated else 0.0
-    props = [dict(kind="box", center=[0, 0, step_z / 2], size=[0.75, 0.70, step_z])] if elevated else []
-    def key(pz, px, p1, p2, free_ankle):
-        return base_pose(pelvis=[px, 0, pz], p1=p1, p2=p2, hp=-8,
-                         ankle_r=[0, -0.10, 0.08 + step_z], foot_r=[1, 0, 0], knee_r=[1, -0.2, 0],
-                         ankle_l=free_ankle, foot_l=[1, 0, 0.25], knee_l=[1, 0, 0], **_arms_forward(0.56))
-    top = key(0.975 + step_z, 0, 2, 4, [0.45, 0.10, 0.58 if elevated else 0.48])
-    bottom = key(0.40 + step_z, -0.22, 37, 43, [0.45, 0.10, 0.10 if elevated else 0.22])
-    return dict(seconds=4.0, keys=rep(top, bottom, hold_top=0.08, down_end=0.60, hold_bottom=0.08),
-                cam_az=24, cam_el=14, props=props)
-
-
 def squat_pistol_negative():
-    def key(pz, px, pitch, free):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch + 3, hp=-8,
-                         ankle_r=[0, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.2, 0],
-                         ankle_l=free, foot_l=[1, 0, 0.2], knee_l=[1, 0, 0], **_arms_forward(0.55))
-    both_up = key(0.975, 0, 2, [0, 0.10, 0.08])
-    high = key(0.88, -0.03, 8, [0.38, 0.10, 0.42])
-    bottom = key(0.40, -0.22, 38, [0.58, 0.10, 0.23])
-    return dict(seconds=4.5, keys=[(0.0, both_up), (0.10, both_up), (0.48, bottom), (0.57, bottom),
-                                   (0.76, high), (0.88, both_up)], cam_az=24, cam_el=12, props=[])
+    def key(q, lift):
+        pitch = 3 + 42 * q
+        x, z = -.235 * q, .973 - .64 * q
+        a = math.radians(54 + 27 * q)
+        # Draw the free heel under the hips while still at depth. Both feet
+        # remain planted for the entire ascent, including the loop boundary.
+        fx = x - .03 * math.sin(math.radians(pitch)) + .8699 * math.sin(a)
+        fz = z - .03 * math.cos(math.radians(pitch)) - .8699 * math.cos(a)
+        return base_pose(pelvis=[x, 0, z], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_r=[0, -.09, .076], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
+                         ankle_l=[fx * lift, .09, .076 + lift * (fz - .076) + .35 * lift * (1 - lift)],
+                         foot_l=[1 - .8 * lift, 0, lift], knee_l=[1, 0, 1], **_arms_forward(.56))
+    phases = [(0, dict(q=0, lift=0)), (.15, dict(q=0, lift=1)), (.67, dict(q=1, lift=1)),
+              (.78, dict(q=1, lift=0)), (.81, dict(q=1, lift=0)), (.98, dict(q=0, lift=0))]
+    return dict(seconds=6.5, keys=dense(key, phases, 156), cam_az=22, cam_el=8, props=[])
 
 
 def squat_pistol_elevated():
-    return _pistol(elevated=True)
+    step = dict(kind="box", center=[.04, -.16, .15], size=[.5, .32, .30])
+
+    def key(q):
+        pitch = 3 + 42 * q
+        a = math.radians(6 + 58 * q)
+        return base_pose(pelvis=[-.235 * q, 0, 1.273 - .64 * q], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_r=[0, -.09, .376], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
+                         ankle_l_rel=[.8699 * math.sin(a), 0, -.8699 * math.cos(a)],
+                         foot_l=[1, 0, .45 * q], knee_l=[1, 0, 1], **_arms_forward(.56))
+    keys = dense(key, rep(dict(q=0), dict(q=1), down_end=.55), 96)
+    return dict(seconds=4, keys=keys, cam_az=36, cam_el=10, props=[step])
 
 
 def squat_shrimp_two_hand():
