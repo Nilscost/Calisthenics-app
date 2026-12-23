@@ -13,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.layout.RowScope
 import io.github.gonbei774.calisthenicsmemory.ui.icons.filled.Add
@@ -187,6 +186,7 @@ private fun ExerciseRow(
     onPreviewStart: () -> Unit,
     onPreviewEnd: () -> Unit,
     dragController: DragReorderController,
+    orderedKeys: List<String>,
     sfx: String = "",
     onTypeNumber: (() -> Unit)? = null,
     badge: Int? = null,
@@ -198,7 +198,7 @@ private fun ExerciseRow(
     Card(
         Modifier.fillMaxWidth()
             .then(dragController.dragModifier(cardKey, index, count, onMove))
-            .then(dragController.holdToPreviewOrDragModifier(cardKey, index, count, onPreviewStart, onPreviewEnd, onMove))
+            .then(dragController.holdToPreviewOrDragModifier(cardKey, index, count, onPreviewStart, onPreviewEnd, onMove, orderedKeys))
             .previewCardSemantics(
                 index = index,
                 count = count,
@@ -213,7 +213,7 @@ private fun ExerciseRow(
         Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 GripHandle(
-                    Modifier.then(dragController.gripDragModifier(cardKey, index, count, onMove))
+                    Modifier.then(dragController.gripDragModifier(cardKey, index, count, onMove, orderedKeys))
                         .testTag("grip_${e.slotId}$sfx"),
                 )
                 if (badge != null) Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AppAccentTheme.colors.accent), contentAlignment = Alignment.Center) {
@@ -443,7 +443,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
             }
         },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize().onSizeChanged { dragController.reportViewportHeight(it.height) }) {
+        Box(Modifier.padding(pad).fillMaxSize().onGloballyPositioned { dragController.reportViewport(it) }) {
         Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = Spacing.l, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             when (val r = result) {
                 is PlanResult.Infeasible -> {
@@ -596,16 +596,18 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                     // R7-T10 (O1): under a range rule the numbers are the range, so the stepper steps through the exercises of the chain
                     if (rule.isRange) Text(stringResource(Res.string.rule_range_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("rule_range_note"))
                     // one tile: the same design in the round view and in the full timeline
-                    @Composable fun Tile(i: Int, e: CircuitEntry, allEntries: List<CircuitEntry>, st: Int, sfx: String, badge: Int?, typed: Boolean) {
+                    @Composable fun Tile(i: Int, e: CircuitEntry, allEntries: List<CircuitEntry>, orderedKeys: List<String>, st: Int, sfx: String, badge: Int?, typed: Boolean) {
                         val options = if (rule.isRange) mainPathOptions(data.catalog, e.variationId, profile, p.goalId) else emptyList()
                         val idx = options.indexOfFirst { it.id == e.variationId }
                         val moveEntry: (Int, Int) -> Unit = { from, to ->
-                            val currentIds = allEntries.map { it.slotId }
-                            edits = edits.copy(order = reorderIds(currentIds, from, to))
+                            val fallback = allEntries.map { it.slotId }
+                            val base = edits.order.takeIf { it.size == fallback.size && it.toSet() == fallback.toSet() } ?: fallback
+                            edits = edits.copy(order = reorderIds(base, from, to))
                         }
                         ExerciseRow(
                             index = i,
                             count = allEntries.size,
+                            orderedKeys = orderedKeys,
                             e = e,
                             v = data.catalog.variation(e.variationId),
                             name = names[e.variationId] ?: e.variationId,
@@ -666,7 +668,8 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                         }
                     }
                     // 9.7 P4-03: exercise list starts immediately on the first screen; secondary headers & equipment follow below it.
-                    roundEntries.forEachIndexed { i, e -> Tile(i, e, roundEntries, set, "", null, false) }
+                    val roundKeys = remember(roundEntries) { roundEntries.map { "ex_${it.slotId}" } }
+                    roundEntries.forEachIndexed { i, e -> key(e.slotId) { Tile(i, e, roundEntries, roundKeys, set, "", null, false) } }
                     Text(stringResource(Res.string.preview_all_sets, (estimateBlocksDurationSeconds(p.blocks.filter { it.roundIndex == set }, p.timed, data.progress.sessionPace) + 30) / 60), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("all_sets_header").padding(top = Spacing.xs))
                     Caption(stringResource(Res.string.preview_applies_to_all))
                     AddButton({ addAfter = null }, Modifier.align(Alignment.End).testTag("add_start"))
@@ -711,11 +714,13 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                             }
                         } else {
                             val ids = cool.mapNotNull { it.variationId }.distinct()
+                            val coolKeys = remember(ids) { ids.map { "cool_$it" } }
                             val moveCool: (Int, Int) -> Unit = { from, to ->
-                                val next = reorderIds(ids, from, to)
+                                val base = edits.cooldownStretches?.takeIf { it.size == ids.size && it.toSet() == ids.toSet() } ?: ids
+                                val next = reorderIds(base, from, to)
                                 edits = edits.copy(cooldownStretches = next, cooldownAdded = emptyList(), cooldownRemoved = emptySet())
                             }
-                            ids.forEachIndexed { i, id ->
+                            ids.forEachIndexed { i, id -> key(id) {
                                 val secs = cool.filter { it.variationId == id }.sumOf { it.durationSeconds }
                                 val removeThis = { edits = edits.copy(cooldownRemoved = edits.cooldownRemoved + id, cooldownAdded = edits.cooldownAdded - id) }
                                 val coolKey = "cool_$id"
@@ -723,7 +728,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                                 Card(
                                     Modifier.fillMaxWidth()
                                         .then(dragController.dragModifier(coolKey, i, ids.size, moveCool))
-                                        .then(dragController.holdToPreviewOrDragModifier(coolKey, i, ids.size, { previewVideoId = id }, { if (previewVideoId == id) previewVideoId = null }, moveCool))
+                                        .then(dragController.holdToPreviewOrDragModifier(coolKey, i, ids.size, { previewVideoId = id }, { if (previewVideoId == id) previewVideoId = null }, moveCool, coolKeys))
                                         .previewCardSemantics(
                                             index = i,
                                             count = ids.size,
@@ -736,7 +741,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                                     shape = MaterialTheme.shapes.large,
                                 ) {
                                     Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                                        GripHandle(Modifier.then(dragController.gripDragModifier(coolKey, i, ids.size, moveCool)).testTag("cooldown_grip_$i"))
+                                        GripHandle(Modifier.then(dragController.gripDragModifier(coolKey, i, ids.size, moveCool, coolKeys)).testTag("cooldown_grip_$i"))
                                         io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(id, names[id] ?: id, 44.dp)
                                         Column(Modifier.weight(1f)) {
                                             Text(names[id] ?: id, style = MaterialTheme.typography.titleMedium)
@@ -746,7 +751,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                                         IconButton(onClick = removeThis, modifier = Modifier.size(40.dp).testTag("cooldown_remove_$i")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_cooldown_remove, names[id] ?: id)) }
                                     }
                                 }
-                            }
+                            } }
                             AddButton({ coolAdd = true }, Modifier.align(Alignment.End).testTag("cooldown_add"))
                         }
                     }
@@ -763,7 +768,8 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                         for (st in 1..p.rounds) {
                             Caption(stringResource(Res.string.preview_set, st), Modifier.padding(top = Spacing.s).testTag("set_header_$st"))
                             val stEntries = circuitOf(p, st)
-                            stEntries.forEachIndexed { i, e -> Tile(i, e, stEntries, st, "_s$st", st, true) }
+                            val stKeys = remember(stEntries, st) { stEntries.map { "ex_${it.slotId}_s$st" } }
+                            stEntries.forEachIndexed { i, e -> key(e.slotId) { Tile(i, e, stEntries, stKeys, st, "_s$st", st, true) } }
                         }
                     }
                 }

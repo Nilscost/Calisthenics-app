@@ -23,7 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
@@ -115,7 +115,10 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
     var saveDialog by remember { mutableStateOf(false) }
     var savedNote by remember { mutableStateOf<String?>(null) }
     var beforeLastRemoval by remember { mutableStateOf<ProgramContent?>(null) }
+    var beforeLastRemovalKeys by remember { mutableStateOf<List<String>?>(null) }
     var removedLabel by remember { mutableStateOf<String?>(null) }
+    var itemKeys by remember { mutableStateOf(List(mode.content.items.size) { "prog_tok_$it" }) }
+    var nextItemKey by remember { mutableIntStateOf(mode.content.items.size) }
     var previewVideoId by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -154,7 +157,7 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
                     Surface(tonalElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                             Text(removedLabel ?: stringResource(Res.string.preview_remove), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            AppTextButton(onClick = { content = undoTarget; beforeLastRemoval = null; removedLabel = null }, modifier = Modifier.testTag("program_remove_undo")) {
+                            AppTextButton(onClick = { content = undoTarget; beforeLastRemovalKeys?.let { itemKeys = it }; beforeLastRemoval = null; beforeLastRemovalKeys = null; removedLabel = null }, modifier = Modifier.testTag("program_remove_undo")) {
                                 Text(stringResource(Res.string.preview_undo_remove))
                             }
                         }
@@ -171,7 +174,7 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
             }
         },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize().onSizeChanged { dragController.reportViewportHeight(it.height) }) {
+        Box(Modifier.padding(pad).fillMaxSize().onGloballyPositioned { dragController.reportViewport(it) }) {
         Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(horizontal = Spacing.l, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             // the compact description of the program: name, how many exercises and how long, and what it is
             val minutes = ((plan?.plannedDurationSeconds ?: 0) + 30) / 60
@@ -210,28 +213,34 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
                 Text(stringResource(Res.string.block_rest), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Stepper(content.restSeconds, { content = content.copy(restSeconds = it) }, 0..300, step = 5, valueText = ::formatClock, tag = "program_rest")
             }
-            if (original != null && content != original) AppOutlinedButton(onClick = { content = original }, Modifier.testTag("edits_reset")) { Text(stringResource(Res.string.preview_reset)) }
+            if (original != null && content != original) AppOutlinedButton(onClick = { content = original; itemKeys = List(original.items.size) { "prog_tok_${nextItemKey++}" } }, Modifier.testTag("edits_reset")) { Text(stringResource(Res.string.preview_reset)) }
 
             AddButton({ addAfter = -1 }, Modifier.align(Alignment.End).testTag("program_add_start"))
             content.items.forEachIndexed { i, item ->
                 val v = data.catalog.variation(item.exerciseId)
                 val name = names[item.exerciseId] ?: item.exerciseId
-                val itemKey = "prog_${i}_${item.exerciseId}"
+                val itemKey = itemKeys.getOrElse(i) { "prog_fb_${i}_${item.exerciseId}" }
                 val moveItem: (Int, Int) -> Unit = { from, to ->
                     if (from in content.items.indices && to in content.items.indices && from != to) {
                         val next = content.items.toMutableList().apply { add(to, removeAt(from)) }
                         content = content.copy(items = next)
+                        if (from in itemKeys.indices && to in itemKeys.indices) {
+                            itemKeys = itemKeys.toMutableList().apply { add(to, removeAt(from)) }
+                        }
                     }
                 }
                 val removeItem: () -> Unit = {
                     beforeLastRemoval = content
+                    beforeLastRemovalKeys = itemKeys
                     removedLabel = name
                     content = content.copy(items = content.items.filterIndexed { k, _ -> k != i })
+                    itemKeys = itemKeys.filterIndexed { k, _ -> k != i }
                 }
+                key(itemKey) {
                 Card(
                     Modifier.fillMaxWidth()
                         .then(dragController.dragModifier(itemKey, i, content.items.size, moveItem))
-                        .then(dragController.holdToPreviewOrDragModifier(itemKey, i, content.items.size, { previewVideoId = item.exerciseId }, { if (previewVideoId == item.exerciseId) previewVideoId = null }, moveItem))
+                        .then(dragController.holdToPreviewOrDragModifier(itemKey, i, content.items.size, { previewVideoId = item.exerciseId }, { if (previewVideoId == item.exerciseId) previewVideoId = null }, moveItem, itemKeys))
                         .previewCardSemantics(
                             index = i,
                             count = content.items.size,
@@ -245,7 +254,7 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
                 ) {
                     Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                            GripHandle(Modifier.then(dragController.gripDragModifier(itemKey, i, content.items.size, moveItem)).testTag("program_grip_$i"))
+                            GripHandle(Modifier.then(dragController.gripDragModifier(itemKey, i, content.items.size, moveItem, itemKeys)).testTag("program_grip_$i"))
                             ExerciseThumb(item.exerciseId, name, 52.dp)
                             Column(Modifier.weight(1f)) {
                                 Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text)
@@ -280,6 +289,7 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
                     }
                 }
                 AddButton({ addAfter = i }, Modifier.align(Alignment.End).testTag("program_add_after_$i"))
+                }
             }
             Spacer(Modifier.height(Spacing.l))
         }
@@ -312,8 +322,20 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
         AddSheet(
             exercises = addableExercises(data.catalog, profile, content.items.map { it.exerciseId }.toSet()), stretches = stretchChoices(data.catalog, profile),
             onDismiss = { addAfter = Int.MIN_VALUE },
-            onExercise = { v -> content = content.copy(items = content.items.toMutableList().also { it.add((after + 1).coerceIn(0, it.size), defaultProgramItem(data.catalog, v)) }); addAfter = Int.MIN_VALUE },
-            onStretch = { id -> data.catalog.variation(id)?.let { v -> content = content.copy(items = content.items.toMutableList().also { it.add((after + 1).coerceIn(0, it.size), defaultProgramItem(data.catalog, v)) }) }; addAfter = Int.MIN_VALUE },
+            onExercise = { v ->
+                val at = (after + 1).coerceIn(0, content.items.size)
+                content = content.copy(items = content.items.toMutableList().also { it.add(at, defaultProgramItem(data.catalog, v)) })
+                itemKeys = itemKeys.toMutableList().also { it.add(at.coerceIn(0, it.size), "prog_tok_${nextItemKey++}") }
+                addAfter = Int.MIN_VALUE
+            },
+            onStretch = { id ->
+                data.catalog.variation(id)?.let { v ->
+                    val at = (after + 1).coerceIn(0, content.items.size)
+                    content = content.copy(items = content.items.toMutableList().also { it.add(at, defaultProgramItem(data.catalog, v)) })
+                    itemKeys = itemKeys.toMutableList().also { it.add(at.coerceIn(0, it.size), "prog_tok_${nextItemKey++}") }
+                }
+                addAfter = Int.MIN_VALUE
+            },
         )
     }
     if (saveDialog) {

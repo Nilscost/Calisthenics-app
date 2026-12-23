@@ -19,7 +19,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
@@ -39,6 +41,8 @@ import io.github.gonbei774.calisthenicsmemory.ui.screens.DemoClips
 import io.github.gonbei774.calisthenicsmemory.ui.screens.DemoPlayer
 import io.github.gonbei774.calisthenicsmemory.ui.theme.Spacing
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
@@ -115,61 +119,210 @@ class DragReorderController(
 ) {
     var draggingKey by mutableStateOf<String?>(null)
     var dragOffsetY by mutableFloatStateOf(0f)
-    private val heights = mutableMapOf<String, Int>()
-    private var viewportHeightPx = 1200
+    private var viewportCoords: LayoutCoordinates? = null
+    private var viewportHeightPx = 0
+    private val itemCoords = mutableMapOf<String, LayoutCoordinates>()
 
-    fun reportViewportHeight(px: Int) {
-        if (px > 0) viewportHeightPx = px
+    // Active drag session snapshot so swaps survive synchronous multi-step drags and keep exact neighbour strides.
+    private var sessionOrder = mutableListOf<String>()
+    private var sessionIndex = -1
+    private var sessionSlotTop = 0f
+    private val sessionHeights = mutableMapOf<String, Float>()
+    private val sessionStrides = mutableMapOf<String, Float>()
+    private var dragStartFingerContentY = 0f
+    private var lastFingerViewportY = 0f
+    private var cumulativeSwapShift = 0f
+    private var activeOnMove: ((Int, Int) -> Unit)? = null
+    private var autoScrollJob: Job? = null
+    private var autoScrollDirection = 0f
+
+    fun reportViewport(coords: LayoutCoordinates) {
+        viewportCoords = coords
+        if (coords.size.height > 0) viewportHeightPx = coords.size.height
     }
 
-    fun reportItemHeight(key: String, px: Int) {
-        if (px > 0) heights[key] = px
+    private fun toViewportY(coords: LayoutCoordinates?, localPosition: Offset): Float? {
+        val vp = viewportCoords ?: return null
+        if (!vp.isAttached || coords == null || !coords.isAttached) return null
+        return coords.localToRoot(localPosition).y - vp.positionInRoot().y
+    }
+
+    private fun topInContent(coords: LayoutCoordinates?): Float? {
+        val vp = viewportCoords ?: return null
+        if (!vp.isAttached || coords == null || !coords.isAttached) return null
+        return (coords.positionInRoot().y - vp.positionInRoot().y) + scrollState.value
+    }
+
+    private fun autoScrollSpeedPx(viewportY: Float): Float {
+        val vh = viewportHeightPx.toFloat()
+        if (vh <= 0f) return 0f
+        val edge = vh * 0.14f
+        return when {
+            viewportY < edge -> -18f
+            viewportY > vh - edge -> 18f
+            else -> 0f
+        }
     }
 
     fun dragModifier(key: String, index: Int, count: Int, onMove: (Int, Int) -> Unit): Modifier {
         val active = draggingKey == key
-        return this.let {
-            Modifier
-                .onGloballyPositioned { reportItemHeight(key, it.size.height) }
-                .zIndex(if (active) 10f else 0f)
-                .graphicsLayer {
-                    translationY = if (active) dragOffsetY else 0f
-                    shadowElevation = if (active) 12f else 0f
+        return Modifier
+            .onGloballyPositioned { coords -> itemCoords[key] = coords }
+            .zIndex(if (active) 10f else 0f)
+            .graphicsLayer {
+                translationY = if (active) dragOffsetY else 0f
+                shadowElevation = if (active) 12f else 0f
+            }
+    }
+
+    private fun startDrag(
+        key: String,
+        orderedKeys: List<String>,
+        fallbackIndex: Int,
+        startFingerViewportY: Float,
+        onMove: (Int, Int) -> Unit,
+    ) {
+        autoScrollJob?.cancel()
+        autoScrollJob = null
+        autoScrollDirection = 0f
+
+        sessionOrder = orderedKeys.ifEmpty { listOf(key) }.toMutableList()
+        sessionIndex = sessionOrder.indexOf(key).takeIf { it >= 0 } ?: fallbackIndex.coerceIn(0, sessionOrder.lastIndex)
+        sessionHeights.clear()
+        sessionStrides.clear()
+
+        val tops = sessionOrder.map { k -> topInContent(itemCoords[k]) }
+        val heights = sessionOrder.map { k -> itemCoords[k]?.takeIf { it.isAttached && it.size.height > 0 }?.size?.height?.toFloat() ?: 160f }
+        var lastMeasuredGap = 0f
+        for (j in 0 until sessionOrder.lastIndex) {
+            val t0 = tops[j]
+            val t1 = tops[j + 1]
+            if (t0 != null && t1 != null) {
+                lastMeasuredGap = maxOf(0f, (t1 - t0) - heights[j])
+            }
+        }
+        for (j in sessionOrder.indices) {
+            val k = sessionOrder[j]
+            val h = heights[j]
+            val stride = if (j < sessionOrder.lastIndex && tops[j] != null && tops[j + 1] != null) {
+                maxOf(h, tops[j + 1]!! - tops[j]!!)
+            } else {
+                h + lastMeasuredGap
+            }
+            sessionHeights[k] = h
+            sessionStrides[k] = stride
+        }
+        sessionSlotTop = tops.getOrNull(sessionIndex) ?: 0f
+        dragStartFingerContentY = startFingerViewportY + scrollState.value
+        lastFingerViewportY = startFingerViewportY
+        cumulativeSwapShift = 0f
+        activeOnMove = onMove
+        draggingKey = key
+        dragOffsetY = 0f
+    }
+
+    private fun updateDragPosition(fingerViewportY: Float) {
+        if (draggingKey == null) return
+        lastFingerViewportY = fingerViewportY
+        dragOffsetY = (lastFingerViewportY + scrollState.value) - dragStartFingerContentY - cumulativeSwapShift
+        checkSwaps()
+        updateAutoScroll()
+    }
+
+    private fun checkSwaps() {
+        val key = draggingKey ?: return
+        while (true) {
+            val cur = sessionIndex
+            val dragH = sessionHeights[key] ?: 160f
+            val dragStride = sessionStrides[key] ?: dragH
+            val dragVisualCenter = sessionSlotTop + dragOffsetY + dragH * 0.5f
+
+            if (cur < sessionOrder.lastIndex) {
+                val nextKey = sessionOrder[cur + 1]
+                val nextH = sessionHeights[nextKey] ?: 160f
+                val nextStride = sessionStrides[nextKey] ?: nextH
+                val nextCenter = sessionSlotTop + dragStride + nextH * 0.5f
+                if (dragVisualCenter > nextCenter) {
+                    activeOnMove?.invoke(cur, cur + 1)
+                    sessionOrder[cur] = nextKey
+                    sessionOrder[cur + 1] = key
+                    sessionIndex = cur + 1
+                    sessionSlotTop += nextStride
+                    cumulativeSwapShift += nextStride
+                    dragOffsetY = (lastFingerViewportY + scrollState.value) - dragStartFingerContentY - cumulativeSwapShift
+                    continue
                 }
+            }
+            if (cur > 0) {
+                val prevKey = sessionOrder[cur - 1]
+                val prevH = sessionHeights[prevKey] ?: 160f
+                val prevStride = sessionStrides[prevKey] ?: prevH
+                val prevCenter = sessionSlotTop - prevStride + prevH * 0.5f
+                if (dragVisualCenter < prevCenter) {
+                    activeOnMove?.invoke(cur, cur - 1)
+                    sessionOrder[cur] = prevKey
+                    sessionOrder[cur - 1] = key
+                    sessionIndex = cur - 1
+                    sessionSlotTop -= prevStride
+                    cumulativeSwapShift -= prevStride
+                    dragOffsetY = (lastFingerViewportY + scrollState.value) - dragStartFingerContentY - cumulativeSwapShift
+                    continue
+                }
+            }
+            break
         }
     }
 
-    private fun handleDragDelta(
-        key: String,
-        currentIndexRef: State<Int>,
-        countRef: State<Int>,
-        dy: Float,
-        onMoveRef: State<(Int, Int) -> Unit>,
-        pointerWindowY: Float,
-    ) {
-        dragOffsetY += dy
-        val cur = currentIndexRef.value
-        val total = countRef.value
-        val h = (heights[key] ?: 160).toFloat()
-        val threshold = h * 0.55f
-        if (dragOffsetY > threshold && cur < total - 1) {
-            onMoveRef.value(cur, cur + 1)
-            dragOffsetY -= h
-        } else if (dragOffsetY < -threshold && cur > 0) {
-            onMoveRef.value(cur, cur - 1)
-            dragOffsetY += h
+    private fun updateAutoScroll() {
+        val key = draggingKey
+        if (key == null) {
+            autoScrollJob?.cancel()
+            autoScrollJob = null
+            autoScrollDirection = 0f
+            return
         }
-        val edge = viewportHeightPx * 0.14f
-        if (pointerWindowY < edge) {
-            scope.launch { scrollState.scrollBy(-18f) }
-        } else if (pointerWindowY > viewportHeightPx - edge) {
-            scope.launch { scrollState.scrollBy(18f) }
+        val speed = autoScrollSpeedPx(lastFingerViewportY)
+        val canScroll = (speed < 0f && scrollState.canScrollBackward) || (speed > 0f && scrollState.canScrollForward)
+        if (speed == 0f || !canScroll) {
+            autoScrollJob?.cancel()
+            autoScrollJob = null
+            autoScrollDirection = 0f
+            return
+        }
+        if (autoScrollJob?.isActive == true && autoScrollDirection == speed) return
+        autoScrollJob?.cancel()
+        autoScrollDirection = speed
+        autoScrollJob = scope.launch {
+            while (isActive && draggingKey == key) {
+                val s = autoScrollSpeedPx(lastFingerViewportY)
+                if (s == 0f) break
+                val before = scrollState.value
+                val consumed = scrollState.scrollBy(s)
+                if (consumed == 0f && scrollState.value == before) break
+                dragOffsetY = (lastFingerViewportY + scrollState.value) - dragStartFingerContentY - cumulativeSwapShift
+                checkSwaps()
+                withFrameNanos { }
+            }
+            autoScrollJob = null
+            autoScrollDirection = 0f
         }
     }
 
     fun finishDrag() {
+        autoScrollJob?.cancel()
+        autoScrollJob = null
+        autoScrollDirection = 0f
         draggingKey = null
         dragOffsetY = 0f
+        sessionOrder.clear()
+        sessionIndex = -1
+        sessionSlotTop = 0f
+        sessionHeights.clear()
+        sessionStrides.clear()
+        dragStartFingerContentY = 0f
+        lastFingerViewportY = 0f
+        cumulativeSwapShift = 0f
+        activeOnMove = null
     }
 
     /**
@@ -184,63 +337,77 @@ class DragReorderController(
         onPreviewStart: () -> Unit,
         onPreviewEnd: () -> Unit,
         onMove: (Int, Int) -> Unit,
+        orderedKeys: List<String> = emptyList(),
     ): Modifier {
         val viewConfig = LocalViewConfiguration.current
         val haptic = LocalHapticFeedback.current
         val indexRef = rememberUpdatedState(index)
-        val countRef = rememberUpdatedState(count)
         val moveRef = rememberUpdatedState(onMove)
         val startRef = rememberUpdatedState(onPreviewStart)
         val endRef = rememberUpdatedState(onPreviewEnd)
-        return Modifier.pointerInput(key) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                val slop = viewConfig.touchSlop
-                var totalMove = 0f
-                val longPressed = withTimeoutOrNull(viewConfig.longPressTimeoutMillis) {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
-                        if (!change.pressed) return@withTimeoutOrNull false
-                        val d = change.positionChange()
-                        totalMove += abs(d.x) + abs(d.y)
-                        if (totalMove > slop) return@withTimeoutOrNull false
-                    }
-                    @Suppress("UNREACHABLE_CODE")
-                    false
-                }
-                if (longPressed == false) return@awaitEachGesture // moved before timeout or released -> let page scroll
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                startRef.value()
-                var dragging = false
-                var dragAccum = 0f
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        val dy = change.positionChange().y
-                        if (!dragging) {
-                            dragAccum += abs(dy)
-                            if (dragAccum > slop) {
-                                dragging = true
-                                endRef.value()
-                                draggingKey = key
-                                dragOffsetY = 0f
-                                change.consume()
-                                handleDragDelta(key, indexRef, countRef, dy, moveRef, change.position.y)
-                            }
-                        } else {
-                            change.consume()
-                            handleDragDelta(key, indexRef, countRef, dy, moveRef, change.position.y)
+        val keysRef = rememberUpdatedState(orderedKeys)
+        var nodeCoords by remember(key) { mutableStateOf<LayoutCoordinates?>(null) }
+        return Modifier
+            .onGloballyPositioned { nodeCoords = it }
+            .pointerInput(key) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val slop = viewConfig.touchSlop
+                    var totalMove = 0f
+                    var lastLocalPos = down.position
+                    val longPressed = withTimeoutOrNull(viewConfig.longPressTimeoutMillis) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+                            if (!change.pressed) return@withTimeoutOrNull false
+                            val d = change.positionChange()
+                            lastLocalPos = change.position
+                            totalMove += abs(d.x) + abs(d.y)
+                            if (totalMove > slop) return@withTimeoutOrNull false
                         }
+                        @Suppress("UNREACHABLE_CODE")
+                        false
                     }
-                } finally {
-                    endRef.value()
-                    if (dragging) finishDrag()
+                    if (longPressed == false) return@awaitEachGesture // moved before timeout or released -> let page scroll
+                    val holdStartViewportY = toViewportY(nodeCoords, lastLocalPos)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    startRef.value()
+                    var dragging = false
+                    var dragAccum = 0f
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val dy = change.positionChange().y
+                            val currentViewportY = toViewportY(nodeCoords, change.position)
+                            if (!dragging) {
+                                dragAccum += if (holdStartViewportY != null && currentViewportY != null) {
+                                    abs(currentViewportY - holdStartViewportY)
+                                } else {
+                                    abs(dy)
+                                }
+                                if (dragAccum > slop) {
+                                    dragging = true
+                                    endRef.value()
+                                    val anchorY = holdStartViewportY ?: currentViewportY ?: 0f
+                                    startDrag(key, keysRef.value, indexRef.value, anchorY, moveRef.value)
+                                    change.consume()
+                                    val vy = currentViewportY ?: anchorY
+                                    updateDragPosition(vy)
+                                }
+                            } else {
+                                change.consume()
+                                val vy = currentViewportY ?: lastFingerViewportY
+                                updateDragPosition(vy)
+                            }
+                        }
+                    } finally {
+                        endRef.value()
+                        if (dragging) finishDrag()
+                    }
                 }
             }
-        }
     }
 
     /** Immediate vertical drag modifier for the grip handle (works with both mouse and touch). */
@@ -250,32 +417,36 @@ class DragReorderController(
         index: Int,
         count: Int,
         onMove: (Int, Int) -> Unit,
+        orderedKeys: List<String> = emptyList(),
     ): Modifier {
         val haptic = LocalHapticFeedback.current
         val indexRef = rememberUpdatedState(index)
-        val countRef = rememberUpdatedState(count)
         val moveRef = rememberUpdatedState(onMove)
-        return Modifier.pointerInput(key) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                down.consume()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                draggingKey = key
-                dragOffsetY = 0f
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        val dy = change.positionChange().y
-                        change.consume()
-                        handleDragDelta(key, indexRef, countRef, dy, moveRef, change.position.y)
+        val keysRef = rememberUpdatedState(orderedKeys)
+        var gripCoords by remember(key) { mutableStateOf<LayoutCoordinates?>(null) }
+        return Modifier
+            .onGloballyPositioned { gripCoords = it }
+            .pointerInput(key) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val startViewportY = toViewportY(gripCoords, down.position) ?: (viewportHeightPx * 0.5f)
+                    startDrag(key, keysRef.value, indexRef.value, startViewportY, moveRef.value)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            change.consume()
+                            val vy = toViewportY(gripCoords, change.position) ?: lastFingerViewportY
+                            updateDragPosition(vy)
+                        }
+                    } finally {
+                        finishDrag()
                     }
-                } finally {
-                    finishDrag()
                 }
             }
-        }
     }
 }
 
