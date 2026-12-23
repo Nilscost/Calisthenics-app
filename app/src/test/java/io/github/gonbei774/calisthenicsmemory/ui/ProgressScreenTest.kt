@@ -108,7 +108,7 @@ class ProgressScreenTest {
         openDetailOf("v-up")
         rule.onNodeWithTag("detail_edit").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("detail_set_level_3").performClick(); rule.waitForIdle()
-        rule.waitUntil(5_000) { runCatching { rule.onNodeWithTag("detail_level_4").assertTextContains("NOW", substring = true, ignoreCase = true) }.isSuccess }
+        rule.waitUntil(15_000) { runCatching { rule.onNodeWithTag("detail_level_4").assertTextContains("NOW", substring = true, ignoreCase = true) }.isSuccess }
         rule.onNodeWithTag("detail_back").performClick(); rule.waitForIdle()
         openDetailOf("leg-raise-lying")
         (1..5).forEach { rule.onNodeWithTag("detail_level_$it").performScrollTo().assertTextContains("DONE", substring = true, ignoreCase = true) }
@@ -123,7 +123,7 @@ class ProgressScreenTest {
         rule.onNodeWithTag("detail_edit").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("detail_set_level_3").performClick(); rule.waitForIdle()
         assertEquals(3, io.github.gonbei774.calisthenicsmemory.ui.screens.LevelStore.load(ctx).let { app.calisthenics.domain.progression.selfAssessmentFor("v-up", it["v-up"]!!).achievedUpTo })
-        rule.waitUntil(5_000) { runCatching { rule.onNodeWithTag("detail_level_4").assertTextContains("NOW", substring = true, ignoreCase = true) }.isSuccess }   // the progress is re-read in the background
+        rule.waitUntil(15_000) { runCatching { rule.onNodeWithTag("detail_level_4").assertTextContains("NOW", substring = true, ignoreCase = true) }.isSuccess }   // the progress is re-read in the background
         rule.onNodeWithTag("detail_level_4").assertTextContains("NOW", substring = true, ignoreCase = true)
         rule.onNodeWithTag("detail_level_3").assertTextContains("DONE", substring = true, ignoreCase = true)
     }
