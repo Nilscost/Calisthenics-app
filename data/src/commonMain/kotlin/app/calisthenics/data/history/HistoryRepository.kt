@@ -24,4 +24,6 @@ interface HistoryRepository {
     suspend fun reviseFeedback(sessionId: String, variationId: String, rating: String, discomfort: Boolean, assumedMet: Boolean, now: Long, actualReps: Int? = null, blockId: String? = null, actualHoldSeconds: Int? = null): Int
     suspend fun reviseRounds(sessionId: String, variationId: String, rounds: List<RoundRevision>, now: Long): Int
     suspend fun restoreMerge(plans: List<PlanRecord>, sessions: List<SessionRow>, blocks: List<BlockRow>, feedback: List<FeedbackRow>, events: List<EventRow>): Int
+    /** 9.7 D8: deletes one session, its block results, its feedback, and its plan snapshot if no other session references it. */
+    suspend fun deleteSession(sessionId: String)
 }

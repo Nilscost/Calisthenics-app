@@ -238,24 +238,27 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
     }
 
     if (confirmEnd) {
-        val hasCompletedWork = st.plan.blocks.any { it.type == BlockType.WORK && st.executions[it.id] == Execution.COMPLETED }
+        // 9.7 D8: ending early always asks "Save this workout?" with Save / Discard / Keep training.
         AlertDialog(
             modifier = Modifier.exposeTestTagsAsResourceId(),
             onDismissRequest = { confirmEnd = false },
-            title = { Text(stringResource(if (hasCompletedWork) Res.string.session_end_title else Res.string.session_discard_title)) },
-            text = { Text(stringResource(if (hasCompletedWork) Res.string.session_end_text else Res.string.session_discard_text)) },
+            title = { Text(stringResource(Res.string.session_save_ask_title)) },
+            text = { Text(stringResource(Res.string.session_save_ask_text)) },
             confirmButton = {
-                if (hasCompletedWork) {
+                Column(horizontalAlignment = Alignment.End) {
                     AppTextButton(onClick = { confirmEnd = false; sessionCommand(ctx, SessionCommand.FINISH) }, modifier = Modifier.testTag("session_end_confirm")) {
-                        Text(stringResource(Res.string.session_end))
+                        Text(stringResource(Res.string.session_save_button))
                     }
-                } else {
                     AppTextButton(onClick = { confirmEnd = false; sessionCommand(ctx, SessionCommand.DISCARD); onExit() }, modifier = Modifier.testTag("session_discard_confirm")) {
                         Text(stringResource(Res.string.session_discard))
                     }
                 }
             },
-            dismissButton = { AppTextButton(onClick = { confirmEnd = false }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                AppTextButton(onClick = { confirmEnd = false }, modifier = Modifier.testTag("session_keep_training")) {
+                    Text(stringResource(Res.string.session_keep_training))
+                }
+            },
         )
     }
 }

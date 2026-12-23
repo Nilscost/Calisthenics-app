@@ -397,7 +397,7 @@ class SessionScreenTest {
     }
 
     @Test fun endingTheWorkoutNeedsAConfirmation() {
-        // 9.6 T09d (D10): with 0 completed work blocks, ending offers "Discard workout" and sends ACTION_DISCARD (nothing saved)
+        // 9.7 D8: ending early always asks "Save this workout?" with Save, Discard and Keep training.
         var exited = false
         SessionBus.publish(stateAt(0))
         rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = { exited = true }) } }
@@ -405,17 +405,23 @@ class SessionScreenTest {
         rule.onNodeWithTag("session_more").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("session_end").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertNull("nothing is sent before the confirmation", shadowOf(app).peekNextStartedService())
+        rule.onNodeWithText("Save this workout?").assertIsDisplayed()
+        rule.onNodeWithTag("session_end_confirm").assertIsDisplayed()
+        rule.onNodeWithTag("session_keep_training").assertIsDisplayed()
         rule.onNodeWithTag("session_discard_confirm").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertEquals(WorkoutSessionService.ACTION_DISCARD, lastIntent().action)
         assertTrue(exited)
     }
 
     @Test fun endingAfterCompletedWorkSavesWithFinishConfirmation() {
-        // After completing block 0 (work), ending offers "End workout" and sends ACTION_FINISH
+        // 9.7 D8: even after completing block 0 (work), ending offers Save, Discard and Keep training.
         show(stateAt(1))
         rule.onNodeWithTag("session_more").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("session_end").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertNull("nothing is sent before the confirmation", shadowOf(app).peekNextStartedService())
+        rule.onNodeWithText("Save this workout?").assertIsDisplayed()
+        rule.onNodeWithTag("session_discard_confirm").assertIsDisplayed()
+        rule.onNodeWithTag("session_keep_training").assertIsDisplayed()
         rule.onNodeWithTag("session_end_confirm").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertEquals(WorkoutSessionService.ACTION_FINISH, lastIntent().action)
     }

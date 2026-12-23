@@ -92,6 +92,36 @@ abstract class HistoryDao {
             actualReps = r.reps.takeUnless { r.isHold }, blockId = r.blockId, actualHoldSeconds = r.reps.takeIf { r.isHold })
         return last
     }
+
+    @Query("SELECT planId FROM workout_sessions WHERE sessionId = :id LIMIT 1")
+    abstract suspend fun planIdForSession(id: String): String?
+
+    @Query("SELECT COUNT(*) FROM workout_sessions WHERE planId = :planId")
+    abstract suspend fun countSessionsForPlan(planId: String): Int
+
+    @Query("DELETE FROM feedback_revisions WHERE sessionId = :id")
+    abstract suspend fun deleteFeedbackForSession(id: String)
+
+    @Query("DELETE FROM block_results WHERE sessionId = :id")
+    abstract suspend fun deleteBlocksForSession(id: String)
+
+    @Query("DELETE FROM workout_sessions WHERE sessionId = :id")
+    abstract suspend fun deleteSessionRow(id: String)
+
+    @Query("DELETE FROM plan_snapshots WHERE planId = :planId")
+    abstract suspend fun deletePlanRow(planId: String)
+
+    /** 9.7 D8: removes a session, its blocks, its feedback, and its plan snapshot if no other session uses it. */
+    @Transaction
+    open suspend fun deleteSession(sessionId: String) {
+        val planId = planIdForSession(sessionId) ?: return
+        deleteFeedbackForSession(sessionId)
+        deleteBlocksForSession(sessionId)
+        deleteSessionRow(sessionId)
+        if (countSessionsForPlan(planId) == 0) {
+            deletePlanRow(planId)
+        }
+    }
 }
 
 /** One corrected round: [reps] are reps, or seconds when [isHold]. */
