@@ -148,14 +148,19 @@ def hip_thrust_single_leg():
     return dict(seconds=3.5,keys=rep(top,bottom),cam_az=32,cam_el=15,props=[bench])
 
 def back_extension_floor():
-    # Small prone chest lift while pelvis and straight legs remain on the floor.
     def pose(q):
-        return base_pose(pelvis=[0,0,.11],p1=90,p2=90-15*q,hp=-12,
-                         ankle_l=[-.88,.10,.08],ankle_r=[-.88,-.10,.08],knee_l=[0,0,1],knee_r=[0,0,1],
-                         foot_l=[-1,0,0],foot_r=[-1,0,0],hand_l=[1,0,0],hand_r=[1,0,0],
-                         wrist_l_rel=[.02,.10,.00],wrist_r_rel=[.02,-.10,.00],
-                         elbow_l=[0,1,0],elbow_r=[0,-1,0])
-    return dict(seconds=3.5,keys=_cycle(pose),cam_az=32,cam_el=20,props=[])
+        a = math.radians(15*q)
+        dx, dz = .166*math.cos(a), .166*math.sin(a)
+        return base_pose(pelvis=[0, 0, .11], p1=90, p2=90-15*q, hp=0,
+                         ankle_l=[-.8994, .09, .08], ankle_r=[-.8994, -.09, .08],
+                         knee_l=[0, 0, -1], knee_r=[0, 0, -1],
+                         foot_l=[-1, 0, 0], foot_r=[-1, 0, 0],
+                         wrist_l_rel=[dx, -.035, dz], wrist_r_rel=[dx, .035, dz],
+                         elbow_l=[0, 1, 0], elbow_r=[0, -1, 0],
+                         hand_l=[1, 0, math.tan(a)], hand_r=[1, 0, math.tan(a)],
+                         grip_l=0, grip_r=0)
+    return dict(seconds=3.5, keys=_cycle(pose), cam_az=26, cam_el=16, props=[])
+
 
 def _harop_pose(q, beginner=False):
     angle=(60 if beginner else 75)*_ease(q)
