@@ -15,15 +15,16 @@ def squat_air():
 
 
 def split_squat_bulgarian():
-    # Rear foot on a chair seat behind (chair back at x = -0.75); front foot 0.85 m ahead of the chair back.
-    chair = dict(kind="chair", x=-0.75, seat=0.45)
-    top = base_pose(pelvis=[0.0, 0.0, 0.91], p1=2, p2=3, hp=-3,
-                    ankle_r=[0.30, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
-                    ankle_l=[-0.55, 0.10, 0.53], foot_l=[1, 0, 0], knee_l=[0, 0, -1])
-    bottom = base_pose(pelvis=[0.0, 0.0, 0.65], p1=10, p2=12, hp=-5,
-                       ankle_r=[0.30, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
-                       ankle_l=[-0.55, 0.10, 0.53], foot_l=[1, 0, 0], knee_l=[0, 0, -1])
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=10, props=[chair])
+    chair = dict(kind="chair", x=-.68, seat=.45)
+
+    def pose(x, z, pitch):
+        # Vertical rear foot: the toe cap rests on the seat, not the ankle.
+        return base_pose(pelvis=[x, -.045, z], p1=pitch, p2=pitch, hp=-5,
+                         ankle_r=[.28, -.135, .076], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
+                         ankle_l=[-.51, .045, .641], foot_l=[0, 0, -1], knee_l=[0, 0, -1],
+                         **both(wrist_rel=[.39, .02, -.16], elbow=[-1, .2, -1], hand=[1, 0, .5]))
+    return dict(seconds=3.6, keys=rep(pose(.095, .95, 9), pose(-.035, .519, 24)),
+                cam_az=16, cam_el=6, props=[chair])
 
 
 def _shrimp(lean, right_arm):

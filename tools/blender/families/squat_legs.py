@@ -1,6 +1,8 @@
 """Squat, lunge and knee-extension poses for the R8 exercise set."""
 
-from poses import base_pose, both, rep
+import math
+
+from poses import base_pose, both, dense, rep
 
 
 def _arms_forward(wrist=0.50):
@@ -153,25 +155,20 @@ def squat_horse_stance():
 
 
 def _step_up(height, deep=False):
-    # Keep the step under the near-side working foot only; the trailing ankle
-    # remains outside the box throughout the lift.
-    step = dict(kind="box", center=[0, -0.16, height / 2], size=[0.62, 0.28, height])
-    def key(pz, px, ankle_l):
-        return base_pose(pelvis=[px, 0, pz], p1=13, p2=15, hp=-7,
-                         ankle_r=[0, -0.10, height + 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.1, 0],
-                         ankle_l=ankle_l, foot_l=[1, 0, 0], knee_l=[1, 0, 0],
-                         **_arms_forward(0.45))
-    # Free foot begins on the floor, lifts clear as the right leg stands on the step,
-    # then returns to the floor on the controlled lowering phase.
-    top = key(0.975 + height, 0.02, [0.20, 0.10, 0.42 if not deep else 0.82])
-    bottom = key(0.78 if not deep else 0.82, -0.04, [-0.34, 0.10, 0.08])
-    if deep:
-        middle = key(1.08, -0.01, [0.04, 0.10, 0.40])
-        keys = [(0.0, bottom), (0.16, bottom), (0.43, middle), (0.70, top),
-                (0.79, top), (0.88, middle), (0.98, bottom)]
-    else:
-        keys = [(0.0, bottom), (0.18, bottom), (0.68, top), (0.80, top), (0.98, bottom)]
-    return dict(seconds=4.0, keys=keys, cam_az=27, cam_el=12, props=[step])
+    step = dict(kind="box", center=[.105, -.13, height / 2], size=[.42, .33, height])
+
+    def key(q):
+        # Rock forward over the planted heel before the trailing foot lifts.
+        shift = 1 - (1 - q) ** 3
+        pitch = (32 if deep else 24) * (1 - q)
+        x = -.245 * (1 - shift)
+        z = .935 + (.973 + height - .935) * q
+        return base_pose(pelvis=[x, -.075 * shift, z], p1=pitch, p2=pitch, hp=-pitch / 3,
+                         ankle_r=[0, -.165, height + .076], knee_r=[1, 0, 0], foot_r=[1, 0, 0],
+                         ankle_l=[-.45 + .42 * q, .105, .076 + (height + .16) * q],
+                         knee_l=[1, 0, 0], foot_l=[1, 0, 0], **_arms_forward(.46))
+    keys = dense(key, rep(dict(q=0), dict(q=1), hold_top=.06, down_end=.46), steps=96)
+    return dict(seconds=4, keys=keys, cam_az=-15, cam_el=7, props=[step])
 
 
 def step_up():

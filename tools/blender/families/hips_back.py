@@ -204,17 +204,32 @@ def kettlebell_swing_one_arm():
     return dict(seconds=2.5, keys=rep(top, bottom), cam_az=35, cam_el=10, props=[weight])
 
 
+def _unloaded_hinge(single):
+    # Fix knee flexion by moving the hip on a circle about the ankle.
+    def pose(q):
+        pitch = (85 if single else 77) * q
+        a = math.radians(pitch)
+        x = -(.115 if single else .215) * math.sin(a)
+        z = .076 + math.sqrt(.855 ** 2 - x ** 2)
+        pelvis = [x + .03 * math.sin(a), -.075 if single else 0, z + .03 * math.cos(a)]
+        legs = _feet(0, .09, (1, 0, 0))
+        legs.update(ankle_r=[0, -.165 if single else -.09, .076], ankle_l=[0, .09, .076])
+        if single:
+            # Start just off the floor; finish in line with the trunk.
+            b = math.radians(16 + 69 * q)
+            del legs['ankle_l']
+            legs.update(ankle_l_rel=[-.8699 * math.sin(b), 0, -.8699 * math.cos(b)],
+                        foot_l=[math.cos(a), 0, -math.sin(a)])
+        return base_pose(pelvis=pelvis, p1=pitch, p2=pitch, hp=0, **legs,
+                         wrist_l_rel=[0, .02, -.569], wrist_r_rel=[0, -.02, -.569],
+                         elbow_l=[-1, 0, 0], elbow_r=[-1, 0, 0],
+                         hand_l=[0, 0, -1], hand_r=[0, 0, -1])
+    keys = dense(pose, rep(dict(q=0), dict(q=1), down_end=.54), steps=96)
+    return dict(seconds=4, keys=keys, cam_az=13, cam_el=5, props=[])
+
+
 def rdl_bodyweight():
-    # Standing with soft knees, hips back and a flat back to a forward lean of about 60; arms hang down the legs.
-    def key(pz, px, pitch, wx, wz):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch + 5, hp=0,
-                         wrist_l=[wx, 0.10, wz], wrist_r=[wx, -0.10, wz],
-                         palm_l=[0, -1, 0], palm_r=[0, 1, 0], hand_l=[0, 0, -1], hand_r=[0, 0, -1],
-                         grip_l=0.0, grip_r=0.0, elbow_l=[0, 1, -0.2], elbow_r=[0, -1, -0.2],
-                         **_hinge_legs())
-    top = key(0.955, 0.0, 0, 0.02, 0.88)
-    bottom = key(0.92, -0.20, 60, 0.24, 0.70)
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=12, props=[])
+    return _unloaded_hinge(False)
 
 
 def jefferson_curl():
@@ -259,13 +274,8 @@ def kettlebell_single_leg_rdl():
 
 
 def single_leg_deadlift():
-    # Right leg stands; arms out to the sides to balance at the top, reaching forward at the bottom.
-    arms_top = dict(wrist_l_rel=[0.0, 0.50, -0.02], wrist_r_rel=[0.0, -0.50, -0.02], palm_l=[0, 0, -1],
-                    palm_r=[0, 0, -1], hand_l=[0, 1, 0], hand_r=[0, -1, 0], grip_l=0.0, grip_r=0.0,
-                    elbow_l=[0, 1, 0], elbow_r=[0, -1, 0])
-    arms_bot = dict(arms_top, wrist_l_rel=[0.52, 0.10, 0.0], wrist_r_rel=[0.52, -0.10, 0.0],
-                    palm_l=[0, 0, -1], palm_r=[0, 0, -1], hand_l=[1, 0, 0], hand_r=[1, 0, 0])
-    return _single_leg_hinge(0.955, -0.12, 0.92, 60, arms_top, arms_bot, [])
+    return _unloaded_hinge(True)
+
 
 
 # --- nordic curls (kneeling, heels anchored) ----------------------------------
