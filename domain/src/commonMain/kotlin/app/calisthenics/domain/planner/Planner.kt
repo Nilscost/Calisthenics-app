@@ -114,7 +114,9 @@ private class Planner(input: PlanInput) {
             if (automaticSlot && !explicitPick && !routeEligibleForAutomatic(candidate.variation, slot.id, draft)) return@let
             // R8.1-T02 (F2): one exercise per logical route per session (main step, alternate and support alike), whatever kind of slot it is.
             // Only an exercise the person picked or added by hand in the Preview may repeat a progression.
-            val repeats = chosen.firstOrNull { !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
+            val core2NoBandFallback = slot.id == "core2" && slot.progressionRouteId == null &&
+                candidate.variation.id in setOf("plank-shoulder-tap", "plank-arm-leg-reach")
+            val repeats = if (core2NoBandFallback) null else chosen.firstOrNull { !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
                 cat.sharesLogicalRoute(it.variation.id, candidate.variation.id)) }
             if (!explicitPick && repeats != null) {
                 note(NoteKind.INFO, "${candidate.variation.name} is left out: ${repeats.variation.name} already works the same movement.")
@@ -310,7 +312,8 @@ private class Planner(input: PlanInput) {
         // An exercise the user picked (swap) or added is exactly that exercise: no route replacement, no alternative rotation.
         // The same holds for an alternate the person answered at the start (or trains on its own) while the rung's main step has no progress yet.
         val answeredAlternate = if (draft.swaps[slot.id] != null || slot.id.startsWith("add-")) null else answeredAlternateAtRung(pref, route, active)
-        val explicitPick = draft.swaps[slot.id] != null || slot.id.startsWith("add-") || answeredAlternate != null
+        val routeFallbackPick = slot.progressionRouteId == null && !slot.rotateAlternates && route != null && pref.id !in route.mainPath
+        val explicitPick = draft.swaps[slot.id] != null || slot.id.startsWith("add-") || answeredAlternate != null || routeFallbackPick
         var moveOnFrom: String? = null
         if (active != null && active != pref.id && !explicitPick) {
             // R8.1-T01 (F1): the route position is kept even when its exercise needs equipment that is missing today; the substitution below then stays at or above this rung
@@ -465,7 +468,14 @@ private class Planner(input: PlanInput) {
             return idx in 0 until floor
         }
         val pool = cat.variations.filter { !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id && cat.policyFor(it) != null && !belowFloor(it) && app.calisthenics.domain.goals.Goals.unmet(cat, it.id, input.progress).isEmpty() }
+        val minShownRank = if (route != null && floor >= 0) {
+            route.mainPath.take(floor + 1).mapNotNull { cat.variation(it)?.difficultyRank }.maxOrNull() ?: 0
+        } else 0
         fun rank(list: List<ExerciseVariation>) = list.sortedWith(compareBy({ kotlin.math.abs(it.difficultyRank - original.difficultyRank) }, { it.id }))
+        fun rankNotEasier(list: List<ExerciseVariation>): ExerciseVariation? {
+            val hardEnough = list.filter { it.difficultyRank >= minShownRank }
+            return rank(hardEnough.ifEmpty { list }).firstOrNull()
+        }
         val sameRungAlternatives = if (route == null || cat.progressionRoutes.isEmpty()) pool else pool.filter { candidate ->
             route.members.any { it.variationId == candidate.id && it.role == ProgressionRole.ALTERNATE && it.atVariationId == original.id } &&
                 cat.exerciseGroups.any { it.mainVariationId == original.id && candidate.id in it.alternativeVariationIds }
@@ -480,7 +490,9 @@ private class Planner(input: PlanInput) {
         }
         // a pull with no pull equipment: back work on the floor, labelled as back work and needing no acceptance
         if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(pool)?.let { return Sub(it, true, floorBack = true) }
-        rank(pool.filter { slot.area in it.areas }).firstOrNull()?.let { return Sub(it, false) }
+        // D2: skip exercises clearly easier than what the person has shown on this slot's route when a harder usable one exists
+        rankNotEasier(pool.filter { slot.intent in it.patterns && slot.area in it.areas })?.let { return Sub(it, true) }
+        rankNotEasier(pool.filter { slot.area in it.areas })?.let { return Sub(it, false) }
         return null
     }
 

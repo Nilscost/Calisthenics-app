@@ -100,6 +100,30 @@ private fun pickAB(
     return if (ordA <= ordB) optA else optB
 }
 
+private fun hasAdvancedCoreLevel(catalog: Catalog, progress: ProgressSnapshot): Boolean {
+    val plank = progress.variations["plank"]
+    if (plank != null && (plank.tier >= 4 || plank.achievedTiers.any { it >= 4 })) return true
+    val antiExt = catalog.routeById("anti-extension")
+    if (antiExt != null) {
+        val plankIdx = antiExt.mainPath.indexOf("plank")
+        if (plankIdx >= 0) {
+            val later = antiExt.mainPath.drop(plankIdx + 1).toSet() +
+                antiExt.members.filter { m -> m.atVariationId != null && antiExt.mainPath.indexOf(m.atVariationId!!) > plankIdx }.map { it.variationId }
+            if (later.any { it in progress.variations }) return true
+        }
+    }
+    val sidePlank = catalog.routeById("side-plank")
+    if (sidePlank != null) {
+        val spIdx = sidePlank.mainPath.indexOf("side-plank")
+        if (spIdx >= 0) {
+            val later = sidePlank.mainPath.drop(spIdx + 1).toSet() +
+                sidePlank.members.filter { m -> m.atVariationId != null && sidePlank.mainPath.indexOf(m.atVariationId!!) > spIdx }.map { it.variationId }
+            if (later.any { it in progress.variations }) return true
+        }
+    }
+    return false
+}
+
 private fun customPref(baseRoutine: Routine, slotId: String): String? {
     val pref = baseRoutine.slots.firstOrNull { it.id == slotId }?.preferredVariationId ?: return null
     return pref.takeIf { it != STARTER_SLOT_DEFAULTS[slotId] }
@@ -226,16 +250,25 @@ fun buildGeneralRoutine(
         RoutineSlot("core", core1.intent, core1.area, core1.preferredVariationId, optional = true, group = 4, progressionRouteId = core1.routeId, rotateAlternates = false)
     }
 
-    // Rotating 4 (Pair 4): Core 2 -> side plank -> Copenhagen (A) | Pallof press/hold, fallback bird dog without band (B)
+    // Rotating 4 (Pair 4): Core 2 -> side plank -> Copenhagen (A) | Pallof press/hold, fallback Plank Shoulder Taps / Arm-Leg Reach when core is advanced, else bird dog (B)
+    val core2BTracked = listOf("pallof-press", "pallof-hold", "plank-shoulder-tap", "plank-arm-leg-reach", "bird-dog")
     val customCore2Route = customCore2?.let { catalog.mainRouteFor(it)?.id }
     val core2A = RotatingOption("side-plank", customCore2?.takeIf { customCore2Route == "side-plank" } ?: "side-plank-knee", Pattern.CORE_ANTI_LATERAL, Area.CORE, listOf("side-plank"))
     val pallofId = listOf("pallof-press", "pallof-hold").firstOrNull { usableVariation(catalog, it, profile, excluded) }
     val core2B = if (pallofId != null) {
-        RotatingOption(null, pallofId, Pattern.CORE_ANTI_ROTATION, Area.CORE, emptyList(), listOf("pallof-press", "pallof-hold", "bird-dog"))
+        RotatingOption(null, pallofId, Pattern.CORE_ANTI_ROTATION, Area.CORE, emptyList(), core2BTracked)
     } else {
-        RotatingOption(null, "bird-dog", Pattern.CORE_ANTI_ROTATION, Area.CORE, emptyList(), listOf("pallof-press", "pallof-hold", "bird-dog"))
+        val tapReach = listOf("plank-shoulder-tap", "plank-arm-leg-reach")
+            .filter { usableVariation(catalog, it, profile, excluded) }
+        val fallbackId = if (hasAdvancedCoreLevel(catalog, progress) && tapReach.isNotEmpty()) {
+            tapReach.minByOrNull { progress.lastSessionOrdByVariation[it] ?: 0 }!!
+        } else {
+            "bird-dog"
+        }
+        val intent = if (fallbackId == "plank-shoulder-tap") Pattern.CORE_ANTI_EXTENSION else Pattern.CORE_ANTI_ROTATION
+        RotatingOption(null, fallbackId, intent, Area.CORE, emptyList(), core2BTracked)
     }
-    val core2Slot = if (customCore2 != null && customCore2Route != "side-plank" && customCore2 !in setOf("pallof-press", "pallof-hold", "bird-dog")) {
+    val core2Slot = if (customCore2 != null && customCore2Route != "side-plank" && customCore2 !in core2BTracked) {
         val v = catalog.variation(customCore2)
         RoutineSlot("core2", v?.patterns?.firstOrNull() ?: Pattern.CORE_ANTI_LATERAL, Area.CORE, customCore2, optional = true, group = 4, progressionRouteId = customCore2Route?.takeIf { it != "library" }, rotateAlternates = false)
     } else {
@@ -276,7 +309,7 @@ fun generalSessionSummary(plan: WorkoutPlan, catalog: Catalog): GeneralSessionSu
 
     val routesA = setOf("dip", "hip-bridge", "anti-extension", "side-plank", "extension")
     val routesB = setOf("hspu", "rdl-hinge", "hanging-legraise", "floor-legraise", "calf")
-    val varsB = setOf("pallof-press", "pallof-hold", "bird-dog")
+    val varsB = setOf("pallof-press", "pallof-hold", "plank-shoulder-tap", "plank-arm-leg-reach", "bird-dog")
 
     var countA = 0
     var countB = 0

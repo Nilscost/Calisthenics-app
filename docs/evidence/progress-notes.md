@@ -1329,3 +1329,15 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `:domain:jvmTest` passed 808/809 before updating `HeaderTest` (the 1 failure was the old assertion expecting `PAIR` for the lone exercise); `HeaderTest` then passed.
 - **NOT done:** nothing for T01 (only domain touched, no `verify.sh` needed yet).
 - **Choices not in the plan:** kept `HeaderInfo.group = b.groupIndex` for lone exercises in `PAIRS` format while changing `HeaderKind` to `EXERCISE`.
+
+## 9.7 T02 — Core fallback (R2, D2)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/GeneralRotation.kt`: added `hasAdvancedCoreLevel(catalog, progress)` (true when `plank` level >= 4 or achieved >= 4, or any later step past `plank` on `anti-extension` or past `side-plank` on `side-plank` has progress). Without a resistance band, `core2` option B now alternates `plank-shoulder-tap` and `plank-arm-leg-reach` (least recently trained via `lastSessionOrdByVariation`) instead of `bird-dog` when `hasAdvancedCoreLevel` is true. Beginners still get `bird-dog`; with a band `pallof-press` is unchanged. Tracked all 5 variations in `core2B` and `generalSessionSummary`'s `varsB`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`:
+    - In `chooseFor`, prevented `routeFallbackPick` (`progressionRouteId == null && !rotateAlternates && route != null && pref.id !in route.mainPath`) from being overwritten by `route.mainPath`'s active step.
+    - In `run()`, exempted the `core2` no-band fallback (`slot.id == "core2" && slot.progressionRouteId == null && candidate.variation.id in setOf("plank-shoulder-tap", "plank-arm-leg-reach")`) from being dropped by same-logical-route deduplication against `core1`.
+    - In `substitute()`, applied D2's general fallback rule: prefer same-movement substitutes and skip exercises easier than `minShownRank` (highest `difficultyRank` shown on the slot's route up to `floor`) when a harder usable one exists.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T02CoreFallbackTest.kt`: tests advanced core alternation (`plank-shoulder-tap` / `plank-arm-leg-reach`), plank level 4 skipping `bird-dog`, beginner still getting `bird-dog`, and with-band keeping `pallof-press`.
+- **Tests:** `Release97T02CoreFallbackTest`, `Release96T07GeneralRotationTest`, `LevelNeverBelowTest`, `Release97T01PairsTest` passed; owner replay confirms Session B `core2` is `plank-shoulder-tap` (never `bird-dog`) and `body-saw` fallback is `pilates-open-leg-rocker` (same-movement `CORE_ANTI_EXTENSION` instead of `elbow-lever-umbrella`).
+- **NOT done:** nothing for T02 (full `:domain:jvmTest` will run on next step / T09).
+- **Choices not in the plan:** when `body-saw` lacks sliders, the general `substitute()` rule selects `pilates-open-leg-rocker` (highest same-intent `CORE_ANTI_EXTENSION` candidate >= `minShownRank`) rather than `elbow-lever-umbrella` (`PUSH_HORIZONTAL`). Worth revisiting during the T05 route audit if `pilates-open-leg-rocker` is not an ideal substitute.
