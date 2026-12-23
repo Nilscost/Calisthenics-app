@@ -255,28 +255,50 @@ def _side_base(pz, bottom_ankle, top_ankle, chair=None):
     return k
 
 
+def _side_support(knees, angle, breath=0):
+    # The loaded elbow stays on the floor. The upper arm pivots slightly
+    # over it as the hip dips between two stationary supports.
+    a = math.radians(angle)
+    c, t = math.cos(a), math.sin(a)
+    if knees:
+        hx, hz = .44*c, .05+.44*t
+        elbow = hx+.50*c+.09*t
+        ankles = ([0, .43, .05], [-.18*t, .43, .05+.18*c])
+        pole = [-c, 0, -t]
+    else:
+        elbow = 1.30
+        # Intersect the lower-leg chain with the upper-arm circle.
+        lo, hi = .08, .52
+        for _ in range(30):
+            hz = (lo+hi)/2
+            hx = math.sqrt(.8699**2-(hz-.08)**2)
+            dx = hx+.50*c+.09*t-elbow
+            if hz+.50*t-.09*c > .045+math.sqrt(.30**2-dx**2):
+                hi = hz
+            else:
+                lo = hz
+        # Only the bottom foot bears on the floor; let the free leg
+        # follow the pelvis instead of buckling as the hip lowers.
+        ankles = ([0, 0, .08], [-.18*t, 0, .08+.18*c])
+        pole = [0, -1, 0]
+    return base_pose(pelvis=[hx+.03*c-.09*t, 0, hz+.03*t+.09*c],
+                     p1=90-angle, p2=90-angle, roll=-90, hp=breath,
+                     wrist_l=[elbow, -.27, .045], elbow_l=[elbow-hx-.50*c-.09*t, 0, .045-hz-.50*t+.09*c],
+                     hand_l=[0, -1, 0], palm_l=[0, 0, -1], grip_l=0,
+                     wrist_r_rel=[-.45, -.06, -.45*t-.04], elbow_r=[0, 0, 1],
+                     hand_r=[-1, 0, -t], grip_r=0,
+                     ankle_l=ankles[0], ankle_r=ankles[1], knee_l=pole, knee_r=pole,
+                     foot_l=[0, 1 if knees else -1, 0], foot_r=[0, 1 if knees else -1, 0])
+
+
 def side_plank_knee():
-    def pose(pz):
-        p=[0,0,pz]; up=[.94,0,.342]; left=[.342,0,-.94]
-        hip_l=[p[0]+.09*left[0]-.03*up[0],0,pz+.09*left[2]-.03*up[2]]
-        hip_r=[p[0]-.09*left[0]-.03*up[0],0,pz-.09*left[2]-.03*up[2]]
-        knee_l=[hip_l[0]-.44*up[0],hip_l[1],hip_l[2]-.44*up[2]]
-        knee_r=[hip_r[0]-.44*up[0],hip_r[1],hip_r[2]-.44*up[2]]
-        ank_l=[knee_l[0],knee_l[1]+.43,knee_l[2]]
-        ank_r=[knee_r[0],knee_r[1]+.43,knee_r[2]]
-        return base_pose(pelvis=p,p1=70,p2=70,roll=-90,hp=0,
-                         wrist_l=[.22,.24,.035],elbow_l=[-1,0,-.25],hand_l=[0,1,0],palm_l=[0,0,-1],grip_l=0,
-                         wrist_r_rel=[-.20,0,.40],elbow_r=[0,0,1],hand_r=[-1,0,0],palm_r=[0,0,1],grip_r=0,
-                         ankle_l=ank_l,ankle_r=ank_r,knee_l=[-.94,0,-.342],knee_r=[-.94,0,-.342],
-                         foot_l=[0,1,0],foot_r=[0,1,0])
-    a=pose(.2955); b=pose(.2905)
-    return dict(seconds=3.0,keys=[(0,a),(.12,a),(.48,b),(.62,b),(.90,a),(.98,a)],cam_az=32,cam_el=18,props=[])
+    angle = math.degrees(math.atan2(.09, .94)+math.asin(.295/math.hypot(.94, .09)))
+    a, b = (_side_support(True, angle, h) for h in (0, 2))
+    return dict(seconds=3., keys=_rep(a, b), cam_az=20, cam_el=13, props=[])
 
 
 def side_plank_hip_raise():
-    low=_side_base(.30,(-.75,.10,.08),(-.75,-.10,.08))
-    high=_side_base(.44,(-.75,.10,.08),(-.75,-.10,.08))
-    return dict(seconds=3.5,keys=_rep(low,high),cam_az=32,cam_el=18,props=[])
+    return _controlled(lambda q: _side_support(False, 35-30*q), 3.5, 20)
 
 
 def copenhagen_adduction():

@@ -15,17 +15,17 @@ def _s(a):
     return math.sin(math.radians(a))
 
 
-def _forearm_pose(ax=-1.35, angle=11, shift=0.0, bump=0.0, lever=0.27):
-    """Straight forearm plank, with toes as the rear pivot and forearms on floor."""
-    a = angle
-    p0 = [ax + 0.898 * _c(a) + shift, 0.0, 0.08 + 0.898 * _s(a) + bump]
-    sx = p0[0] + L_SH * _c(a)
-    return base_pose(pelvis=p0, p1=90-a, p2=90-a, hp=-8,
-                     wrist_l=[sx+lever, 0.20, 0.05], wrist_r=[sx+lever, -0.20, 0.05],
-                     elbow_l=[-0.2, 0.3, -1], elbow_r=[-0.2, -0.3, -1],
-                     hand_l=[1, 0, 0], hand_r=[1, 0, 0], palm_l=[0,0,-1], palm_r=[0,0,-1],
-                     ankle_l=[ax+shift, 0.10, 0.08], ankle_r=[ax+shift, -0.10, 0.08],
-                     knee_l=[0,0,1], knee_r=[0,0,1], foot_l=[0.95,0,-0.3], foot_r=[0.95,0,-0.3])
+def _forearm_pose(shift):
+    # Pivot over stationary elbows and slide the feet with the body.
+    z = .045+math.sqrt(.30**2-shift**2)
+    a = math.asin((z-.24)/1.3699)
+    x = shift-1.3699*math.cos(a)
+    pitch = 90-math.degrees(a)
+    return base_pose(pelvis=[shift-.47*math.cos(a), 0, z-.47*math.sin(a)],
+                     p1=pitch, p2=pitch, hp=0,
+                     **both(wrist=[.27, .18, .045], elbow=[-shift, 0, .045-z],
+                            hand=[1, 0, 0], palm=[0, 0, -1], grip=0,
+                            ankle=[x, .09, .24], knee=[0, 0, -1], foot=[0, 0, -1]))
 
 
 def _reach_pose(kneeling, right=0., left=0., arms=True, legs=True, breath=0.):
@@ -88,19 +88,12 @@ def plank_arm_leg_reach():
 
 
 def body_saw():
-    # Forearms stay planted while the toe sliders and straight body move as a unit.
-    anchor = _forearm_pose(shift=0.0)
-    wrist_x = anchor["wrist_l"][0]
-    def pose(shift):
-        p = _forearm_pose(shift=shift)
-        return p
-    keyed = [(0.0,{"shift":0.0}),(0.15,{"shift":0.0}),
-             (0.48,{"shift":-0.16}),(0.60,{"shift":-0.16}),
-             (0.86,{"shift":0.035})]
-    keys = dense(pose,keyed,steps=48)
-    props=[dict(kind="plate",center=[-1.27,0.10,0.04],r=0.13,normal=[0,0,1]),
-           dict(kind="plate",center=[-1.27,-0.10,0.04],r=0.13,normal=[0,0,1])]
-    return dict(seconds=4.0, keys=keys, cam_az=30, cam_el=18, props=props)
+    phases = [(0, dict(shift=.02)), (.48, dict(shift=-.145)),
+              (.56, dict(shift=-.145)), (.97, dict(shift=.02))]
+    pads = [dict(kind='rod', a=pt('toe_'+s, (-.08, y, -.025)),
+                 b=pt('toe_'+s, (.08, y, -.025)), r=.015)
+            for s in 'lr' for y in (-.05, -.025, 0, .025, .05)]
+    return dict(seconds=4., keys=dense(_forearm_pose, phases, 96), cam_az=24, cam_el=13, props=pads)
 
 
 def _sit_pose(pitch, ankle_l, ankle_r, bump=0.0, wrist_y=0.18):
