@@ -49,15 +49,16 @@ def _rep(bottom, top, seconds=3.0, props=None, **kw):
 
 
 def pullup_jumping():
-    # Start in a shallow floor squat below the bar, then jump to latch and pull; descend slowly.
-    prelegs=dict(ankle_l=[-0.02,0.10,0.08],ankle_r=[-0.02,-0.10,0.08],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0])
-    midlegs=dict(ankle_l=[0.02,0.10,0.30],ankle_r=[0.02,-0.10,0.30],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0])
-    top_legs=dict(ankle_l=[0.02,0.10,0.88],ankle_r=[0.02,-0.10,0.88],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[0.4,0,-1],foot_r=[0.4,0,-1])
-    pre=_pose(0.93,-0.04,0,10,12,_hands(z=1.92,grips=(0,0)),prelegs)
-    jump=_pose(1.20,-0.04,0,4,6,_hands(z=2.05,grips=(0.35,0.35)),midlegs)
-    top=_pose(1.74,0.16,0,-2,-8,_hands(),top_legs)
-    keys=[(0,pre),(0.14,pre),(0.32,jump),(0.48,top),(0.57,top),(0.78,jump),(0.96,pre)]
-    return dict(seconds=3.8,keys=keys,cam_az=35,cam_el=10,props=[_bar()])
+    from families.pull_row import _hands as grip, _pose as pose, _bar as bar
+    from poses import both, dense
+    hands = grip(wz=1.865,grip=.30,elbow=(-.3,.55,-1))
+    def key(d):
+        z = .842+.526*d
+        legs = both(ankle=[.01,.10,max(.08,z-.879)],knee=[1,0,0],foot=[1,0,0])
+        return pose(z,-.04-.035*d,-3-4*d,-6-6*d,hands,legs)
+    phases = [(0,0),(.08,0),(.24,1),(.31,1),(.97,0)]
+    return dict(seconds=5,keys=dense(key,[(t,dict(d=d)) for t,d in phases],120),
+                cam_az=26,cam_el=8,props=[bar(1.93)])
 
 
 def pullup_partial():

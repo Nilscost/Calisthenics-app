@@ -135,10 +135,22 @@ def arch_hang():
 
 
 def pullup_negative():
-    # Start with the chin over the bar; lower slowly to straight arms.
-    top = _pose(*TOP, _hands(), _hang_legs())
-    bottom = _pose(*HANG, _hands(), _hang_legs())
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=35, cam_el=8, props=[_bar()])
+    from poses import both
+    # Step beside the bar: unload, descend clear of it, replace the right foot, step up.
+    step = dict(kind='box',center=[.17,-.375,.2525],size=[.39,.26,.505])
+    hands = _hands(wz=1.935,grip=.30,elbow=(-.25,.55,-1))
+    def key(d,foot):
+        legs = both(ankle=[.02,.09,.08],knee=[1,0,0],foot=[1,0,0])
+        legs['ankle_r'] = foot
+        legs['ankle_l'][2] = .08+.48*d
+        return _pose(.914+.516*d,-.04-.04*d,-3-4*d,-6-5*d,hands,legs)
+    on = [.055,-.35,.585]
+    clear = [.055,-.26,.70]
+    top = key(1,[.02,-.09,.56])
+    bottom = key(0,[.02,-.09,.08])
+    phases = [(0,top),(.06,top),(.65,bottom),(.69,bottom),(.76,key(0,[.07,-.12,.62])),
+              (.81,key(0,on)),(.91,key(1,on)),(.95,key(1,clear))]
+    return dict(seconds=6.4,keys=phases,cam_az=53,cam_el=7,props=[_bar(2.),step])
 
 
 def flexed_arm_hang():
@@ -150,14 +162,13 @@ def flexed_arm_hang():
 
 
 def chair_assisted_pullup():
-    # Both feet on a box step (top 0.85 m, in front); the arms do the work, the legs take part of the weight.
-    step = dict(kind="box", center=[0.62, 0.0, 0.425], size=[0.40, 0.60, 0.85])
-    feet = dict(ankle_l=[0.49, 0.10, 0.93], ankle_r=[0.49, -0.10, 0.93],
-                knee_l=[0.3, 0, 1], knee_r=[0.3, 0, 1], foot_l=[1, 0, 0], foot_r=[1, 0, 0])
-    # bottom: arms straight (pelvis 1.205), knees about 80 degrees; top: chin over the bar, legs nearly straight
-    bottom = _pose(1.205, 0.0, -3.0, -6.0, _hands(), feet)
-    top = _pose(1.74, 0.18, 2.0, -6.0, _hands(), feet)
-    return dict(seconds=3.0, keys=rep(bottom, top), cam_az=35, cam_el=8, props=[_bar(), step])
+    from poses import both
+    chair = dict(kind='chair',x=.025,seat=.45)
+    hands = _hands(wz=1.86,grip=.30,elbow=(-.3,.55,-1))
+    feet = both(ankle=[.015,.1,.53],knee=[1,0,0],foot=[1,0,0])
+    bottom = _pose(.837,-.035,-3,-6,hands,feet)
+    top = _pose(1.36,-.065,-7,-12,hands,feet)
+    return dict(seconds=3.7,keys=rep(bottom,top,down_end=.38),cam_az=23,cam_el=8,props=[_bar(1.925),chair])
 
 
 def chinup_full():
