@@ -31,7 +31,7 @@ def _forearm_pose(ax=-1.35, angle=11, shift=0.0, bump=0.0, lever=0.27):
 def _reach_pose(kneeling, right=0., left=0., arms=True, legs=True, breath=0.):
     # A slight incline keeps wrists and knees stacked despite the rig's
     # longer arms. Rotate extended arms rather than blending wrist targets.
-    hip_z = .49 if kneeling else .191+.8698*(.6048-.191)/1.3698
+    hip_z = .49 if kneeling else .22+.8698*(.6048-.22)/1.3698
     a = math.asin((.6048-hip_z)/.50)
     hip_x = -.15
     px = hip_x+.03*math.cos(a)
@@ -78,43 +78,13 @@ def _alternate(kneeling, pause, arms=True, legs=True):
     return dict(seconds=2*half, keys=dense(pose, phases, round(48*half)), cam_az=24, cam_el=16, props=[])
 
 
-def _high_plank(angle=22.5, ax=-1.245, reach=None):
-    p0 = [ax + 0.898*_c(angle), 0.0, 0.08 + 0.898*_s(angle)]
-    sx = p0[0] + L_SH*_c(angle)
-    sh_z = p0[2] + L_SH*_s(angle)
-    hip_x = p0[0] - 0.03*_c(angle)
-    hip_z = p0[2] - 0.03*_s(angle)
-    wrists = dict(wrist_l=[sx, 0.18, 0.035], wrist_r=[sx, -0.18, 0.035])
-    ankles = dict(ankle_l=[ax,0.09,0.08], ankle_r=[ax,-0.09,0.08])
-    if reach == "right-arm-left-leg":
-        wrists["wrist_r"]=[sx+0.56,-0.18,sh_z]
-        ankles["ankle_l"]=[hip_x-0.868,0.09,hip_z]
-    elif reach == "left-arm-right-leg":
-        wrists["wrist_l"]=[sx+0.56,0.18,sh_z]
-        ankles["ankle_r"]=[hip_x-0.868,-0.09,hip_z]
-    return base_pose(pelvis=p0, p1=90-angle, p2=90-angle, hp=-8,
-                     **wrists, **ankles,
-                     elbow_l=[-0.6,0.7,1], elbow_r=[-0.6,-0.7,1],
-                     hand_l=[1,0,0], hand_r=[1,0,0], palm_l=[0,0,-1], palm_r=[0,0,-1],
-                     grip_l=0, grip_r=0, foot_l=[0.95,0,-0.3], foot_r=[0.95,0,-0.3],
-                     knee_l=[0,0,-1], knee_r=[0,0,-1])
-
-
 def plank_contralateral():
-    a = _high_plank(reach="right-arm-left-leg")
-    b = _high_plank(reach="right-arm-left-leg")
-    # Small breath only: it is a hold, not an alternating rep.
-    b["pelvis"][2] -= 0.008
-    return dict(seconds=3.0, keys=rep(a,b), cam_az=30, cam_el=18, props=[])
+    return dict(seconds=3., keys=rep(_reach_pose(False, 1), _reach_pose(False, 1, breath=2)),
+                cam_az=26, cam_el=16, props=[])
 
 
 def plank_arm_leg_reach():
-    neutral = _high_plank()
-    right = _high_plank(reach="right-arm-left-leg")
-    left = _high_plank(reach="left-arm-right-leg")
-    keys = [(0.0,neutral),(0.12,neutral),(0.31,right),(0.42,neutral),
-            (0.62,left),(0.73,neutral),(0.90,neutral)]
-    return dict(seconds=4.0, keys=keys, cam_az=30, cam_el=18, props=[])
+    return _alternate(False, 1.)
 
 
 def body_saw():
