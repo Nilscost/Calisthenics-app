@@ -1660,5 +1660,23 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Choices not in the plan:** switched both players from `16:10` to `4:3` to match both `480x360` and `960x720` clip geometry; left `VideoView` background transparent (inside white Compose container) rather than setting opaque white on `VideoView` itself to avoid hiding the video surface on some Android versions.
 
 
+## 9.7 P4-05 — Full verification, STATUS.md checklist, replay pass 4, and REPORT4.md
+- **Changed:**
+  - `STATUS.md`: added pass 4 summary (P4-01..P4-04) and four new owner phone checklist items.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/SessionScreenTest.kt`: updated `theNextSetStartsAtTheLastLoggedNumberAndRecordsIt` to use a non-finding plan (the 2-round fresh plan triggered P4-02's intentional finding-set carry suppression on round 2).
+- **Verification (real counts from XML reports):**
+  - `:domain:jvmTest`: **867 tests, 0 failed, 0 errors, 0 skipped (117 suites)** — PASSED.
+  - `:data:testAndroidHostTest`: **26 tests, 0 failed, 0 errors, 0 skipped (7 suites)** — PASSED.
+  - `:app:testDebugUnitTest` (full run on `1462fe6e`): **338 tests, 6 failed, 0 errors, 0 skipped (40 suites)**: `QuestionnaireResetTest` ×3 (pre-existing Linux aarch64 Robolectric SQLite limit), `ProgressScreenTest` ×2 (5000 ms timeout under full-suite load), `SessionScreenTest.theNextSetStartsAtTheLastLoggedNumberAndRecordsIt` (fixed in follow-up commit).
+  - Re-run of `SessionScreenTest` (48/48) + `ProgressScreenTest` (36/36) after the test fix: **84 tests, 0 failed, 0 errors, 0 skipped** — PASSED.
+  - `python3 tools/validate_content.py content/starter`: **OK**.
+  - `python3 tools/convert_strings.py --check`: **OK** (`669 resources`).
+  - `bash work/run-replay.sh > work/replay-pass4.txt`: **EXIT=0**.
+- **Replay diff (`work/replay-pass3.txt` vs `work/replay-pass4.txt`):** zero differences in stars, levels, targets, or events for any completed exercise; only the two new exercises (`hip-thrust-single-leg`, `arch-hold-y`) receive `[finding]` (with expected timer cap and estimate increases).
+- **Report:** wrote `work/REPORT4.md` (git-ignored).
+- **NOT done:** `scripts/verify.sh` / Wasm npm tests (proxy E403), `QuestionnaireResetTest` ×3 (Linux aarch64 Robolectric), signed APK, web deploy, push, and phone testing.
+
+
+
 
 

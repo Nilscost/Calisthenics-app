@@ -351,9 +351,11 @@ class SessionScreenTest {
 
     // R8.1-T03 (F3): the next set of an exercise starts at the number just logged, and that number is recorded without touching the stepper
     @Test fun theNextSetStartsAtTheLastLoggedNumberAndRecordsIt() {
-        val firstWork = plan.blocks.first { it.type == BlockType.WORK && it.target?.type == TargetType.REPS }
-        val second = plan.blocks.first { it.type == BlockType.WORK && it.variationId == firstWork.variationId && it.id != firstWork.id }
-        val s0 = reduce(stateAt(plan.blocks.indexOf(second)), SessionEvent.LogBlock(firstWork.id, BlockLog(reps = 3))).state
+        // Non-finding plan: a finding set deliberately starts at the starting target without carrying (covered by findingSetShowsInstructionAndUntouchedDoneSendsNoNumber).
+        val normalPlan = plan.copy(blocks = plan.blocks.map { it.copy(findingSet = false) })
+        val firstWork = normalPlan.blocks.first { it.type == BlockType.WORK && it.target?.type == TargetType.REPS }
+        val second = normalPlan.blocks.first { it.type == BlockType.WORK && it.variationId == firstWork.variationId && it.id != firstWork.id }
+        val s0 = reduce(stateAt(normalPlan, normalPlan.blocks.indexOf(second)), SessionEvent.LogBlock(firstWork.id, BlockLog(reps = 3))).state
         show(s0)
         rule.onNodeWithTag("logger_value").assertTextEquals("3")
         rule.waitForIdle()
