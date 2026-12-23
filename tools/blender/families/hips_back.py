@@ -6,7 +6,7 @@ reverse hyperextension): p = +90, head toward +X. Floor contacts: ankle 0.08, wr
 
 import math
 
-from poses import base_pose, dense, pt, rep
+from poses import base_pose, both, dense, pt, rep
 
 FLOOR_WRIST_Z = 0.035
 FLAT_PALM = dict(palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=0.0, grip_r=0.0)
@@ -280,61 +280,49 @@ def single_leg_deadlift():
 
 # --- nordic curls (kneeling, heels anchored) ----------------------------------
 
-ANKLE_X = -0.43  # ankles anchored on the floor behind the knees
+def _nordic(banded=False, catch=False):
+    # Padded knee pivot and a low hold-down roller above both ankles.
+    props = [dict(kind="box", center=[-.22, 0, .012], size=[.90, .69, .024]),
+             dict(kind="rod", a=[-.40, -.25, .161], b=[-.40, .25, .161], r=.04)]
+    for sign in (-1, 1):
+        props.append(dict(kind="box", center=[-.40, sign * .25, .081], size=[.09, .04, .162]))
+    if banded:
+        props.append(dict(kind="bar", x=.49, z=1.68, half=.54, r=.018))
+        for sign, side in ((1, 'l'), (-1, 'r')):
+            props.append(dict(kind="rod", a=[.49, sign * .34, 1.68], b=pt('wrist_' + side), r=.008))
 
-
-def _kneel_legs():
-    """Knees on the floor (solved from the hip and the ankles), shins flat behind the knees, ankles anchored."""
-    return dict(ankle_l=[ANKLE_X, 0.10, 0.08], ankle_r=[ANKLE_X, -0.10, 0.08],
-                knee_l=[1, 0, -1], knee_r=[1, 0, -1], foot_l=[-1, 0, 0], foot_r=[-1, 0, 0])
-
-
-def _nordic_pose(phi, arms):
-    """One straight line from the knee: trunk and thigh both at phi degrees from vertical (0 = upright kneel,
-    larger = the whole body tips forward about the knees, like a plank)."""
-    s, c = math.sin(math.radians(phi)), math.cos(math.radians(phi))
-    pelvis = [0.47 * s, 0.0, 0.06 + 0.47 * c]
-    return base_pose(pelvis=pelvis, p1=phi, p2=phi, hp=0, **arms, **_kneel_legs())
-
-
-_NORDIC_CROSS = dict(wrist_l_rel=[0.06, 0.12, -0.12], wrist_r_rel=[0.06, -0.12, -0.12], elbow_l=[0, 1, 0],
-                     elbow_r=[0, -1, 0], palm_l=[0, -1, 0], palm_r=[0, 1, 0], hand_l=[0, 0, -1], hand_r=[0, 0, -1],
-                     grip_l=0.0, grip_r=0.0)
-
-
-def _nordic_seq(phi_bot, arms_fn):
-    """Keys along the arc: the body tips forward about the knees from phi 0 to phi_bot (dense, so the knees stay down).
-    arms_fn(w) gives the arm fields for w in 0 (start) .. 1 (bottom)."""
-    keyed = [(0.0, dict(phi=0.0, w=0.0)), (0.1, dict(phi=0.0, w=0.0)),
-             (0.48, dict(phi=phi_bot, w=1.0)), (0.58, dict(phi=phi_bot, w=1.0))]
-    return dense(lambda phi, w: _nordic_pose(phi, arms_fn(w)), keyed, steps=48)
+    def pose(q):
+        pitch = (82 if catch else 73) * q
+        s, c = math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
+        # Hold the band loops at the heel of each hand so palms can open to catch.
+        reach = max(0, (q - .6) / .4) if catch else 0
+        reach = reach ** 2 * (3 - 2 * reach)
+        dx = .24 * c - .095 * s + .34 * reach
+        dz = -.24 * s - .095 * c
+        if catch:
+            dz += reach * (.035 - (.08 + .94 * c) - dz)
+        return base_pose(pelvis=[.47 * s, 0, .08 + .47 * c], p1=pitch, p2=pitch, hp=0,
+                         **both(ankle=[-.4295, .09, .102], foot=[-1, 0, 0], knee=[1, 0, -1],
+                                wrist_rel=[dx, .035, dz], elbow=[-1, .65, .25],
+                                hand=[.4 + .6 * q, 0, 1 - q], palm=[1 - q, 0, -.4 - .6 * q],
+                                grip=(.80 if banded else .35) * (1 - reach)))
+    seconds = 5.5 if catch else 4.5
+    keys = dense(pose, rep(dict(q=0), dict(q=1), hold_top=.05,
+                           down_end=.67 if catch else .56, hold_bottom=.06), int(24 * seconds))
+    return dict(seconds=seconds, keys=keys, cam_az=16, cam_el=9, props=props)
 
 
 def nordic_curl():
-    # Kneeling, upright line at the start (knees and shins on the floor); lowers forward as one line, arms crossed.
-    return dict(seconds=4.0, keys=_nordic_seq(72, lambda w: _NORDIC_CROSS), cam_az=35, cam_el=20, props=[])
-
-
-def _band_from_above():
-    """Band from an anchor above and behind to the chest."""
-    return dict(kind="rod", a=[-0.30, 0.0, 2.20], b=pt("chest"), r=0.008)
+    return _nordic()
 
 
 def nordic_banded():
-    # Same kneeling start; a band from above and behind takes part of the weight on a partial lowering.
-    return dict(seconds=4.0, keys=_nordic_seq(60, lambda w: _NORDIC_CROSS), cam_az=35, cam_el=20,
-                props=[_band_from_above()])
+    return _nordic(banded=True)
 
 
 def nordic_negative_banded():
-    # Band from above; the deepest lowering: the body tips almost flat and the hands catch the floor.
-    def arms(w):
-        x = 0.10 + 1.15 * w
-        z = 0.95 - 0.915 * w
-        return dict(wrist_l=[x, 0.12 + 0.03 * w, z], wrist_r=[x, -(0.12 + 0.03 * w), z],
-                    palm_l=[0, -1, 0], palm_r=[0, 1, 0], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-                    grip_l=0.0, grip_r=0.0, elbow_l=[0, 1, 0.2], elbow_r=[0, -1, 0.2])
-    return dict(seconds=4.5, keys=_nordic_seq(84, arms), cam_az=35, cam_el=20, props=[_band_from_above()])
+    return _nordic(banded=True, catch=True)
+
 
 
 # --- hamstring slides (bridge, heels on towels) -------------------------------
