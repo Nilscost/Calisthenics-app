@@ -80,11 +80,11 @@ import kotlinx.serialization.json.Json
 fun formatClock(sec: Int) = formatClockText(sec / 60, sec % 60)
 
 /** The circuit: the work of round 1, one entry per exercise (both sides of a unilateral exercise are one entry). */
-data class CircuitEntry(val slotId: String, val variationId: String, val target: Target?, val perSide: Boolean, val alternating: Boolean = false, val loadGrams: Int? = null, val tier: Int = 1, val free: Boolean = false, val levelFiveEligible: Boolean = false)
+data class CircuitEntry(val slotId: String, val variationId: String, val target: Target?, val perSide: Boolean, val alternating: Boolean = false, val loadGrams: Int? = null, val tier: Int = 1, val free: Boolean = false, val levelFiveEligible: Boolean = false, val findingSet: Boolean = false)
 
 fun circuitOf(plan: WorkoutPlan, round: Int = 1): List<CircuitEntry> =
     plan.blocks.filter { it.type == BlockType.WORK && (it.roundIndex ?: 1) == round && it.slotId != null && it.variationId != null && !it.slotId!!.startsWith("cond") }   // R8.2-T03: the conditioning finisher has its own block
-        .groupBy { it.slotId!! }.values.map { bs -> CircuitEntry(bs.first().slotId!!, bs.first().variationId!!, bs.first().target, bs.size > 1, bs.first().alternating, bs.first().loadGrams, bs.first().prescriptionTier ?: 1, bs.first().freeTarget, bs.first().levelFiveEligible) }
+        .groupBy { it.slotId!! }.values.map { bs -> CircuitEntry(bs.first().slotId!!, bs.first().variationId!!, bs.first().target, bs.size > 1, bs.first().alternating, bs.first().loadGrams, bs.first().prescriptionTier ?: 1, bs.first().freeTarget, bs.first().levelFiveEligible, plan.blocks.any { it.type == BlockType.WORK && it.slotId == bs.first().slotId && it.findingSet }) }
 
 @Composable
 fun targetText(t: Target?, perSide: Boolean, loadGrams: Int? = null, alternating: Boolean = false): String {
@@ -215,6 +215,12 @@ private fun ExerciseRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stringResource(Res.string.preview_slot_tag, index + 1, stringResource(movementTag(v))), style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text, modifier = Modifier.testTag("slot_tag_${e.slotId}$sfx"))
                     if (!largeText) Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
+                    if (e.findingSet) Text(
+                        stringResource(Res.string.preview_finding_chip),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppAccentTheme.colors.text,
+                        modifier = Modifier.background(AppAccentTheme.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = Spacing.s, vertical = 2.dp).testTag("finding_chip_${e.slotId}$sfx"),
+                    )
                     swapKind?.let { Caption(stringResource(swapCaption(it)), Modifier.testTag("swap_kind_${e.slotId}$sfx")) }
                 }
                 if (v != null && v.primaryMuscles.isNotEmpty() && !largeText) io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 24.dp)

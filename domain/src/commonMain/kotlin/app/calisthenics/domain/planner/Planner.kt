@@ -583,7 +583,16 @@ private class Planner(input: PlanInput) {
             .sortedBy { it.id }
     }
 
-    /** One entry per (set, exercise, group) in the order of the chosen format (V19). */
+    /** True when [v] / [pol] may use a first-session finding set (excludes safety-capped, explosive, and negative work). */
+fun isFindingSetEligible(v: ExerciseVariation, pol: ProgressionPolicy): Boolean {
+    if (v.kind != Kind.REPS && v.kind != Kind.HOLD) return false
+    if (pol.maxRepsPerSet != null) return false
+    if (Pattern.PLYOMETRIC in v.patterns || Pattern.CONDITIONING in v.patterns) return false
+    if (pol.tierProfile == TierProfile.N || v.id.contains("-negative") || v.name.contains("negative", ignoreCase = true)) return false
+    return true
+}
+
+/** One entry per (set, exercise, group) in the order of the chosen format (V19). */
     private fun sequenceOf(n: Int, sets: Int, groups: List<Int?> = emptyList(), pairSlots: List<PairSlot>? = null): List<Triple<Int, Int, Int?>> =
         orderedEntries(draft.format, n, sets, groups, pairSlots)
 
@@ -635,12 +644,36 @@ private class Planner(input: PlanInput) {
                     else -> ruleTarget ?: working?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: reduced?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: ramp?.target ?: t.target
                 }
                 val target = cappedTarget(requested, policy)
-                val dur = if ((free != null || ruleTarget != null || levelFiveEligible || ramp != null) && isHold) maxOf(secs, (target.max ?: target.value) + 3) else secs
+                val hasPainHold = input.progress.holdFor(v.familyId) != null
+                val hasCompletedSession = input.progress.variations[v.id]?.lastTrainedDay != null
+                val hasPersonalRule = cat.personalTargets[v.id] != null
+                val hasHandPickedTarget = free != null || manualLevelFive != null ||
+                    (overrideHere && draft.tierOverrides[c.slot.id] != null)
+                val findingSet = r == rounds &&
+                    draft.rule.kind == RuleKind.APP_LEVELS &&
+                    !draft.timed &&
+                    !hasCompletedSession &&
+                    !hasPainHold &&
+                    !hasPersonalRule &&
+                    !hasHandPickedTarget &&
+                    !levelFiveEligible &&
+                    isFindingSetEligible(v, policy)
+                val baseDur = if ((free != null || ruleTarget != null || levelFiveEligible || ramp != null) && isHold) maxOf(secs, (target.max ?: target.value) + 3) else secs
+                val dur = if (!findingSet) baseDur else {
+                    val l5 = policy.tier(5)
+                    val l5Val = cappedTarget(l5.target, policy).value
+                    if (isHold) {
+                        maxOf(baseDur, minOf(60, maxOf(l5Val + 15, target.max ?: target.value)))
+                    } else {
+                        val l5Win = (l5.workWindowSeconds + 15) * (if (v.alternating) 2 else 1)
+                        maxOf(baseDur, l5Win)
+                    }
+                }
                 out += TimelineBlock(id, BlockType.WORK, dur, r, c.slot.id, v.id, side, target, if (levelFiveEligible) 5 else t.index,
                     mediaId = v.mediaId, earlyCompletionStretchId = t.earlyCompletionStretchId, loadGrams = c.loadGrams, freeTarget = free != null, groupIndex = group,
                     progressionRouteId = c.slot.progressionRouteId, inferredStartTier = c.inferredStartTier.takeIf { free == null && ruleTarget == null && !levelFiveEligible },
                     levelFiveEligible = levelFiveEligible, targetRevision = cat.personalTargets[v.id]?.revision ?: 0, alternating = v.alternating, levelTarget = ramp?.levelTarget?.value, reentryFromTier = c.reentryFromTier,
-                    autoTopTarget = autoTopTarget)
+                    autoTopTarget = autoTopTarget, findingSet = findingSet)
             }
             val isLast = pos == order.lastIndex
             fun extras() {

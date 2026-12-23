@@ -78,6 +78,8 @@ data class ExerciseProgress(
     val nextStepTarget: Int? = null,
     /** 9.7 D5: true when a big miss or lower-target adjustment moved the person to a lower level (stars kept). */
     val movedToLowerLevel: Boolean = false,
+    /** 9.7 P4-02: logged value from a first-session finding set (null when not a logged finding set). */
+    val findingLoggedValue: Int? = null,
 )
 
 data class NewExercise(val variationId: String, val unlockedBy: String?)
@@ -162,6 +164,7 @@ fun summarizeSessionProgress(catalog: Catalog, before: ProgressSnapshot, after: 
             levelNote = note,
             nextStepTarget = slowIntermediateNext,
             movedToLowerLevel = !easier && !backFromBreak && b != null && a.tier < tierBefore,
+            findingLoggedValue = if (firstSession) a.findingResultValue else null,
         )
     }
     return SessionProgressSummary(exercises, newExercises(catalog, before, after, done))

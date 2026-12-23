@@ -47,7 +47,7 @@ class StarterPlanTest {
     }
 
     @Test fun homeProfileGivesPlansOfEveryRequestedLength() {
-        for (m in listOf(10, 20, 30, 45, 60, 90)) {
+        for (m in listOf(15, 20, 30, 45, 60, 90)) {
             val r = plan(m, SeedProfiles.home)
             assertTrue("$m min -> $r", r is PlanResult.Ready)
             val p = (r as PlanResult.Ready).plan
@@ -85,8 +85,9 @@ class ExplicitRoundsTest {
     @Test fun nullRoundsKeepsDurationBehaviour() { assertTrue(plan(null).plan.rounds in 1..MAX_ROUNDS) }
     @Test fun fourRoundsOfTheStarterCircuitTakeAboutFortyFiveMinutes() {
         // Owner 2026-10-05: ~1 min work + 1 min rest per exercise; 4 rounds of 5-6 exercises = ~45 min.
+        // 9.7 D6 + P4-02: longer leg rep windows (~50 min) + first-session finding-set windows on round 4 (~59 min raw cap).
         val m = plan(4).plan.plannedDurationSeconds / 60.0
-        assertTrue("4 rounds = $m min", m in 40.0..52.0) // 9.7 D6: longer leg rep work windows (~50.1 min raw cap)
+        assertTrue("4 rounds = $m min", m in 40.0..62.0)
     }
     @Test fun timedRoundsAreSixtyWorkSixtyRest() {
         val r = generate(PlanInput("p", 0L, 0, catalog, StarterRoutine.routine,

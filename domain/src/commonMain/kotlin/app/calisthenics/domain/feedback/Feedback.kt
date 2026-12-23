@@ -131,6 +131,12 @@ data class SessionEvidence(
     val prescribedTargetValue: Int? = null,
     /** 9.7 P3-01: unlogged raised level-5 blocks from a plan without [TimelineBlock.autoTopTarget]; replay treats them as app-planned only if [prescribedTargetValue] equals [VariationProgress.topTarget]. */
     val legacyUnloggedLevelFive: Boolean = false,
+    /** 9.7 P4-02: explicit logged value on a finding set (weaker side for per-side); null if untouched or not a finding set. */
+    val findingLoggedValue: Int? = null,
+    /** 9.7 P4-02: true when this exercise's session included a finding set. */
+    val hadFindingSet: Boolean = false,
+    /** 9.7 P4-02: true when the finding set is a hold (5 s margin instead of 1 rep). */
+    val findingIsHold: Boolean = false,
 ) {
     /** Spec §5 / ADR C2 exposure definition. */
     val qualifying: Boolean
@@ -290,6 +296,21 @@ fun deriveEvidence(
             !b.freeTarget && !b.levelFiveEligible && t != null && level != null && level.target.type == t.type &&
                 t.value < app.calisthenics.domain.planner.cappedTarget(level.target, policySnapshot).value
         }
+        val findingBlocks = work.filter { it.findingSet }
+        val hadFindingSet = findingBlocks.isNotEmpty()
+        val findingIsHold = findingBlocks.firstOrNull()?.target?.type == TargetType.HOLD_SECONDS
+        val findingLoggedValue: Int? = if (!hadFindingSet || flowProgram || plan.rule.kind != RuleKind.APP_LEVELS || disc) null else {
+            val fOutcomes = findingBlocks.mapNotNull { fb -> os.firstOrNull { it.blockId == fb.id } }
+            val allCompleted = fOutcomes.size == findingBlocks.size && fOutcomes.all { it.execution == Execution.COMPLETED }
+            val allLogged = allCompleted && loggedBlockIds != null && findingBlocks.all { it.id in loggedBlockIds }
+            if (!allLogged) null else {
+                val vals = findingBlocks.map { fb ->
+                    val o = fOutcomes.first { it.blockId == fb.id }
+                    actualOf(o, fb)
+                }
+                if (vals.any { it == null }) null else vals.filterNotNull().minOrNull()
+            }
+        }
         SessionEvidence(
             sessionId = sessionId,
             variationId = vid,
@@ -324,6 +345,9 @@ fun deriveEvidence(
             shortfallSmallMiss = shortfallSmallMiss,
             prescribedTargetValue = prescribedTargetVal,
             legacyUnloggedLevelFive = legacyUnloggedLevelFive,
+            findingLoggedValue = findingLoggedValue,
+            hadFindingSet = hadFindingSet,
+            findingIsHold = findingIsHold,
         )
     }
 }

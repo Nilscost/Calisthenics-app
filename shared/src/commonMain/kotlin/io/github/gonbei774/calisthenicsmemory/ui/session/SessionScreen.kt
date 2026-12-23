@@ -156,7 +156,7 @@ private class LoggerState(val ctx: PlatformContext, val work: TimelineBlock, sav
 private fun rememberLogger(st: SessionState, work: TimelineBlock?): LoggerState? {
     val ctx = currentPlatformContext()
     if (work == null) return null
-    val state = remember(work.id) { LoggerState(ctx, work, st.logged[work.id], carriedReps(st.plan, st.logged, work)) }
+    val state = remember(work.id) { LoggerState(ctx, work, st.logged[work.id], if (work.findingSet) null else carriedReps(st.plan, st.logged, work)) }
     LaunchedEffect(work.id) { state.pushCarried() }
     return state
 }
@@ -362,12 +362,26 @@ private fun SessionInfo(
         // the rep work block: name, target, then the number to log
         Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.testTag("session_target"))
+        if (repWork.findingSet) FindingNote(repWork)
         RepLogger(logger, repWork, showName = false)
     } else {
         if ((b.type == BlockType.WORK || b.note != null) && name.isNotEmpty()) Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.testTag("session_target"))
+        if (b.findingSet) FindingNote(b)
         b.note?.let { SessionNote(it) }
     }
+}
+
+@Composable
+private fun FindingNote(block: TimelineBlock) {
+    val isHold = block.target?.type == TargetType.HOLD_SECONDS
+    Text(
+        stringResource(if (isHold) Res.string.session_finding_hold else Res.string.session_finding_reps),
+        style = MaterialTheme.typography.bodyMedium,
+        color = AppAccentTheme.colors.text,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag("session_finding_note"),
+    )
 }
 
 @Composable

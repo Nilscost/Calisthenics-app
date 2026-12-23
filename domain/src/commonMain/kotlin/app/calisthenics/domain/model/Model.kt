@@ -541,6 +541,11 @@ data class TimelineBlock(
      * Never written when null, so older plans decode and serialize as before.
      */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val autoTopTarget: Boolean? = null,
+    /**
+     * 9.7 P4-02: true on the last set of a first-ever APP_LEVELS strength exercise to find the starting level.
+     * Never written when false, so older plans decode and serialize identically.
+     */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val findingSet: Boolean = false,
 ) {
     init { require(durationSeconds > 0) { "block $id must have positive duration" } }
 

@@ -133,6 +133,8 @@ data class VariationProgress(
     val workingTarget: Int? = null,
     /** 9.6 D3: clean sessions completed at the current [reducedTarget] before stepping +1 rep / +5 s (STANDARD exercises). */
     val rebuildCleanCount: Int = 0,
+    /** 9.7 P4-02: explicit logged value from the first-session finding set (recomputed from history, never persisted). */
+    val findingResultValue: Int? = null,
 ) {
     /** Highest consecutive achieved tier counted from the tier the variation was started at; levels below an engine-reached level count too ([starsFloor], 9.4 F8). */
     fun earnedStars(): Int {
@@ -331,6 +333,7 @@ class ProgressionEngine(private val catalog: Catalog) {
             // merely because its first plan selected a higher prescription.
             val initialTier = if (ev.progressionEvidenceVersion >= 1 && inferred == null) 1 else (ev.prescribedTier ?: 1)
             val isNew = vid !in vars
+            val hadPriorCompletedSession = !isNew && vars[vid]?.lastTrainedDay != null
             var p = ensure(vid, ev.day, tier = initialTier, baseline = inferred)
             // 9.4 D8: the first real session creates the record; a start level above 1 counts the levels below it as stars
             if (isNew && initialTier > 1) p = p.copy(starsFloor = initialTier - 1)
@@ -426,9 +429,45 @@ class ProgressionEngine(private val catalog: Catalog) {
                     if (activePol != null && targetVal != null) minOf(pt, milestoneTierFor(activePol, targetVal)) else pt
                 }?.takeIf { it > p.tier }
                 val adoptedTier = if (ev.demonstratedQualifying && (ev.demonstratedTier ?: p.tier) > p.tier && (ev.demonstratedTier ?: 0) <= 5) ev.demonstratedTier else chosenTier
+                val findingActive = !hadPriorCompletedSession && ev.findingLoggedValue != null &&
+                    !ev.discomfort && !ev.skippedOrPartial && !ev.anyBelow && !ev.easierOverride &&
+                    hold == null && !p.autoPaused && !heavierTrackReset && !unknownWeightOnTrack &&
+                    !staleDefinition && activePol != null
+                val foundLevel = if (findingActive) {
+                    val margin = if (ev.findingIsHold) 5 else 1
+                    val adjusted = ev.findingLoggedValue!! - margin
+                    (activePol!!.tiers.filter { app.calisthenics.domain.planner.cappedTarget(it.target, activePol).value <= adjusted }
+                        .maxOfOrNull { it.index } ?: 1).coerceIn(1, 4)
+                } else null
+                // If ALL sets explicitly demonstrated a higher level (not just the last finding set), let demonstratedTier win.
+                val useFinding = findingActive && foundLevel != null &&
+                    !(ev.demonstratedQualifying && (ev.demonstratedTier ?: 0) > foundLevel)
                 val canAdopt = v1 && autoProgression && !unknownWeightOnTrack && !heavierTrackReset &&
-                    !staleDefinition && hold == null && !p.autoPaused && adoptedTier != null
-                if (canAdopt) {
+                    !staleDefinition && hold == null && !p.autoPaused && adoptedTier != null && !useFinding
+                if (useFinding && foundLevel!! > p.tier) {
+                    val nextTarget = cappedTierTarget(activePol!!, foundLevel)
+                    val unit = if (ev.findingIsHold) " s" else " reps"
+                    p = p.copy(
+                        tier = foundLevel,
+                        baselineTier = maxOf(p.baselineTier ?: 1, foundLevel),
+                        enrolledAtDay = ev.day,
+                        streakDays = emptyList(),
+                        streakAssumed = 0,
+                        consecutiveBelow = 0,
+                        lowerTargetSuggested = false,
+                        consecutiveAbove = 0,
+                        raiseSuggested = false,
+                        ruleAbove = false,
+                        reducedTarget = null, reducedTargetTier = null, rebuildCleanCount = 0,
+                        workingTarget = if (slowStep) nextTarget else null,
+                        topTarget = null, missedTarget = null, missedTargetTier = null,
+                        starsFloor = maxOf(p.starsFloor, foundLevel - 1),
+                        levelUpBy = null,
+                        findingResultValue = ev.findingLoggedValue,
+                    )
+                    events += ProgressEvent(ev.day, vid,
+                        "You did ${ev.findingLoggedValue}. We start you at level $foundLevel: $nextTarget$unit next time.")
+                } else if (canAdopt) {
                     val adopted = adoptedTier!!
                     val adoptedWorking = if (slowStep) maxOf(cappedTierTarget(activePol!!, adopted), ev.prescribedTargetValue ?: 0) else null
                     p = p.copy(
@@ -577,6 +616,7 @@ class ProgressionEngine(private val catalog: Catalog) {
                 ev.skippedOrPartial || ev.easierOverride -> Unit   // R8.1-T04 (F4): not qualifying, not a reset
                 else -> Unit
             }
+                if (findingActive) p = p.copy(findingResultValue = ev.findingLoggedValue)
             }
             if (v1 && autoProgression && ev.demonstratedQualifying && !staleDefinition && !heavierTrackReset &&
                 !unknownWeightOnTrack && !lighter && hold == null && !p.autoPaused) {

@@ -108,6 +108,8 @@ import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_to_m
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_level_back_after_break
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_level_again
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_level_starting
+import io.github.gonbei774.calisthenicsmemory.shared.resources.end_finding_result_reps
+import io.github.gonbei774.calisthenicsmemory.shared.resources.end_finding_result_hold
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_exercise_level
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_exercise
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_exercise_name
@@ -402,6 +404,15 @@ private fun ExerciseCard(
                             },
                             Modifier.testTag("end_level_${e.variationId}"),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (e.findingLoggedValue != null) {
+                        val nextTarget = e.levelTarget ?: e.nextTarget ?: 0
+                        Text(
+                            stringResource(if (e.nextTargetIsHold) Res.string.end_finding_result_hold else Res.string.end_finding_result_reps, e.findingLoggedValue!!, e.tier, nextTarget),
+                            Modifier.testTag("end_finding_${e.variationId}"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     if (e.levelUpBy == LevelUpBy.DEMONSTRATED) Text(

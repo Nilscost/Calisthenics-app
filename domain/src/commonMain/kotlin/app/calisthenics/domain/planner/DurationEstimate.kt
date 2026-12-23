@@ -40,7 +40,7 @@ data class SessionTimingSample(
 
 /** True when [b] is a rep-based work block (not timed mode, not a hold). */
 private fun isRepWorkBlock(b: TimelineBlock, timed: Boolean): Boolean =
-    b.type == BlockType.WORK && !timed && b.target != null && b.target.type == TargetType.REPS
+    b.type == BlockType.WORK && !timed && !b.findingSet && b.target != null && b.target.type == TargetType.REPS
 
 /** Cold-start expected seconds for a single rep-based work block: max(15, reps * (2 if alternating else 1) * 3.5 + 8). */
 fun baseRepBlockSeconds(b: TimelineBlock): Double {
@@ -99,6 +99,7 @@ fun estimateBlocksDurationSeconds(blocks: List<TimelineBlock>, timed: Boolean, p
     var nonWork = 0.0
     for (b in blocks) {
         when {
+            b.findingSet && b.type == BlockType.WORK -> holdWork += b.durationSeconds.toDouble()
             isRepWorkBlock(b, timed) -> repBase += baseRepBlockSeconds(b)
             b.type == BlockType.WORK -> holdWork += b.durationSeconds.toDouble()
             else -> nonWork += b.durationSeconds.toDouble()

@@ -333,4 +333,61 @@ class Release97P207SimulationTest {
         val finalPlank = engine.replay(evs, actions).variations.getValue("plank-long-lever")
         assertTrue((finalPlank.topTarget ?: 0) == MAX_HOLD_TOP_SECONDS, "expected plank-long-lever topTarget=$MAX_HOLD_TOP_SECONDS, got ${finalPlank.topTarget}")
     }
+
+    @Test fun findingSetLoggedSimulationStartsAboveLevelOneAndProgressesCleanly() {
+        val evs = mutableListOf<SessionEvidence>()
+        val actions = emptyList<UserAction>()
+        var day = 1
+        var findingSetsSeen = 0
+        var raisedAboveOne = 0
+        repeat(12) { w ->
+            val snap = engine.replay(evs, actions)
+            val res = buildTrainPlan(
+                catalog, StarterRoutine.routine, snap, fullProfile,
+                TrainSettings(goalId = "general", profileId = fullProfile.id, rounds = 3, format = WorkoutFormat.PAIRS, exercisesPerRound = 8),
+                nowDay = day,
+            )
+            assertTrue(res is PlanResult.Ready)
+            val plan = res.plan
+            val work = plan.blocks.filter { it.type == BlockType.WORK && it.variationId != null }
+            val findingBlocks = work.filter { it.findingSet }
+            if (w == 0) assertTrue(findingBlocks.isNotEmpty(), "first workout should include finding sets")
+            val logged = mutableMapOf<String, Int>()
+            val fb = work.associate { b ->
+                val isHold = b.target?.type == TargetType.HOLD_SECONDS
+                if (b.findingSet) {
+                    findingSetsSeen++
+                    val pol = catalog.policyForVariation(b.variationId!!)!!
+                    val l3Val = app.calisthenics.domain.planner.cappedTarget(pol.tier(3).target, pol).value
+                    val loggedVal = l3Val + if (isHold) 5 else 1
+                    logged[b.id] = loggedVal
+                    b.id to app.calisthenics.domain.feedback.Feedback(
+                        actualReps = if (!isHold) loggedVal else null,
+                        actualHoldSeconds = if (isHold) loggedVal else null,
+                    )
+                } else {
+                    b.id to app.calisthenics.domain.feedback.Feedback()
+                }
+            }
+            val outcomes = resolveFeedback(plan, work.associate { it.id to Execution.COMPLETED }, fb)
+            evs += deriveEvidence(
+                sessionId = "find-sim-w$w",
+                day = day,
+                plan = plan,
+                outcomes = outcomes,
+                familyOf = { catalog.variation(it)?.familyId ?: it },
+                minQualifyingBlocksOf = { v, tier -> catalog.policyForVariation(v)?.tiers?.firstOrNull { it.index == tier }?.minQualifyingBlocks ?: 2 },
+                recordedAtEpochMs = day * 86_400_000L,
+                loggedBlockIds = logged.keys,
+                effectivePolicyOf = catalog::policyForVariation,
+            )
+            val after = engine.replay(evs, actions)
+            if (w == 0) {
+                raisedAboveOne = findingBlocks.mapNotNull { it.variationId }.distinct().count { (after.variations[it]?.tier ?: 1) >= 3 }
+            }
+            day += 2
+        }
+        assertTrue(findingSetsSeen > 0, "expected finding sets across simulation")
+        assertTrue(raisedAboveOne >= 4, "expected logged finding sets to start exercises at level >= 3, got $raisedAboveOne")
+    }
 }

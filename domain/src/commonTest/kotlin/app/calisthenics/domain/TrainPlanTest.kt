@@ -17,8 +17,8 @@ class TrainPlanTest {
     @Test fun defaultIsFourRoundsAndAboutAClassSessionLong() {
         val p = (plan() as PlanResult.Ready).plan
         assertEquals(4, p.rounds)
-        // 9.6 D5: 9-exercise general plan across 4 rounds
-        assertTrue("4 rounds = ${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds in 50 * 60..75 * 60)
+        // 9.6 D5 + 9.7 P4-02: 9-exercise general plan across 4 rounds with first-session finding sets on round 4
+        assertTrue("4 rounds = ${p.plannedDurationSeconds / 60} min", p.plannedDurationSeconds in 50 * 60..85 * 60)
     }
 
     @Test fun moreRoundsMeansMoreMinutes() {

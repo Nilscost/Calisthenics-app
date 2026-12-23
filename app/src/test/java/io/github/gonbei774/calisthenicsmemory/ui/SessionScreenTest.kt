@@ -722,6 +722,32 @@ class SessionScreenTest {
         rule.onNodeWithTag("session_demo_held").assertExists()
         rule.onNodeWithContentDescription(app.getString(R.string.demo_clip_description)).assertDoesNotExist()
     }
+
+    // P4-02: finding set starts at starting target, shows finding instruction, and plain Done sends no logged number
+    @Test fun findingSetShowsInstructionAndUntouchedDoneSendsNoNumber() {
+        val v = catalog.variation("pike-pushup-elevated")!!
+        val findPlan = plan.copy(
+            id = "plan-p402-find",
+            rounds = 2,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 35, variationId = v.id, roundIndex = 1, target = Target(TargetType.REPS, 3), prescriptionTier = 1),
+                TimelineBlock("w2", BlockType.WORK, 100, variationId = v.id, roundIndex = 2, target = Target(TargetType.REPS, 3), prescriptionTier = 1, findingSet = true),
+            ),
+            plannedDurationSeconds = 135,
+        )
+        // Even if set 1 was logged as 5, the finding set must NOT carry 5 or auto-log it.
+        val s = reduce(stateAt(findPlan, 1), SessionEvent.LogBlock("w1", BlockLog(reps = 5))).state
+        show(s)
+        rule.onNodeWithTag("session_finding_note").assertIsDisplayed()
+        rule.onNodeWithTag("session_finding_note").assertTextContains("As many clean reps as you can", substring = true)
+        rule.onNodeWithTag("logger_value").assertTextEquals("3")
+        shadowOf(app).clearStartedServices()
+        rule.onNodeWithTag("session_done").performClick(); rule.waitForIdle()
+        val intents = generateSequence { shadowOf(app).nextStartedService }.toList()
+        val log = intents.first { it.action == WorkoutSessionService.ACTION_LOG }
+        assertEquals("w2", log.getStringExtra(WorkoutSessionService.EXTRA_BLOCK_ID))
+        assertEquals(-1, log.getIntExtra(WorkoutSessionService.EXTRA_REPS, -2))
+    }
 }
 
 
