@@ -93,8 +93,8 @@ actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Uni
         onLoad(url)
         onDispose { releaseClipVideo(video) }
     }
-    val size = if (fit) Modifier.heightIn(max = 260.dp).aspectRatio(16f / 10f)
-    else Modifier.fillMaxWidth().heightIn(min = minHeight, max = 260.dp).aspectRatio(16f / 10f)
+    val size = if (fit) Modifier.heightIn(max = 260.dp).aspectRatio(4f / 3f)
+    else Modifier.fillMaxWidth().heightIn(min = minHeight, max = 260.dp).aspectRatio(4f / 3f)
     Box(
         size
             .semantics { contentDescription = description }

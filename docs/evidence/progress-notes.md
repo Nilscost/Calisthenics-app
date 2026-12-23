@@ -1644,4 +1644,21 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Choices not in the plan:** kept `EquipmentNeededRow` and `general_session_summary` visible below the exercise list instead of hiding them in a collapsed row so existing visibility remains intact while keeping exercises first; changed summary line format from `rounds · min · Reps` to `min · exercises · rounds · format` per P4-03.
 
 
+## 9.7 P4-04 — Room for sharper clips (960x720)
+- **Changed:**
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ClipAssetsTest.kt`: raised per-clip size cap from `120 * 1024` (120 KB) to `400 * 1024` (400 KB). Thumbnail cap untouched (12 KB).
+  - `shared/src/androidMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/screens/DemoClips.android.kt`: changed `DemoPlayer` aspect ratio from `16f / 10f` to `4f / 3f` so both `480x360` and `960x720` clips keep their exact 4:3 geometry without stretching or resize jumps on switch.
+  - `shared/src/wasmJsMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/screens/DemoClips.wasmJs.kt`: matched `DemoPlayer` aspect ratio to `4f / 3f` (keeping `objectFit = 'contain'`).
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/DemoPlayerTest.kt`: added `demoPlayerUsesFourByThreeAspectRatio`.
+- **Audited (no clip/thumb/`tools/blender` files touched):**
+  - Current assets: 533 demo clips total **8.44 MB** (min 4.8 KB, median 15.0 KB, max 101.2 KB); 533 thumbs total **2.02 MB** (max 6.5 KB).
+  - `loadThumb` on Android (`BitmapFactory.decodeStream`) and Web (`Image.makeFromEncoded`) and `ExerciseThumb` (`ContentScale.Fit`) have no hardcoded resolution assumptions.
+  - Web service worker (`web/pwa/sw.template.js`, `web/build.gradle.kts`): `data/demos/` and `data/thumbs/` are excluded from the install precache (`SHELL_CACHE`); clips are fetched **on first use** (whole file) and stored cache-first in `cal-media-<MEDIA_ID>` (serving 206 byte ranges for Safari). First load does NOT fetch clips and will not grow. Full-library cache at 2-4x clip size would grow from ~8.4 MB to ~17-34 MB (+ ~2 MB thumbs). Because `MEDIA_ID` hashes all media files together, any clip refresh invalidates the whole media cache and causes returning users to re-fetch viewed clips lazily.
+  - Note for clip reviewer: `tools/blender/install_clips.py:27` and `tools/blender/render_batch.py:32` also enforce `120 * 1024` (untouched per rules).
+- **Tests:** `ClipAssetsTest` (3/3) and `DemoPlayerTest` (4/4) passed.
+- **NOT done:** no Wasm browser build/test (npm proxy E403); no 960x720 clip files present yet to test on-device decoding/flash.
+- **Choices not in the plan:** switched both players from `16:10` to `4:3` to match both `480x360` and `960x720` clip geometry; left `VideoView` background transparent (inside white Compose container) rather than setting opaque white on `VideoView` itself to avoid hiding the video surface on some Android versions.
+
+
+
 
