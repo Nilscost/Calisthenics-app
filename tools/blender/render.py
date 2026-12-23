@@ -577,7 +577,7 @@ def render(ex_id, engine, start_only):
     props_ = Props(data["props"], material("prop", PROP), data["frames"][0])
     pts = list(props_.points)
     ring_specs=[p for p in data['props'] if p['kind']=='ring'] if data.get('ring_grip') else None
-    fig = Figure(data["frames"][0], data.get("anatomy_detail", False), data.get("bar_grip"), ring_specs)
+    fig = Figure(data["frames"][0], data.get("anatomy_detail", True), data.get("bar_grip"), ring_specs)
     for fr in data["frames"]:
         for k, v in fr.items():
             if not (k.endswith(("_up", "_left")) or k.startswith(("palmn_", "grip_", "finger_lift_", "foot_arch_")) or k == "head_detail"):

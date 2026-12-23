@@ -40,7 +40,7 @@ def main():
         (out / 'joints.json').write_text(json.dumps(data))
         sc = R.scene_setup('WORKBENCH')
         props = R.Props(data['props'], R.material('prop', R.PROP), data['frames'][0])
-        fig = R.Figure(data['frames'][0], data.get('anatomy_detail', False), data.get('bar_grip'), None)
+        fig = R.Figure(data['frames'][0], data.get('anatomy_detail', True), data.get('bar_grip'), None)
         pts = list(props.points)
         for f in data['frames']:
             for k, v in f.items():

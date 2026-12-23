@@ -22,7 +22,7 @@ for ex in manifest['order']:
  data=json.loads((batch/'staged'/ex/'joints.json').read_text());data_sha=digest(data);data.update(camera_stamp(ex) or {})
  scene=scene_setup('WORKBENCH');props=Props(data['props'],material('prop',PROP),data['frames'][0])
  rings=[p for p in data['props'] if p['kind']=='ring'] if data.get('ring_grip') else None
- fig=Figure(data['frames'][0],data.get('anatomy_detail',False),data.get('bar_grip'),rings)
+ fig=Figure(data['frames'][0],data.get('anatomy_detail',True),data.get('bar_grip'),rings)
  points=list(props.points)
  for f in data['frames']:
   for k,v in f.items():
