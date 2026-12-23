@@ -1168,6 +1168,42 @@ def _merge_successors(base: dict[str, Any], contract: dict[str, Any]) -> list[di
     return sorted(review, key=lambda item: item["parentId"])
 
 
+def _apply_r97_leg_reps(catalog: dict[str, Any]) -> None:
+    """Apply Release 9.7 D6 leg rep ladders and matching work windows."""
+    by_pol = {p["variationId"]: p for p in catalog["policies"]}
+    ladders: dict[str, list[int]] = {
+        # Per side (10/12/15/18/20)
+        "split-squat": [10, 12, 15, 18, 20],
+        "split-squat-bulgarian": [10, 12, 15, 18, 20],
+        "step-up": [10, 12, 15, 18, 20],
+        "step-up-deep": [10, 12, 15, 18, 20],
+        "lunge-reverse": [10, 12, 15, 18, 20],
+        "lunge-lateral": [10, 12, 15, 18, 20],
+        "squat-cossack": [10, 12, 15, 18, 20],
+        "single-leg-deadlift": [10, 12, 15, 18, 20],
+        "bridge-single-leg": [10, 12, 15, 18, 20],
+        "hip-thrust-single-leg": [10, 12, 15, 18, 20],
+        # Walking lunge: same per side (20/24/30/36/40 total)
+        "walking-lunge": [10, 12, 15, 18, 20],
+        # Both legs
+        "squat-air": [15, 20, 25, 30, 35],
+        "glute-bridge": [15, 20, 25, 30, 35],
+        "rdl-bodyweight": [15, 20, 25, 30, 35],
+        "squat-assisted": [12, 15, 20, 25, 30],
+        "squat-box": [10, 12, 15, 18, 20],
+        "squat-half": [10, 12, 15, 18, 20],
+    }
+    for vid, reps in ladders.items():
+        pol = by_pol.get(vid)
+        if pol is None:
+            raise ValueError(f"R9.7 leg rep override references missing policy: {vid}")
+        if len(pol["tiers"]) != len(reps):
+            raise ValueError(f"R9.7 leg rep override tier count mismatch for {vid}")
+        for tier, value in zip(pol["tiers"], reps):
+            tier["target"]["value"] = value
+            tier["workWindowSeconds"] = max(30, int(5 * round((value * 6 + 15) / 5)))
+
+
 def import_contract(base: dict[str, Any], contract: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
     """Pure import used by the CLI and fixture tests."""
     _validate_contract(base, contract)
@@ -1194,6 +1230,7 @@ def import_contract(base: dict[str, Any], contract: dict[str, Any]) -> tuple[dic
     _apply_route_main_successors(result, routes)
     _apply_route_prerequisites(result, routes)
     _apply_r96_content_fixes(result)
+    _apply_r97_leg_reps(result)
     updated_policies = {p["variationId"]: p for p in result["policies"]}
     route_next: dict[str, set[str]] = defaultdict(set)
     for route in routes:

@@ -1386,3 +1386,23 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Tests:** `StarterCatalogTest`, `scripts/gen_catalog.sh`, `tools/validate_content.py content/starter`, `tools/convert_strings.py --check` all passed.
 - **NOT done:** `verify.sh` deferred to next shared/app/data verification pass (T07/T08/T09).
 - **Choices not in the plan:** placed `terminal: Boolean = false` on `ProgressionRoute` rather than per-variation policies, and verified `hip-bridge` works cleanly without modifying `hip-thrust` or `slide-hamstring` routes.
+
+## 9.7 T06 — Leg reps (R6, D6)
+- **Changed:**
+  - `tools/gen_r8_catalog.py`: added `_apply_r97_leg_reps(result)` setting D6 rep ladders and recomputing `workWindowSeconds = max(30, 5 * round((value * 6 + 15) / 5))` (preserving `minRecoverySeconds` and leaving strength-limited exercises untouched):
+    - Per side (`10/12/15/18/20`): `split-squat`, `split-squat-bulgarian`, `step-up`, `step-up-deep`, `lunge-reverse`, `lunge-lateral`, `squat-cossack`, `single-leg-deadlift`, `bridge-single-leg`, `hip-thrust-single-leg`, `walking-lunge` (20/24/30/36/40 total).
+    - Both legs: `squat-air`, `glute-bridge`, `rdl-bodyweight` (`15/20/25/30/35`); `squat-assisted` (`12/15/20/25/30`); `squat-box`, `squat-half` (`10/12/15/18/20`).
+  - Regenerated catalog via `scripts/gen_catalog.sh` (byte-identical copies), `tools/gen_review_table.py`, and `tools/validate_content.py content/starter` (`OK`).
+  - Regenerated `app/src/debug/assets/seed/backup.json` via `WRITE_SEED=1 ./gradlew :domain:jvmTest --tests "*SeedFixtureDiskTest*"`; `levels.json` had zero diff.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T06LegRepsTest.kt`: tests all D6 ladders, `workWindowSeconds >= target * 6`, strength-limited exercises untouched, mastered `split-squat` staying mastered under its old policy snapshot, and plan timer cap fitting the estimate.
+- **Replay comparison (9.6 `work/replay-before.txt` vs after T06 `work/replay-t06.txt`):**
+  - `glute-bridge`: `tier=5, achieved=[5], streak=0` -> `tier=5, achieved=[], streak=1` (caused by T04 hand-picked lower-level adoption on historical session `02391d1b` done clean at L3@12 before `3664f03b` at L5@18, NOT by T06 leg reps; `bridge-single-leg` remains mastered at L5 and advances to `hip-thrust-single-leg` L1@10).
+  - `inverted-row`: `tier=4, reduced=6` -> `tier=2, achieved=[1], reduced=null` (T04 D5).
+  - `inverted-row-bent-knees`: `tier=5, reduced=11` -> `tier=4, achieved=[3, 4], reduced=null` (T04 D5).
+  - `pushup-one-arm-elevated`: `tier=2, wt=4` -> `tier=3, wt=5, streak=1` (T03 D3 pain hold ended after clean L3 on 23 Dec).
+  - `pushup-uneven`: `tier=5, achieved=[1,2,3,4], streak=0` -> `tier=4, achieved=[1,2,3,4], streak=1` (T04 lower-level adoption on clean historical session).
+  - Timer caps vs estimates: Session A `64m 4s` cap vs `45m 13s` est; Session B `67m 19s` cap vs `45m 35s` est.
+  - `split-squat` stays mastered (`achieved=[3, 4, 5]`); `step-up-deep` L2=13, `hip-thrust-single-leg` L1=10, `split-squat-bulgarian` L3=16, `rdl-bodyweight` L5=35.
+- **Tests:** `Release97T06LegRepsTest`, `SeedFixtureDiskTest`, `SeedFixtureTest`, `scripts/gen_catalog.sh`, `tools/validate_content.py content/starter` passed.
+- **NOT done:** nothing for T06 (full `:domain:jvmTest` runs in T09).
+- **Choices not in the plan:** kept all D6 leg-rep overrides in `_apply_r97_leg_reps(result)` inside `tools/gen_r8_catalog.py` (matching `_apply_r96_content_fixes`). Left `walking-lunge` `alternating` unchanged; `workWindowSeconds = 75..135s` fits 20..40 total lunges (3.4–3.75 s/lunge).
