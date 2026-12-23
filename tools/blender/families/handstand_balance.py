@@ -34,34 +34,45 @@ def pike_pushup_hands_elevated():
     return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=18,props=chair)
 
 
+def _vertical_press(wall=False, mat=False):
+    height = 0 if mat else .40
+    props = []
+    if mat:
+        props.append(dict(kind='box',center=[-.15,0,.02],size=[.34,.28,.04]))
+    else:
+        for y in (-.22,.22):
+            props.append(dict(kind='rod',a=[-.18,y,height],b=[.18,y,height],r=.02))
+            for x in (-.15,.15):
+                props.append(dict(kind='rod',a=[x,y,0],b=[x,y,height],r=.018))
+                props.append(dict(kind='rod',a=[x,y-.10,.018],b=[x,y+.10,.018],r=.018))
+    if wall:
+        props.append(dict(kind='box',center=[-.485,0,1.3],size=[.05,.72,2.6]))
+
+    def key(d):
+        tilt = -10+25*d if wall else (12 if mat else 33)*d
+        t = math.radians(tilt)
+        sx = (-.105 if mat else -.275)*d
+        sz = height + (.035 if mat else .05) + .567*(1-d) + (.333 if mat else .02)*d
+        px, pz = sx+.47*math.sin(t), sz+.47*math.cos(t)
+        ax = -.24 if wall else .13*d
+        az = pz+.03*math.cos(t)+math.sqrt(.869**2-(ax-px-.03*math.sin(t))**2-.04**2)
+        return base_pose(pelvis=[px,0,pz],p1=180+tilt,p2=180+tilt,
+            **both(ankle=[ax,.05,az],knee=[-1,0,0],foot=[-1,0,0] if wall else [-.25,0,1],
+                   wrist=[0,.22,height+(.035 if mat else .05)],elbow=[1,.3,.65],hand=[-1,0,0],
+                   palm=[0,0,-1],grip=0 if mat else .94))
+    return dict(seconds=3.6,keys=dense(key,rep(dict(d=0),dict(d=1)),86),cam_az=18,cam_el=7,props=props)
+
+
 def hspu_wall_deficit():
-    wx=0.0; wz=.38
-    def key(a):
-        px=.30*a; pz=1.415-.565*a
-        ankle_z=pz+.03+math.sqrt(.8697*.8697-px*px-.085*.085)
-        return base_pose(pelvis=[px,0,pz],p1=180,p2=180,hp=0,
-          ankle_l=[0,.005,ankle_z],ankle_r=[0,-.005,ankle_z],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[wx,.18,wz],wrist_r=[wx,-.18,wz],elbow_l=[1,.2,0],elbow_r=[1,-.2,0],hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    keyed=rep({"a":0},{"a":1})
-    rods=[dict(kind="rod",a=[wx-.16,.18,.345],b=[wx+.16,.18,.345],r=.02),dict(kind="rod",a=[wx-.16,-.18,.345],b=[wx+.16,-.18,.345],r=.02)]
-    wall=[dict(kind="box",center=[.025,0,1.2],size=[.05,1.6,2.4])]
-    return dict(seconds=3,keys=dense(key,keyed,48),cam_az=-30,cam_el=15,props=wall+rods)
+    return _vertical_press(wall=True)
 
 
 def hspu_free_head():
-    def key(pz,p):
-        return _inv(pz,0,p,[[0,.005,pz+.895],[0,-.005,pz+.895]],0,.18,(1,.2,0))
-    return dict(seconds=3,keys=rep(key(1.07,180),key(.84,180)),cam_az=30,cam_el=18,props=MAT)
+    return _vertical_press(mat=True)
 
 
 def hspu_free():
-    def key(a):
-        px=.30*a; pz=1.415-.565*a
-        return base_pose(pelvis=[px,0,pz],p1=180,p2=180,hp=0,
-          ankle_l_rel=[0,0,.8697],ankle_r_rel=[0,0,.8697],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[0,.18,.38],wrist_r=[0,-.18,.38],elbow_l=[1,.2,0],elbow_r=[1,-.2,0],hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    rods=[dict(kind="rod",a=[-.16,.18,.345],b=[.16,.18,.345],r=.02),dict(kind="rod",a=[-.16,-.18,.345],b=[.16,-.18,.345],r=.02)]
-    return dict(seconds=3,keys=dense(key,rep({"a":0},{"a":1}),48),cam_az=30,cam_el=18,props=rods)
+    return _vertical_press()
 
 
 def handstand_wall_plank():
