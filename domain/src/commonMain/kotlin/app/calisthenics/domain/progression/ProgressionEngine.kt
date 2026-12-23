@@ -32,6 +32,7 @@ import app.calisthenics.domain.ProgressionPolicy as SeedPolicy
 
 const val GLOBAL_BREAK_DAYS = 14 // 9.6 D1: global training-break threshold (no workout of any kind)
 const val REENTRY_DAYS = GLOBAL_BREAK_DAYS // kept for display copy (weeks = REENTRY_DAYS / 7)
+const val MAX_HOLD_TOP_SECONDS = 90 // 9.7 P3-02: cap automatically raised level-5 hold targets at 90 s
 const val BELOW_SUGGEST_AFTER = 2 // ADR 0002 C6
 /** V02 / D7, changed by R7.2-T06 (F7, owner decision O1, 2026-10-13): one session rated "too easy" already offers a move on (a card the person accepts, never applied without the user). */
 const val ABOVE_SUGGEST_AFTER = 1
@@ -1034,10 +1035,11 @@ class ProgressionEngine(private val catalog: Catalog) {
         if (p0.tier == 5 && 5 in p0.achievedTiers && raiseTop && catalog.variation(p0.variationId)?.isLoaded() != true && gateWouldPass(pol, p0, day, days)) {
             val five = pol.tier(5).target
             val current = p0.topTarget ?: five.value
-            val raised = current + if (five.type == app.calisthenics.domain.model.TargetType.HOLD_SECONDS) 5 else 1
-            val cap = if (five.type == app.calisthenics.domain.model.TargetType.REPS) pol.maxRepsPerSet else null
+            val isHold = five.type == app.calisthenics.domain.model.TargetType.HOLD_SECONDS
+            val raised = current + if (isHold) 5 else 1
+            val cap = if (isHold) MAX_HOLD_TOP_SECONDS else pol.maxRepsPerSet
             if (raised <= 999 && (cap == null || raised <= cap)) {
-                val unit = if (five.type == app.calisthenics.domain.model.TargetType.HOLD_SECONDS) "s" else " reps"
+                val unit = if (isHold) "s" else " reps"
                 events += ProgressEvent(day, p0.variationId, "Top of the ladder: the level 5 target of ${catalog.variation(p0.variationId)?.name ?: p0.variationId} rises to $raised$unit.$assumedNote")
                 return p0.copy(topTarget = raised, lastAutoAdvanceDay = day, streakDays = emptyList(), streakAssumed = 0)
             }

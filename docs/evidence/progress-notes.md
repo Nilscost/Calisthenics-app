@@ -1570,3 +1570,16 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
 - **Owner replay check:** `work/replay-pass2.txt` vs current replay: **zero differences** (no stars, levels, or past results dropped).
 - **NOT done:** P3-02 simulation update + 90 s hold cap, full data/app verification, and `work/REPORT3.md`.
 - **Choices not in the plan:** made `autoTopTarget` nullable (`Boolean? = null`) so old plans decoded without the field (`null`) are cleanly distinguished from new hand-picked level-5 targets (`false`), ensuring a hand-picked target that happens to equal the current `topTarget` still requires logged numbers.
+
+
+## 9.7 P3-02 — Simulation test uses real plans with no logged numbers + 90 s hold cap
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: added `const val MAX_HOLD_TOP_SECONDS = 90` and capped automatically raised level-5 `HOLD_SECONDS` targets in `tryAdvance` at `MAX_HOLD_TOP_SECONDS`.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P207SimulationTest.kt`:
+    - Replaced hand-built `SessionEvidence` with evidence derived from the real `WorkoutPlan` through `resolveFeedback` + `deriveEvidence` with NO logged numbers (`loggedBlockIds = emptySet()`, `Execution.COMPLETED` only).
+    - Added fifth start `sim-level5-start` (no sliders, with bar/dip/band/bench/box/chair/mat) seeded with level 5 already completed on `plank-long-lever`, `pallof-press`, `side-plank`, `chinup-full`, `dip-parallel`, `pike-pushup`, and `pushup-archer`.
+    - Tightened the stalled-target invariant: no unloaded exercise keeps the same target for more than 8 of its own sessions unless it is at `maxRepsPerSet` (or `>= MAX_HOLD_TOP_SECONDS` for `HOLD_SECONDS`).
+    - Added explicit assertions that `sim-level5-start` raises `plank-long-lever` to `>= 55 s` and `pallof-press` to `>= 14`, plus `levelFiveStartRaisesPlankPastFiftyAndCapsHoldsAtNinetySeconds`.
+- **Tests:** `Release97P207SimulationTest` passed (2/2, 0 violations across all 5 starts × 36 workouts = 180 workouts).
+- **NOT done:** full domain/data/app suite on final commit, content validation, string check, `replay-pass3.txt`, and `work/REPORT3.md` (P3-03).
+- **Choices not in the plan:** holds previously had no cap when raising `topTarget`; added `MAX_HOLD_TOP_SECONDS = 90` in `ProgressionEngine.kt` so raised level-5 holds stop at 90 s (matching P3-02).

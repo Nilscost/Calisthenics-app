@@ -2,90 +2,137 @@ package app.calisthenics.domain
 
 import app.calisthenics.domain.content.parseCatalog
 import app.calisthenics.domain.equipment.isAvailable
+import app.calisthenics.domain.feedback.Execution
 import app.calisthenics.domain.feedback.SessionEvidence
+import app.calisthenics.domain.feedback.deriveEvidence
+import app.calisthenics.domain.feedback.resolveFeedback
 import app.calisthenics.domain.load.isLoaded
 import app.calisthenics.domain.model.*
+import app.calisthenics.domain.model.Target
 import app.calisthenics.domain.planner.*
+import app.calisthenics.domain.progression.MAX_HOLD_TOP_SECONDS
 import app.calisthenics.domain.progression.ProgressionEngine
+import app.calisthenics.domain.progression.UserAction
 import app.calisthenics.domain.routine.StarterRoutine
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class Release97P207SimulationTest {
     private val catalog = parseCatalog(fixtureText("content/starter/catalog.json"))
     private val engine = ProgressionEngine(catalog)
 
-    private val profiles = listOf(
-        EquipmentProfile(
-            id = "sim-full",
-            name = "Full",
-            items = listOf(
-                EquipmentItem("pullup-bar"),
-                EquipmentItem("low-bar"),
-                EquipmentItem("dip-support"),
-                EquipmentItem("parallettes"),
-                EquipmentItem("bench"),
-                EquipmentItem("box"),
-                EquipmentItem("chair", suitability = setOf("stable")),
-                EquipmentItem("foot-anchor"),
-                EquipmentItem("resistance-band", strengthLabel = "assorted", suitability = setOf("stable-anchor")),
-                EquipmentItem("sliders"),
-                EquipmentItem("ab-wheel"),
-                EquipmentItem("mat"),
-            ),
-            capabilities = setOf("floor-space", "wall"),
+    private data class SimStart(
+        val id: String,
+        val profile: EquipmentProfile,
+        val exercisesPerRound: Int,
+        val initialActions: List<UserAction> = emptyList(),
+    )
+
+    private val fullProfile = EquipmentProfile(
+        id = "sim-full",
+        name = "Full",
+        items = listOf(
+            EquipmentItem("pullup-bar"),
+            EquipmentItem("low-bar"),
+            EquipmentItem("dip-support"),
+            EquipmentItem("parallettes"),
+            EquipmentItem("bench"),
+            EquipmentItem("box"),
+            EquipmentItem("chair", suitability = setOf("stable")),
+            EquipmentItem("foot-anchor"),
+            EquipmentItem("resistance-band", strengthLabel = "assorted", suitability = setOf("stable-anchor")),
+            EquipmentItem("sliders"),
+            EquipmentItem("ab-wheel"),
+            EquipmentItem("mat"),
         ),
-        EquipmentProfile(
-            id = "sim-no-bar",
-            name = "No bar",
-            items = listOf(
-                EquipmentItem("low-bar"),
-                EquipmentItem("dip-support"),
-                EquipmentItem("bench"),
-                EquipmentItem("box"),
-                EquipmentItem("chair", suitability = setOf("stable")),
-                EquipmentItem("foot-anchor"),
-                EquipmentItem("resistance-band", strengthLabel = "assorted", suitability = setOf("stable-anchor")),
-                EquipmentItem("mat"),
-            ),
-            capabilities = setOf("floor-space", "wall"),
+        capabilities = setOf("floor-space", "wall"),
+    )
+
+    private val noBarProfile = EquipmentProfile(
+        id = "sim-no-bar",
+        name = "No bar",
+        items = listOf(
+            EquipmentItem("low-bar"),
+            EquipmentItem("dip-support"),
+            EquipmentItem("bench"),
+            EquipmentItem("box"),
+            EquipmentItem("chair", suitability = setOf("stable")),
+            EquipmentItem("foot-anchor"),
+            EquipmentItem("resistance-band", strengthLabel = "assorted", suitability = setOf("stable-anchor")),
+            EquipmentItem("mat"),
         ),
-        EquipmentProfile(
-            id = "sim-no-band",
-            name = "No band",
-            items = listOf(
-                EquipmentItem("pullup-bar"),
-                EquipmentItem("low-bar"),
-                EquipmentItem("dip-support"),
-                EquipmentItem("bench"),
-                EquipmentItem("box"),
-                EquipmentItem("chair", suitability = setOf("stable")),
-                EquipmentItem("foot-anchor"),
-                EquipmentItem("mat"),
-            ),
-            capabilities = setOf("floor-space", "wall"),
+        capabilities = setOf("floor-space", "wall"),
+    )
+
+    private val noBandProfile = EquipmentProfile(
+        id = "sim-no-band",
+        name = "No band",
+        items = listOf(
+            EquipmentItem("pullup-bar"),
+            EquipmentItem("low-bar"),
+            EquipmentItem("dip-support"),
+            EquipmentItem("bench"),
+            EquipmentItem("box"),
+            EquipmentItem("chair", suitability = setOf("stable")),
+            EquipmentItem("foot-anchor"),
+            EquipmentItem("mat"),
         ),
-        EquipmentProfile(
-            id = "sim-floor",
-            name = "Floor only",
-            items = emptyList(),
-            capabilities = setOf("floor-space", "wall"),
+        capabilities = setOf("floor-space", "wall"),
+    )
+
+    private val floorProfile = EquipmentProfile(
+        id = "sim-floor",
+        name = "Floor only",
+        items = emptyList(),
+        capabilities = setOf("floor-space", "wall"),
+    )
+
+    // 9.7 P3-02: fifth start with level 5 already completed on several exercises (no sliders so plank-long-lever repeats as fallback).
+    private val levelFiveStartProfile = EquipmentProfile(
+        id = "sim-level5-start",
+        name = "Level 5 start",
+        items = listOf(
+            EquipmentItem("pullup-bar"),
+            EquipmentItem("low-bar"),
+            EquipmentItem("dip-support"),
+            EquipmentItem("bench"),
+            EquipmentItem("box"),
+            EquipmentItem("chair", suitability = setOf("stable")),
+            EquipmentItem("foot-anchor"),
+            EquipmentItem("resistance-band", strengthLabel = "assorted", suitability = setOf("stable-anchor")),
+            EquipmentItem("mat"),
+        ),
+        capabilities = setOf("floor-space", "wall"),
+    )
+
+    private val starts = listOf(
+        SimStart("sim-full", fullProfile, 9),
+        SimStart("sim-no-bar", noBarProfile, 8),
+        SimStart("sim-no-band", noBandProfile, 9),
+        SimStart("sim-floor", floorProfile, 8),
+        SimStart(
+            id = "sim-level5-start",
+            profile = levelFiveStartProfile,
+            exercisesPerRound = 9,
+            initialActions = listOf(
+                UserAction.SelfAssessment(0, "plank-long-lever", 6),
+                UserAction.SelfAssessment(0, "pallof-press", 6),
+                UserAction.SelfAssessment(0, "side-plank", 6),
+                UserAction.SelfAssessment(0, "chinup-full", 6),
+                UserAction.SelfAssessment(0, "dip-parallel", 6),
+                UserAction.SelfAssessment(0, "pike-pushup", 6),
+                UserAction.SelfAssessment(0, "pushup-archer", 6),
+            ),
         ),
     )
 
-    private fun isDeclaredTerminalAtCap(vid: String, targetValue: Int?, tier: Int?): Boolean {
-        if (tier != 5) return false
+    private fun isAtCap(vid: String, target: Target?): Boolean {
         val v = catalog.variation(vid) ?: return false
         if (v.isLoaded()) return true
-        val pol = catalog.policyForVariation(vid) ?: return false
-        val cap = pol.maxRepsPerSet ?: 999
-        val atCap = targetValue != null && targetValue >= cap
-        val route = catalog.mainRouteFor(vid)
-        val isTerminalRoute = route != null && route.terminal && route.mainPath.lastOrNull() == vid
-        val noNext = route == null || (route.mainPath.lastOrNull() == vid && route.terminal)
-        return atCap && (isTerminalRoute || noNext)
+        val t = target ?: return false
+        if (t.type == TargetType.HOLD_SECONDS) return t.value >= MAX_HOLD_TOP_SECONDS
+        val cap = catalog.policyForVariation(vid)?.maxRepsPerSet ?: return false
+        return t.value >= cap
     }
 
     private fun slotSide(slotId: String, vid: String, routeId: String?): Char? {
@@ -136,19 +183,20 @@ class Release97P207SimulationTest {
         }
     }
 
-    @Test fun thirtySixCleanWorkoutsMaintainInvariantsAcrossFourEquipmentProfiles() {
+    @Test fun thirtySixCleanWorkoutsMaintainInvariantsAcrossFiveStarts() {
         val allViolations = mutableListOf<String>()
-        for (profile in profiles) {
+        for (start in starts) {
+            val profile = start.profile
             val evs = mutableListOf<SessionEvidence>()
             val lastSideBySlot = mutableMapOf<String, Char>()
-            val streakByVar = mutableMapOf<String, Pair<Pair<Int?, Int?>, Int>>()
+            val streakByVar = mutableMapOf<String, Pair<Int?, Int>>()
             var day = 1
 
-            val exercisesPerRound = if (profile.items.any { it.equipmentId == "pullup-bar" }) 9 else 8
             val violations = mutableListOf<String>()
             var prevFilledSides = emptySet<String>()
+            val maxTargetByVar = mutableMapOf<String, Int>()
             repeat(36) { w ->
-                val snap = engine.replay(evs, emptyList())
+                val snap = engine.replay(evs, start.initialActions)
                 val planResult = buildTrainPlan(
                     catalog,
                     StarterRoutine.routine,
@@ -159,11 +207,11 @@ class Release97P207SimulationTest {
                         profileId = profile.id,
                         rounds = 3,
                         format = WorkoutFormat.PAIRS,
-                        exercisesPerRound = exercisesPerRound,
+                        exercisesPerRound = start.exercisesPerRound,
                     ),
                     nowDay = day,
                 )
-                assertTrue(planResult is PlanResult.Ready, "${profile.id} workout $w failed to plan: $planResult")
+                assertTrue(planResult is PlanResult.Ready, "${start.id} workout $w failed to plan: $planResult")
                 val plan = planResult.plan
                 val firstRound = plan.blocks
                     .filter { it.type == BlockType.WORK && (it.roundIndex == 1 || it.roundIndex == null) }
@@ -172,7 +220,7 @@ class Release97P207SimulationTest {
 
                 // 1. No duplicate variation in any generated workout.
                 if (ids.size != ids.distinct().size) {
-                    violations += "${profile.id} w$w DUP: $ids"
+                    violations += "${start.id} w$w DUP: $ids"
                 }
 
                 // Track any ext-* fillers that collide with a rotating A/B pair on constrained profiles (e.g. floor-only).
@@ -191,7 +239,7 @@ class Release97P207SimulationTest {
                 // 2. No pattern mismatch (MISSING_MOVEMENT) while a same-pattern strength option is usable.
                 val mismatchNotes = plan.notes.filter { it.kind == NoteKind.MISSING_MOVEMENT }
                 if (mismatchNotes.isNotEmpty()) {
-                    violations += "${profile.id} w$w MISMATCH: $mismatchNotes ($ids)"
+                    violations += "${start.id} w$w MISMATCH: $mismatchNotes ($ids)"
                 }
 
                 // 3. A/B options alternate whenever both options are usable on this profile.
@@ -203,51 +251,86 @@ class Release97P207SimulationTest {
                         if (side != null) {
                             val prev = lastSideBySlot[slotId]
                             if (prev != null && prev == side && slotId !in prevFilledSides) {
-                                violations += "${profile.id} w$w NO-ALT slot=$slotId prev=$prev now=$side vid=$vid"
+                                violations += "${start.id} w$w NO-ALT slot=$slotId prev=$prev now=$side vid=$vid"
                             }
                             lastSideBySlot[slotId] = side
                         }
                     }
 
-                    // 4. Track consecutive sessions at the exact same (tier, target.value).
-                    val key = b.prescriptionTier to b.target?.value
-                    val (prevKey, prevCount) = streakByVar[vid] ?: (null to 0)
-                    val nextCount = if (prevKey == key) prevCount + 1 else 1
-                    streakByVar[vid] = key to nextCount
-                    if (nextCount > 8 && !isDeclaredTerminalAtCap(vid, b.target?.value, b.prescriptionTier)) {
-                        violations += "${profile.id} w$w STUCK: $vid L${b.prescriptionTier}@${b.target?.value} x$nextCount"
+                    // 4. Track consecutive sessions at the exact same target value.
+                    val targetVal = b.target?.value
+                    if (targetVal != null) maxTargetByVar[vid] = maxOf(maxTargetByVar[vid] ?: 0, targetVal)
+                    val (prevVal, prevCount) = streakByVar[vid] ?: (null to 0)
+                    val nextCount = if (prevVal == targetVal) prevCount + 1 else 1
+                    streakByVar[vid] = targetVal to nextCount
+                    if (nextCount > 8 && !isAtCap(vid, b.target)) {
+                        violations += "${start.id} w$w STUCK: $vid L${b.prescriptionTier}@${b.target} x$nextCount"
                     }
-
-                    // Record clean session evidence for the next workout.
-                    evs += SessionEvidence(
-                        sessionId = "${profile.id}-w$w",
-                        variationId = vid,
-                        familyId = catalog.variation(vid)!!.familyId,
-                        day = day,
-                        prescribedTier = b.prescriptionTier,
-                        completedWorkBlocks = 3,
-                        skippedOrPartial = false,
-                        anyBelow = false,
-                        discomfort = false,
-                        discomfortReportedDay = null,
-                        easierOverride = false,
-                        assumedBlocks = 0,
-                        confirmedBlocks = 3,
-                        minQualifyingBlocks = 2,
-                        prescribedTargetValue = b.target?.value,
-                        progressionEvidenceVersion = 1,
-                        progressionRouteId = b.progressionRouteId,
-                    )
                 }
+
+                // 9.7 P3-02: derive evidence from the REAL plan through resolveFeedback + deriveEvidence with NO logged numbers (Done only).
+                val work = plan.blocks.filter { it.type == BlockType.WORK }
+                val outcomes = resolveFeedback(plan, work.associate { it.id to Execution.COMPLETED })
+                evs += deriveEvidence(
+                    sessionId = "${start.id}-w$w",
+                    day = day,
+                    plan = plan,
+                    outcomes = outcomes,
+                    familyOf = { catalog.variation(it)?.familyId ?: it },
+                    minQualifyingBlocksOf = { v, tier -> catalog.policyForVariation(v)?.tiers?.firstOrNull { it.index == tier }?.minQualifyingBlocks ?: 2 },
+                    recordedAtEpochMs = day * 86_400_000L,
+                    loggedBlockIds = emptySet(),
+                    effectivePolicyOf = catalog::policyForVariation,
+                )
+
                 prevFilledSides = filledSidesNow
                 day += 2
             }
+            if (start.id == "sim-level5-start") {
+                val plankMax = maxTargetByVar["plank-long-lever"] ?: 0
+                val pallofMax = maxTargetByVar["pallof-press"] ?: 0
+                assertTrue(plankMax >= 55, "sim-level5-start should raise plank-long-lever past 50 s, got max=$plankMax (seen=$maxTargetByVar)")
+                assertTrue(pallofMax >= 14, "sim-level5-start should raise pallof-press past 13, got max=$pallofMax (seen=$maxTargetByVar)")
+            }
             if (violations.isNotEmpty()) {
-                println("=== VIOLATIONS for ${profile.id} (${violations.size}) ===")
+                println("=== VIOLATIONS for ${start.id} (${violations.size}) ===")
                 violations.take(15).forEach(::println)
                 allViolations += violations
             }
         }
         assertTrue(allViolations.isEmpty(), "total violations=${allViolations.size}; first: ${allViolations.firstOrNull()}")
+    }
+
+    @Test fun levelFiveStartRaisesPlankPastFiftyAndCapsHoldsAtNinetySeconds() {
+        val routine = Routine(
+            "r-plank", 1, "Plank",
+            listOf(RoutineSlot("core", Pattern.CORE_ANTI_EXTENSION, Area.CORE, "plank-long-lever", progressionRouteId = "anti-extension")),
+        )
+        val actions = listOf(UserAction.SelfAssessment(0, "plank-long-lever", 6))
+        val evs = mutableListOf<SessionEvidence>()
+        var day = 1
+        repeat(40) { i ->
+            val snap = engine.replay(evs, actions)
+            val res = buildTrainPlan(
+                catalog, routine, snap, levelFiveStartProfile,
+                TrainSettings(goalId = "general", profileId = levelFiveStartProfile.id, rounds = 3, format = WorkoutFormat.STRAIGHT, exercisesPerRound = 1),
+                nowDay = day,
+            )
+            assertTrue(res is PlanResult.Ready)
+            val plan = res.plan
+            val work = plan.blocks.filter { it.type == BlockType.WORK }
+            val outcomes = resolveFeedback(plan, work.associate { it.id to Execution.COMPLETED })
+            evs += deriveEvidence(
+                "cap-$i", day, plan, outcomes,
+                { catalog.variation(it)?.familyId ?: it },
+                { v, tier -> catalog.policyForVariation(v)?.tiers?.firstOrNull { it.index == tier }?.minQualifyingBlocks ?: 2 },
+                recordedAtEpochMs = day * 86_400_000L,
+                loggedBlockIds = emptySet(),
+                effectivePolicyOf = catalog::policyForVariation,
+            )
+            day += 2
+        }
+        val finalPlank = engine.replay(evs, actions).variations.getValue("plank-long-lever")
+        assertTrue((finalPlank.topTarget ?: 0) == MAX_HOLD_TOP_SECONDS, "expected plank-long-lever topTarget=$MAX_HOLD_TOP_SECONDS, got ${finalPlank.topTarget}")
     }
 }
