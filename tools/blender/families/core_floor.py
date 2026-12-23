@@ -331,16 +331,30 @@ def bent_leg_raise_army():
     return dict(seconds=4.0,keys=keys,cam_az=30,cam_el=20,props=[])
 
 
+def alternating_bug(with_arms):
+    # Each half-loop returns fully to tabletop before the other diagonal moves.
+    def pose(left, right):
+        fields = {}
+        for side, leg, opposite in (('l', left, right), ('r', right, left)):
+            a = 88 * leg
+            fields['ankle_' + side + '_rel'] = [.44 * _s(a) + .43 * _c(2 * leg), 0,
+                                                .44 * _c(a) - .43 * _s(2 * leg)]
+            fields['knee_' + side] = [0, 0, 1]
+            fields['foot_' + side] = [.18, 0, 1]
+            b = 94 * opposite if with_arms else 0
+            fields['wrist_' + side + '_rel'] = [-.5698 * _s(b), 0, .5698 * _c(b)]
+            fields['hand_' + side] = [-_s(b), 0, _c(b)]
+            fields['elbow_' + side] = [-1, .3 if side == 'l' else -.3, -.1]
+        return base_pose(pelvis=[0, 0, .11], p1=-90, p2=-90, **fields)
+    table = dict(left=0, right=0)
+    phases = [(0, table), (.23, dict(left=1, right=0)), (.27, dict(left=1, right=0)), (.5, table),
+              (.73, dict(left=0, right=1)), (.77, dict(left=0, right=1))]
+    return dict(seconds=6, keys=dense(pose, phases, 144), cam_az=27, cam_el=18, props=[])
+
+
 def dead_bug_single_leg():
-    table=_supine(**_tabletop())
-    def extended(side):
-        kwargs=_tabletop()
-        kwargs["ankle_"+side+"_rel"]=[0.866,0,-0.03]
-        kwargs["knee_"+side]=[0,0,1]
-        return _supine(**kwargs)
-    keys=[(0.0,table),(0.12,table),(0.32,extended("l")),(0.43,table),
-          (0.63,extended("r")),(0.74,table),(0.91,table)]
-    return dict(seconds=4.0,keys=keys,cam_az=30,cam_el=20,props=[])
+    return alternating_bug(False)
+
 
 
 # --- quadruped / bird-dog family ------------------------------------------------------------

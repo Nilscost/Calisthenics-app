@@ -101,12 +101,8 @@ ARMS_BY_EARS = dict(wrist_l_rel=[-0.55, 0.12, -0.07], wrist_r_rel=[-0.55, -0.12,
 
 
 def dead_bug():
-    # Arms up, knees over the hips (tabletop). Lower the right arm overhead and extend the left leg.
-    a = _lie(**ARMS_UP, elbow_r=[-1, -0.2, 1.0], ankle_l_rel=[0.43, 0.0, 0.44], ankle_r_rel=[0.43, 0.0, 0.44],
-             knee_l=[0.3, 0, 1], knee_r=[0.3, 0, 1])
-    b = _lie(wrist_l_rel=[0.0, 0.03, 0.56], wrist_r_rel=[-0.55, -0.12, 0.0], elbow_r=[-1, -0.2, 1.0],
-             ankle_l_rel=[0.85, 0.0, 0.0], ankle_r_rel=[0.43, 0.0, 0.44], knee_l=[0, 0, 1], knee_r=[0.3, 0, 1])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    from families.core_floor import alternating_bug
+    return alternating_bug(True)
 
 
 def hollow_hold():

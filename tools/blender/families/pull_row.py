@@ -5,7 +5,7 @@ Pull-up hang: pelvis z 1.205. Lever body: horizontal, head toward +X, hands stra
 """
 import math
 
-from poses import base_pose, pt, rep
+from poses import base_pose, dense, pt, rep
 
 BAR_Z = 2.30
 WRIST_BAR = BAR_Z - 0.065
@@ -233,13 +233,41 @@ def _row_pose(S, ang, ankles, grip=0.18, wrists=None, sy=0.0, wz=WRIST_ROW):
                      foot_l=[1, 0, 0], foot_r=[1, 0, 0])
 
 
+def _heel_row(archer):
+    # The low bar meets the rib cage, not the face. Solve the hang angle
+    # from straight-arm reach and finish one chest radius below the bar.
+    grip = .54 if archer else .27
+    lateral = grip - .18
+    ax, az = .88, .095
+    length = .8698 + .50
+    d = math.hypot(ax + .045, WRIST_ROW - az)
+    hang = math.atan2(WRIST_ROW - az, ax + .045) - math.acos(
+        (length ** 2 + d ** 2 + lateral ** 2 - .5698 ** 2) / (2 * length * d))
+    top = math.atan2(LOW_Z - az, ax) - math.asin(.133 / math.hypot(ax, LOW_Z - az))
+    ankles = ([ax, .09, az], [ax, -.09, az])
+
+    def pose(q):
+        a = hang + (top - hang) * q
+        # Both heels stay fixed. Shorten the sagittal projection as the
+        # pelvis shifts right until the assisting wrist is one arm away.
+        shift = 0
+        for _ in range(8 if archer else 1):
+            radius = .50 + math.sqrt(.8698 ** 2 - shift ** 2)
+            shoulder = (ax - radius * math.cos(a), az + radius * math.sin(a))
+            if archer:
+                planar = math.hypot(shoulder[0] + .045, WRIST_ROW - shoulder[1])
+                shift = math.sqrt(.5698 ** 2 - planar ** 2) - lateral
+        k = _row_pose(shoulder, -math.degrees(a), ankles, grip=grip, sy=-shift)
+        # Dorsiflex about the heels rather than lying on pointed feet.
+        k.update(foot_l=[.48, 0, .88], foot_r=[.48, 0, .88],
+                 elbow_l=[-.3, 1, -.8], elbow_r=[-.3, -1, -.8])
+        return k
+    keys = dense(pose, rep(dict(q=0), dict(q=1), hold_top=.05, down_end=.40), 96)
+    return dict(seconds=4, keys=keys, cam_az=-38 if archer else 20, cam_el=19, props=[_bar(LOW_Z)])
+
+
 def inverted_row_wide():
-    # Same as the inverted row, hands about one and a half shoulder widths apart.
-    A = (1.287, 0.08)
-    wide = [[-0.045, 0.27, WRIST_ROW], [-0.045, -0.27, WRIST_ROW]]
-    bottom = _row_pose(_S_from_ankle(A, -12.5), -12.5, _ankles(*A), wrists=wide)
-    top = _row_pose(_S_from_ankle(A, -34.0), -34.0, _ankles(*A), wrists=wide)
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=30, cam_el=15, props=[dict(kind="bar", z=LOW_Z, half=0.65, r=0.017)])
+    return _heel_row(False)
 
 
 def inverted_row_bent_knees():
@@ -262,13 +290,7 @@ def inverted_row_feet_elevated():
 
 
 def archer_row():
-    # Right (near) hand pulls; the body shifts toward it, the left arm assists on a wide grip.
-    A = (1.287, 0.08)
-    wrists = [[-0.045, 0.45, WRIST_ROW], [-0.045, -0.45, WRIST_ROW]]
-    bottom = _row_pose(_S_from_ankle(A, -15.3), -15.3, _ankles(*A), wrists=wrists)
-    top = _row_pose(_S_from_ankle(A, -31.9), -31.9, _ankles(*A), wrists=wrists, sy=-0.06)
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=30, cam_el=15,
-                props=[dict(kind="bar", z=LOW_Z, half=0.65, r=0.017)])
+    return _heel_row(True)
 
 
 def towel_door_row():
