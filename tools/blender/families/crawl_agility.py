@@ -120,33 +120,31 @@ def hexagon_drill():
     return dict(seconds=6.2,keys=keys,cam_az=30,cam_el=24,props=edges)
 
 
+def _bear(px, right, left, lift=0):
+    # Opposite limbs share a step; toes stay tucked even during swing.
+    k = base_pose(pelvis=[px, 0, .535+lift], p1=82, p2=82, hp=-4)
+    for side, sign, (hand, h), (foot, f) in (
+            ('r', -1, right, left), ('l', 1, left, right)):
+        k['wrist_'+side] = [hand+.465, sign*.18, .035+h]
+        k['ankle_'+side] = [foot-.435, sign*.10, .225+f]
+        k['foot_'+side] = [0, 0, -1]
+        k['knee_'+side] = [1, 0, -1]
+        k['elbow_'+side] = [-1, sign*.25, 0]
+        k['hand_'+side] = [1, 0, 0]
+        k['palm_'+side] = [0, 0, -1]
+    return k
+
+
 def bear_plank():
-    def k(pz):
-        return base_pose(pelvis=[-.12, 0, pz], p1=80, p2=80, hp=-5,
-                         ankle_r=[-.43, -.10, .08], ankle_l=[-.43, .10, .08],
-                         foot_r=[1, 0, 0], foot_l=[1, 0, 0],
-                         # Pole points down: knees tuck beneath the hips, with shins trailing.
-                         knee_r=[0, 0, -1], knee_l=[0, 0, -1],
-                         wrist_r=[.36, -.18, .035], wrist_l=[.36, .18, .035],
-                         elbow_r=[0, 0, -1], elbow_l=[0, 0, -1],
-                         hand_r=[1, 0, 0], hand_l=[1, 0, 0],
-                         palm_r=[0, 0, -1], palm_l=[0, 0, -1])
-    return dict(seconds=3.0, keys=[(0, k(.52)), (.5, k(.525))], cam_az=25, cam_el=24, props=[])
+    keys = [(t, _bear(0, (0,0), (0,0), h)) for t,h in [(0,0),(.5,.003)]]
+    return dict(seconds=3, keys=keys, cam_az=22, cam_el=13, props=[])
 
 
 def bear_crawl():
-    def k(px,r,l,wr,wl):
-        return base_pose(pelvis=[px,0,.515],p1=80,p2=80,hp=-5,
-          ankle_r=r,ankle_l=l,knee_r=[0,0,-1],knee_l=[0,0,-1],foot_r=[1,0,0],foot_l=[1,0,0],
-          wrist_r=wr,wrist_l=wl,elbow_r=[0,0,-1],elbow_l=[0,0,-1],hand_r=[1,0,0],hand_l=[1,0,0],palm_r=[0,0,-1],palm_l=[0,0,-1])
-    a=k(0,[-.46,-.1,.08],[-.46,.1,.08],[.48,-.18,.035],[.48,.18,.035])
-    s1=k(.03,[-.46,-.1,.08],[-.34,.1,.16],[.60,-.18,.15],[.48,.18,.035])
-    b=k(.06,[-.46,-.1,.08],[-.34,.1,.08],[.60,-.18,.035],[.48,.18,.035])
-    s2=k(.09,[-.34,-.1,.16],[-.34,.1,.08],[.60,-.18,.035],[.60,.18,.15])
-    c=k(.12,[-.34,-.1,.08],[-.34,.1,.08],[.60,-.18,.035],[.60,.18,.035])
-    s3=k(.09,[-.46,-.1,.16],[-.34,.1,.08],[.60,-.18,.035],[.48,.18,.15])
-    s4=k(.03,[-.46,-.1,.08],[-.46,.1,.16],[.48,-.18,.15],[.48,.18,.035])
-    return dict(seconds=4,keys=[(0,a),(.12,s1),(.24,b),(.36,s2),(.48,c),(.60,s3),(.72,b),(.84,s4),(.96,a)],cam_az=25,cam_el=24,props=[])
+    a, b, mid = (0,0), (.12,0), (.06,.075)
+    steps = [(a,a), (mid,a), (b,a), (b,mid), (b,b), (b,mid), (b,a), (mid,a)]
+    keys = [(i/8, _bear((r[0]+l[0])/2, r, l)) for i,(r,l) in enumerate(steps)]
+    return dict(seconds=3.2, keys=keys, cam_az=32, cam_el=17, props=[])
 
 
 def crab_walk():
@@ -228,33 +226,21 @@ def inchworm():
 
 
 def frogger():
-    # Fixed planted hands. Both feet leave the plank, land wide beyond the hands, and return.
-    wrists = ([1.05, -.23, .035], [1.05, .23, .035])
-    common = dict(wrist_r=wrists[0], wrist_l=wrists[1],
-                  elbow_r=[0, 0, -1], elbow_l=[0, 0, -1],
-                  hand_r=[1, 0, 0], hand_l=[1, 0, 0],
-                  palm_r=[0, 0, -1], palm_l=[0, 0, -1])
-    plank_hip = [.8698 * __import__("math").cos(__import__("math").radians(20)), 0,
-                 .08 + .8698 * __import__("math").sin(__import__("math").radians(20))]
-    plank = base_pose(pelvis=[plank_hip[0] + .03 * __import__("math").sin(__import__("math").radians(70)),
-                              0, plank_hip[2] + .03 * __import__("math").cos(__import__("math").radians(70))],
-                      p1=70, p2=70, hp=-5,
-                      ankle_r=[0, -.1, .08], ankle_l=[0, .1, .08],
-                      foot_r=[1, 0, 0], foot_l=[1, 0, 0], knee_r=[1, 0, 0], knee_l=[1, 0, 0], **common)
-    flight1 = base_pose(pelvis=plank["pelvis"], p1=70, p2=70, hp=-5,
-                        ankle_r=[.18, -.30, .24], ankle_l=[.18, .30, .24],
-                        foot_r=[1, 0, -.2], foot_l=[1, 0, -.2],
-                        knee_r=[1, 0, 0], knee_l=[1, 0, 0], **common)
-    squat = base_pose(pelvis=[.86, 0, .20], p1=90, p2=20, hp=-5,
-                      ankle_r=[1.32, -.30, .08], ankle_l=[1.32, .30, .08],
-                      foot_r=[1, 0, 0], foot_l=[1, 0, 0],
-                      knee_r=[1, 0, 0], knee_l=[1, 0, 0], **common)
-    flight2 = base_pose(pelvis=plank["pelvis"], p1=70, p2=70, hp=-5,
-                        ankle_r=[.10, -.22, .24], ankle_l=[.10, .22, .24],
-                        foot_r=[1, 0, -.2], foot_l=[1, 0, -.2],
-                        knee_r=[1, 0, 0], knee_l=[1, 0, 0], **common)
-    return dict(seconds=3.0, keys=[(0, plank), (.22, flight1), (.38, squat),
-                                  (.52, flight2), (.68, plank)], cam_az=25, cam_el=24, props=[])
+    def key(x,z,p,ax,ay,az,tilt):
+        return base_pose(pelvis=[x,0,z], p1=p, p2=p, hp=-5,
+            wrist_r=[1.315,-.19,.035], wrist_l=[1.315,.19,.035],
+            elbow_r=[-1,-.4,0], elbow_l=[-1,.4,0],
+            hand_r=[1,0,0], hand_l=[1,0,0], palm_r=[0,0,-1], palm_l=[0,0,-1],
+            ankle_r=[ax,-ay,az], ankle_l=[ax,ay,az],
+            foot_r=[math.cos(tilt),-.15,-math.sin(tilt)],
+            foot_l=[math.cos(tilt),.15,-math.sin(tilt)],
+            knee_r=[1,-1,-.25], knee_l=[1,1,-.25])
+    plank = key(.864,.473,74,0,.10,.223,math.pi/2)
+    tuck = key(.91,.57,96,.65,.34,.34,.85)
+    squat = key(1.05,.218,40,1.32,.36,.08,0)
+    keys = [(0,plank),(.12,plank),(.24,tuck),(.36,squat),(.56,squat),
+            (.68,tuck),(.80,plank)]
+    return dict(seconds=2.6, keys=keys, cam_az=36, cam_el=18, props=[])
 
 
 def _mat():
