@@ -17,35 +17,33 @@ def _pushup_line(angle, knee_hint=(0, 0, -1)):
         grip_l=0, grip_r=0)
 
 
-def _running_cycle(t, mode):
-    """A full airborne swing and landing for each alternating lead leg."""
-    lead = 'r' if t < .5 else 'l'
-    q = (t * 2) % 1.0
-    swing = math.sin(math.pi*q)
-    support_z = .08 + (.10*swing if mode in ('skip', 'power') else 0)
-    lead_z = .08 + swing * ({'butt': .74, 'high': .50, 'skip': .20, 'power': .58}[mode])
-    pelvis_z = .945 + swing * ({'butt': .015, 'high': .025, 'skip': .07, 'power': .12}[mode])
-    forward = .08*swing if mode == 'power' else 0.0
-    al = [forward, .10, support_z]
-    ar = [forward, -.10, support_z]
-    kl = kr = [1,0,0]
-    fl = fr = [1,0,0]
-    if lead == 'r':
-        ar = [forward-.25 if mode=='butt' else forward+.10*swing, -.10, lead_z]
-        fr = [1,0,-.5*swing] if mode in ('butt','high','power') else [1,0,0]
-        kr = [1,0,0]
-        arm_l = [.38,.12,.24] if mode == 'power' else [.28,.12,.22 if mode == 'high' else -.10]
-        arm_r = [-.20,-.12,-.16] if mode == 'power' else [.25,-.12,-.24]
-    else:
-        al = [forward-.25 if mode=='butt' else forward+.10*swing, .10, lead_z]
-        fl = [1,0,-.5*swing] if mode in ('butt','high','power') else [1,0,0]
-        kl = [1,0,0]
-        arm_l = [-.20,.12,-.16] if mode == 'power' else [.25,.12,-.24]
-        arm_r = [.38,-.12,.24] if mode == 'power' else [.28,-.12,.22 if mode == 'high' else -.10]
-    return base_pose(pelvis=[0,0,pelvis_z],p1=3,p2=4,hp=-2,
-        ankle_l=al,ankle_r=ar,foot_l=fl,foot_r=fr,knee_l=kl,knee_r=kr,
-        wrist_l_rel=arm_l,wrist_r_rel=arm_r,
-        elbow_l=[-1,.3,0],elbow_r=[-1,-.3,0],hand_l=[1,0,0],hand_r=[1,0,0])
+def _stride(x, y, z, right, left, drive, power=False):
+    p = base_pose(pelvis=[x, y, z], p1=4, p2=4, hp=-3)
+    for side, sign, (ax, ay, az) in (('r', -1, right), ('l', 1, left)):
+        p['ankle_'+side] = [ax, ay, az]
+        p['knee_'+side] = [1, 0, 0]
+        p['foot_'+side] = [1, 0, -min(.8, (az-.08)*1.4)]
+        u = drive*sign
+        p['wrist_'+side+'_rel'] = [.17+.237*u, sign*.04, -.21+(.29 if power else .20)*u]
+        p['elbow_'+side] = [-1, sign*.15, -1]
+        p['hand_'+side] = [1, 0, .65+.47*u]
+        p['grip_'+side] = .53
+    return p
+
+
+def _running_cycle(mode):
+    keys = []
+    for i in range(72):
+        t = i/72
+        drive = math.sin(2*math.pi*t)
+        feet = []
+        for sign in (-1, 1):
+            q = max(0, -sign*drive)**2
+            x, z = (-.235*q, .08+.694*q) if mode == 'butt' else (.417*q, .08+.442*q)
+            feet.append((x, sign*.09, z))
+        p = _stride(0, .018*drive, .937+.036*drive**2, *feet, drive)
+        keys.append((t, p))
+    return dict(seconds=.92 if mode == 'butt' else 1.08, keys=keys, cam_az=24, cam_el=9, props=[])
 
 
 def _thrust(style):
@@ -355,50 +353,63 @@ def seal_jack(): return _jack('seal')
 def star_jack(): return _jack('star')
 
 
-def butt_kicks():
-    def key(t): return _running_cycle(t,'butt')
-    return dict(seconds=2.4,keys=[(i/48,key(i/48)) for i in range(48)],cam_az=25,cam_el=10,props=[])
-
-
-def high_knees():
-    def key(t): return _running_cycle(t,'high')
-    return dict(seconds=2.6,keys=[(i/48,key(i/48)) for i in range(48)],cam_az=25,cam_el=10,props=[])
-
-
+def butt_kicks(): return _running_cycle('butt')
+def high_knees(): return _running_cycle('high')
 def skipping(): return _forward_skip('skip')
-
-
-def side_skip():
-    # Two hop steps out and two back, with the upper body facing forward throughout.
-    keys=[]
-    for i in range(161):
-        t=i/160;phase=2*t
-        p=_running_cycle(phase%1,'skip')
-        hop=min(3,int(t*4));q=min(1,t*4-hop);s=q*q*(3-2*q)
-        y=.40*(hop+s) if hop<2 else .80-.40*(hop-2+s)
-        p['pelvis'][0]=0;p['pelvis'][1]=y
-        for side,sgn in (('r',-1),('l',1)):
-            p['ankle_'+side][0]=0;p['ankle_'+side][1]=y+sgn*.10
-            p['wrist_'+side+'_rel']=[.15,sgn*.10+.22*math.sin(4*math.pi*t),-.22+.20*math.cos(4*math.pi*t)]
-        keys.append((t,p))
-    return dict(seconds=5,keys=keys,cam_az=35,cam_el=14,props=[])
-
-
 def power_skip(): return _forward_skip('power')
 
 
+def side_skip():
+    keys = []
+    for i in range(160):
+        t = i/160
+        step = int(t*4)
+        q = t*4-step
+        direction = 1 if step < 2 else -1
+        origin = .42*(step if step < 2 else 4-step)
+        feet = []
+        for sign in (-1, 1):
+            u = min(1, max(0, (q-(0 if sign == direction else .40))/.60))
+            y = origin+direction*.42*(.5-.5*math.cos(math.pi*u))
+            feet.append((0, y+sign*.09, .08+.125*math.sin(math.pi*u)**2))
+        bounce = math.sin(math.pi*q)**2
+        p = _stride(0, (feet[0][1]+feet[1][1])/2, .91+.052*bounce, *feet, 0)
+        for side, sign in (('l', 1), ('r', -1)):
+            arc = direction*math.sin(math.pi*q)
+            arm = [.28, .37*arc+sign*.035, -.42+.64*bounce]
+            p['wrist_'+side+'_rel'] = arm
+            p['hand_'+side] = arm
+            p['elbow_'+side] = [-1, sign*.3, -.4]
+        keys.append((t, p))
+    return dict(seconds=3.2, keys=keys, cam_az=71, cam_el=12, props=[])
+
+
 def _rope(double=False):
-    # The curve itself is not a supported prop; wrist rotation and a raised hop convey the drill.
-    def key(t):
-        jump=math.sin(2*math.pi*t)**2
-        phase=4*math.pi*t*(2 if double else 1)
-        h=.26 if double else .12
-        return base_pose(pelvis=[0,0,.975+h*jump],
-            ankle_l=[0,.10,.08+h*jump],ankle_r=[0,-.10,.08+h*jump],
-            foot_l=[1,0,-.15],foot_r=[1,0,-.15],knee_l=[1,0,0],knee_r=[1,0,0],
-            wrist_l_rel=[.16+.025*math.cos(phase),.25,-.30+.025*math.sin(phase)],wrist_r_rel=[.16+.025*math.cos(phase),-.25,-.30+.025*math.sin(phase)],
-            elbow_l=[-1,.3,0],elbow_r=[-1,-.3,0],hand_l=[1,0,0],hand_r=[1,0,0],grip_l=.9,grip_r=.9)
-    return dict(seconds=2.4 if not double else 2.2,keys=[(i/48,key(i/48)) for i in range(48)],cam_az=30,cam_el=12,props=[])
+    # The rig exports ring_center_* as world-space moving prop points.
+    # A polyline between the handles lets the viewer count actual passes.
+    from poses import pt
+    points = ['ring_center_rope_'+str(j) for j in range(21)]
+    props = [dict(kind='rod', a=pt(a), b=pt(b), r=.008) for a,b in zip(points, points[1:])]
+    keys = []
+    for i in range(96):
+        t = i/96
+        phase = 2*math.pi*t*(2 if double else 1)
+        s, c = math.sin(phase), math.cos(phase)
+        q = min(1, max(0, (t-.13)/.74))
+        lift = (.218 if double else .107)*4*q*(1-q)
+        bend = .064*max(0, 1-min(t, 1-t)/.13)**2
+        z = .973+lift-bend
+        wx, wz = .09+.038*s, .012+.038*c
+        p = base_pose(pelvis=[0, 0, z], p1=0, p2=0,
+                      **both(ankle=[0, .082, .08+lift], foot=[1, 0, -1.3*lift], knee=[1, 0, 0],
+                             wrist_rel=[wx, .157, wz-.47], elbow=[-1, .08, -.4], grip=.95,
+                             hand=[.1*s, 1, .1*c], palm=[0, 0, -1]))
+        for j, name in enumerate(points):
+            a = math.pi*j/20
+            r = 1.015*math.sin(a)
+            p[name] = [wx+r*s, .418*math.cos(a), z+wz+r*c]
+        keys.append((t, p))
+    return dict(seconds=1. if double else .8, keys=keys, cam_az=32, cam_el=10, props=props)
 
 
 def jump_rope(): return _rope(False)
@@ -443,28 +454,34 @@ def _thrust_stages():
 
 
 def _forward_skip(mode):
-    keys=[]
-    for i in range(81):
-        phase=i/80
-        p=_running_cycle(min(phase,1-1e-8),mode)
-        hop=min(1,int(phase*2));q=min(1,phase*2-hop)
-        x=.40*(hop+q*q*(3-2*q))
-        p['pelvis'][0]+=x;p['ankle_r'][0]+=x;p['ankle_l'][0]+=x
-        keys.append((.65*phase,p))
-    r=l=.80
+    power = mode == 'power'
+    keys = []
+    # Hop on the support foot, land on that same foot, then transfer.
+    for n in range(2):
+        start = .36*n
+        for t, x, z, sx, sz, fx, fz, drive in [
+                (0,0,.92,0,.08,0,.08,0), (.16,.03,.957,0,.08,.19,.29,.6),
+                (.35,.10,1.136 if power else 1.048,.10,.28 if power else .18,
+                 .51 if power else .34,.68 if power else .44,1),
+                (.53,.19,.938,.18,.08,.44,.36,.72), (.68,.27,.914,.18,.08,.36,.08,.32),
+                (.84,.35,.93,.27,.17,.36,.08,.1)]:
+            feet = [(start+fx, -.09, fz), (start+sx, .09, sz)]
+            if n:
+                feet = [(a, -b, c) for a,b,c in reversed(feet)]
+            keys.append((.30*(n+t), _stride(start+x, 0, z, *feet, -drive if n else drive, power)))
+    # Four short backwards recovery steps, alternating the planted foot.
+    feet = [(.72, -.09, .08), (.72, .09, .08)]
     for n in range(4):
-        side=n%2;target=.40 if n<2 else 0
-        before=[r,l];after=before[:];after[side]=target
-        P=[sum(before+after)/4,0,.80]
-        feet=[[r,-.1,.08],[l,.1,.08]];feet[side]=[target,(-.1 if side==0 else .1),.22]
-        def walk(P,feet):
-            return base_pose(pelvis=P,ankle_r=feet[0],ankle_l=feet[1],foot_r=[1,0,0],foot_l=[1,0,0],
-              knee_r=[1,0,0],knee_l=[1,0,0],wrist_r_rel=[.15,-.12,-.30],wrist_l_rel=[.15,.12,-.30],
-              elbow_r=[0,-1,0],elbow_l=[0,1,0],hand_r=[1,0,0],hand_l=[1,0,0])
-        t=.68+n*.07;keys.append((t,walk(P,feet)))
-        r,l=after;feet=[[r,-.1,.08],[l,.1,.08]];keys.append((t+.04,walk([(r+l)/2,0,.80],feet)))
-    keys.append((.98,_running_cycle(0,mode)))
-    return dict(seconds=5,keys=keys,cam_az=28,cam_el=14,props=[])
+        x = .72-.18*n
+        keys.append((.60+.1*n, _stride(x, 0, .92, *feet, 0)))
+        side = n%2
+        target = .36 if n < 2 else 0
+        y = feet[side][1]
+        feet[side] = ((feet[side][0]+target)/2, y, .18)
+        keys.append((.65+.1*n, _stride(x-.09, 0, .917, *feet, 0)))
+        feet[side] = (target, y, .08)
+    return dict(seconds=4.2, keys=keys, interpolation='continuous', cam_az=26, cam_el=10, props=[])
+
 
 EXERCISES = {
     'squat-thrust-step-back': squat_thrust_step_back,

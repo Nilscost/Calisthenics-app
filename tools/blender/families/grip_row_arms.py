@@ -107,13 +107,13 @@ def arms_triceps_extension(): return _bar_extension(False)
 
 def grip_eagle_claw():
     def key(grip):
-        return base_pose(pelvis=[0,0,0.955],p1=0,p2=0,hp=0,
-                         wrist_l_rel=[0.43,0.02,0.02],wrist_r_rel=[0.43,-0.02,0.02],
-                         palm_l=[1,0,0],palm_r=[1,0,0],hand_l=[1,0,0],hand_r=[1,0,0],
+        return base_pose(pelvis=[0,0,0.977],p1=0,p2=0,hp=0,
+                         wrist_l_rel=[.565,.06,0],wrist_r_rel=[.565,-.06,0],
+                         palm_l=[0,0,-1],palm_r=[0,0,-1],hand_l=[1,0,0],hand_r=[1,0,0],
                          grip_l=grip,grip_r=grip,elbow_l=[0,1,0],elbow_r=[0,-1,0],
                          ankle_l=[0,0.1,0.08],ankle_r=[0,-0.1,0.08],
                          knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0])
-    return dict(seconds=4.0,keys=rep(key(0.0),key(1.0)),cam_az=30,cam_el=15,props=[])
+    return dict(seconds=4.0,keys=rep(key(0.0),key(1.0)),cam_az=52,cam_el=21,props=[])
 
 
 def grip_horizontal_hang():
@@ -134,13 +134,15 @@ def grip_uneven_hang():
 
 
 def grip_one_arm_hang():
-    # Right hand carries the hang; left arm is released and poised beside the torso.
-    h=_hands(z=BAR_W,left_y=0.31,right_y=-0.24,grip=(0.0,0.95))
-    h["wrist_l"]=[-0.16,0.31,1.48]
-    h["elbow_l"]=[-0.2,1,0]
-    def pose(pz):
-        return _hang_pose(h,_hang_legs(),pelvis=(-0.04,0,pz),p1=-4,p2=-8)
-    return dict(seconds=3.0,keys=rep(pose(1.205),pose(1.22)),cam_az=30,cam_el=12,props=[HIGH_BAR])
+    def pose(x, y, z, grip, shift):
+        h = _hands(right_y=-.18, grip=(grip, .95))
+        h.update(wrist_l=[x, y, z], elbow_l=[-.3, 1, -.4])
+        return _hang_pose(h, _hang_legs(), pelvis=(-.035, -shift, 1.202+shift*.135))
+    both_hands = pose(-.045, .24, BAR_W, .95, 0)
+    release = pose(-.045, .24, BAR_W, .05, .04)
+    free = pose(.19, .34, 1.86, .12, .14)
+    return dict(seconds=4, keys=[(0, both_hands), (.12, release), (.29, free),
+                (.72, free), (.89, release), (.97, both_hands)], cam_az=64, cam_el=9, props=[HIGH_BAR])
 
 
 def grip_towel_hang():
@@ -175,16 +177,16 @@ def grip_twin_towel_hang():
 
 
 def grip_uneven_towel_hang():
-    # The higher right hand grips the doubled towel above the lower left hand.
-    h=_hands(z=[1.91,2.20],left_y=0.0,right_y=0.0,
-             grip=(0.85,0.95),elbows=((0.2,1,-0.2),(0.25,-1,-0.2)))
-    h["wrist_l"][0]=h["wrist_r"][0]
-    towel=dict(kind="rod",a=[0,0,BAR_Z],b=pt("wrist_r"),r=0.02)
-    tucked=dict(ankle_l_rel=[0.08,0.02,-0.55],ankle_r_rel=[0.08,-0.02,-0.55],
-                knee_l=[1,0,1],knee_r=[1,0,1],foot_l=[0.4,0,-1],foot_r=[0.4,0,-1])
-    a=_hang_pose(h,tucked,pelvis=(-0.04,0,1.20),p1=-4,p2=-8)
-    b=_hang_pose(h,tucked,pelvis=(-0.03,0,1.21),p1=-5,p2=-9)
-    return dict(seconds=3.0,keys=rep(a,b),cam_az=30,cam_el=12,props=[HIGH_BAR,towel])
+    # The same doubled strand runs through both grips and below the low hand.
+    hands = _hands(z=[1.91, 2.13], left_y=.052, right_y=-.052, left_x=-.05, right_x=-.05,
+                   hand=(1, 0, 0), elbows=((.3, 1, -.2), (.25, -1, -.2)))
+    hands.update(palm_l=[0, -1, 0], palm_r=[0, 1, 0])
+    legs = both(ankle_rel=[.08, .02, -.55], knee=[1, 0, 1], foot=[.4, 0, -1])
+    props = [HIGH_BAR]+[dict(kind='rod', a=[x, 0, BAR_Z], b=[x, 0, 1.79], r=.015)
+                        for x in (-.026, .026)]
+    a = _hang_pose(hands, legs, pelvis=(-.08, 0, 1.114))
+    b = _hang_pose(hands, legs, pelvis=(-.08, 0, 1.12))
+    return dict(seconds=3., keys=rep(a, b), cam_az=58, cam_el=9, props=props)
 
 
 def grip_one_arm_towel_hang():
