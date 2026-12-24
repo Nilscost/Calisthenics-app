@@ -27,24 +27,28 @@ def lateral_shuffle():
 
 
 def carioca():
-    # A crossover in front and behind, opening with the other foot between crosses.
-    R=[0,-.12,.08];L=[0,.12,.08];keys=[]
-    def pose(r,l,yaw=0):
-        return _stand([0,(r[1]+l[1])/2,.80],r,l,p1=3,p2=4,yaw=yaw,
-          wr=(.15,-.42,-.02),wl=(.15,.42,-.02))
-    keys.append((0,pose(R,L)))
-    steps=[(1,[.15,-.32,.08],8),(0,[0,-.55,.08],0),
-      (1,[-.15,-.72,.08],-8),(0,[0,-.95,.08],0),
-      (0,[.15,-.50,.08],-8),(1,[0,-.20,.08],0),
-      (0,[-.15,0,.08],8),(1,[0,.12,.08],0),
-      (0,[0,-.12,.08],0)]
-    for n,(side,target,yaw) in enumerate(steps):
-        feet=[R[:],L[:]];lift=target[:];lift[2]=.22;feet[side]=lift
-        t=.025+n*.105;keys.append((t,pose(feet[0],feet[1],yaw)))
-        if side==0:R=target
-        else:L=target
-        keys.append((t+.055,pose(R,L,yaw)))
-    return dict(seconds=5.5,keys=keys,cam_az=0,cam_el=15,props=[])
+    # Leave space in X for the passing shin; unwind the chest over the hips.
+    feet = [[0,-.12,.08],[0,.12,.08]]
+    def pose(r,l,turn):
+        k = _stand([0,(r[1]+l[1])/2,.845],r,l,p1=3,p2=4,yaw=turn,
+                   wr=(.22,-.19,-.17),wl=(.22,.19,-.17))
+        k['thoracic_twist'] = -turn
+        return k
+    keys = [(0,pose(*feet,0))]
+    steps = [(1,.26,-.31,-22),(0,0,-.55,0),(1,-.26,-.74,22),(0,0,-.98,0),
+             (0,.26,-.55,22),(1,0,-.31,0),(0,-.26,-.12,-22),(1,0,.12,0)]
+    angle = 0
+    for n,(side,x,y,turn) in enumerate(steps):
+        start = feet[side]
+        for u in (.25,.5,.75,1):
+            # Bring a previously crossed leg around on its own side before passing.
+            depth = start[0]+min(1,2*u)*(x-start[0])
+            advance = u*u if x else u
+            feet[side] = [depth, start[1]+advance*(y-start[1]),
+                          .08+.13*math.sin(math.pi*u)]
+            keys.append(((n+u)/8,pose(*feet,angle+u*(turn-angle))))
+        angle = turn
+    return dict(seconds=4.6,keys=keys,cam_az=63,cam_el=29,props=[])
 
 
 def shuttle_sprint():
@@ -93,31 +97,39 @@ def crouch_run():
     return dict(seconds=6,keys=keys,cam_az=25,cam_el=18,props=[])
 
 
+def _hops(points, markings, seconds):
+    keys = []
+    for n,((x,y),(tx,ty)) in enumerate(zip(points,points[1:])):
+        for j in range(24):
+            t = j/24
+            # Both soles stay still during absorption and takeoff.
+            f = min(1,max(0,(t-.16)/.68))
+            lift = 4.905*(seconds*.68)**2*f*(1-f)
+            px,py = x+(tx-x)*f,y+(ty-y)*f
+            bend = max(0,1-min(t,1-t)/.16)
+            k = _stand([px,py,.945+lift-.092*bend],[px,py-.075,.08+lift],
+                       [px,py+.075,.08+lift],p1=5+8*bend,p2=6+7*bend)
+            keys.append(((n+t)/(len(points)-1),k))
+    return dict(seconds=seconds*(len(points)-1), keys=keys,cam_az=40,cam_el=39,
+                props=markings)
+
+
 def four_square_hops():
-    # Clockwise through four actual quadrants, landing wholly inside each square.
-    def k(x,y,air=False):
-        return _stand([x,y,1.10 if air else .86],[x,y-.10,.28 if air else .08],
-          [x,y+.10,.28 if air else .08],p1=4,p2=5)
-    points=[(.25,-.25),(.25,.25),(-.25,.25),(-.25,-.25),(.25,-.25)]
-    keys=[(0,k(*points[0]))]
-    for n in range(4):
-        a,b=points[n:n+2];t=n*.24
-        keys.extend([(t+.10,k((a[0]+b[0])/2,(a[1]+b[1])/2,True)),(t+.21,k(*b))])
-    cross=[dict(kind='rod',a=[-.6,0,.01],b=[.6,0,.01],r=.007),dict(kind='rod',a=[0,-.6,.01],b=[0,.6,.01],r=.007)]
-    return dict(seconds=3.8,keys=keys,cam_az=30,cam_el=24,props=cross)
+    cross = [dict(kind='rod',a=[-.6,0,.01],b=[.6,0,.01],r=.007),
+             dict(kind='rod',a=[0,-.6,.01],b=[0,.6,.01],r=.007)]
+    return _hops([(.17,-.23),(.17,.23),(-.30,.23),(-.30,-.23),(.17,-.23)],cross,.42)
 
 
 def hexagon_drill():
-    def pose(x,y,lift=0):
-        return _stand([x,y,.90+lift],[x,y-.10,.08+lift],[x,y+.10,.08+lift],p1=2,p2=4)
-    keys=[(0,pose(0,0))]
+    points = [(-.10,0)]
+    vertices = []
     for n in range(6):
-        a=math.radians(30+60*n);x=.70*math.cos(a);y=.70*math.sin(a);t=n*.16
-        keys.extend([(t+.035,pose(x/2,y/2,.14)),(t+.07,pose(x,y)),
-          (t+.105,pose(x/2,y/2,.14)),(t+.14,pose(0,0))])
-    vertices=[[.60*math.cos(math.radians(60*n)),.60*math.sin(math.radians(60*n)),.01] for n in range(6)]
-    edges=[dict(kind='rod',a=vertices[n],b=vertices[(n+1)%6],r=.007) for n in range(6)]
-    return dict(seconds=6.2,keys=keys,cam_az=30,cam_el=24,props=edges)
+        a = math.radians(60*n)
+        vertices.append([.6*math.cos(a),.6*math.sin(a),.01])
+        b = a+math.pi/6
+        points.extend([(.74*math.cos(b)-.10,.74*math.sin(b)),(-.10,0)])
+    edges = [dict(kind='rod',a=v,b=vertices[(n+1)%6],r=.007) for n,v in enumerate(vertices)]
+    return _hops(points,edges,.46)
 
 
 def _bear(px, right, left, lift=0):
