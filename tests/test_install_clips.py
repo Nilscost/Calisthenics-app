@@ -81,7 +81,7 @@ class InstallClipsTests(unittest.TestCase):
                 self.assertIn("camera view stamp", install_clips.frame_problem(ex))
                 stamp.write_text(json.dumps({"cam_az": -30, "cam_el": 12}))
                 self.assertIn("outdated", install_clips.frame_problem(ex))
-                stamp.write_text(json.dumps({"cam_az": -90, "cam_el": 12}))
+                stamp.write_text(json.dumps({"cam_az": 38, "cam_el": 10}))  # 9.7: the wall is on the other side
                 self.assertIsNone(install_clips.frame_problem(ex))
 
     def test_catalog_variations_include_new_exercises(self):

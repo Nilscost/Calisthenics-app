@@ -301,17 +301,17 @@ def _wall_press(mode):
     # At 180 degrees the chest faces -X. Keep toes against that face, not the back wall.
     props = [dict(kind='box',center=[-.365,0,1.12],size=[.05,.74,2.24])]
     if mode != 'hold':
-        props.append(dict(kind='box',center=[-.14,0,.02],size=[.32,.28,.04]))
+        props.append(dict(kind='box',center=[.14,0,.02],size=[.32,.28,.04]))
 
     def pose(d):
         pz = 1.073-.234*d
-        px = -.06*d
-        p = 180+6*d
-        hip_x = px+.03*math.sin(math.radians(6*d))
+        px = .02*d
+        p = 180-9*d
+        hip_x = px-.03*math.sin(math.radians(9*d))
         az = pz+.03+math.sqrt(.869**2-(hip_x+.12)**2)
         return base_pose(pelvis=[px,0,pz],p1=p,p2=p,
             **both(ankle=[-.12,.08,az],foot=[-1,0,0],knee=[-.28,.8,0],
-                   wrist=[0,.21,.035],elbow=[1,.42,0],hand=[-1,0,0],palm=[0,0,-1],grip=0))
+                   wrist=[0,.21,.035],elbow=[-1,.42,0],hand=[1,0,0],palm=[0,0,-1],grip=0))
 
     amplitude = .009 if mode == 'hold' else 1
     seconds = 3
@@ -335,56 +335,71 @@ def _wall_props():
 
 
 def hspu_wall_negative():
-    from poses import ease, lerp
+    """Chest-to-wall negative: 4 s down to the mat, tuck the feet down to the floor while the
+    weight stays on head and hands, straighten the arms with the feet loaded, hop back up."""
+    from poses import ease, lerp, solve
+    face, ankle_x, n = -.56, -.34, 216
+    props = [dict(kind='box', center=[face-.025, 0, 1.12], size=[.05, .74, 2.24]),
+             dict(kind='box', center=[.16, 0, .02], size=[.30, .27, .04])]
 
-    # A vertical neck puts the crown .138 below the head centre in render.py.
-    # Pivot around it during the dismount. Only lift off once both feet land.
+    def track(f, points):
+        for (a, x), (b, y) in zip(points, points[1:]):
+            if f <= b:
+                return lerp(x, y, ease((f-a)/(b-a)))
+        return points[-1][1]
+
+    def trunk(sx, sz, p):
+        a = math.radians(p)
+        u = [math.sin(a), 0, math.cos(a)]
+        return [sx-.47*u[0], 0, sz-.47*u[2]], u
+
+    def crown_height(sx, p):
+        # Shoulder height that puts the crown on the mat with an upright neck.
+        P, _ = trunk(sx, 0, p)
+        k = base_pose(pelvis=P, p1=p, p2=p, hp=180-p)
+        return .04+.118-solve(k, {})['head'][2]
+
     def pose(f):
-        def phase(start, end):
-            return ease(max(0, min(1, (f-start)/(end-start))))
-
-        down = phase(0, 96)
-        fold = phase(108, 150)
-        unload = phase(151, 169)
-        climb = phase(174, 211)
-        p1 = 164 - 56*fold - 3*unload + 59*climb
-        p2 = 164 - 19*fold - 23*unload + 42*climb
-        a, b = math.radians(p1), math.radians(p2)
-        # The neck stays upright over the pad; once unloaded it follows the chest.
-        sx = -.10*down - .03*fold + .13*unload
-        sz = lerp(.602, .178+.199+.03*math.cos(b)*-1, down)
-        sz = lerp(sz, .602, unload)
-        px = sx - .23*math.sin(b) - .24*math.sin(a)
-        pz = sz - .23*math.cos(b) - .24*math.cos(a)
-        k = base_pose(pelvis=[px, 0, pz], p1=p1, p2=p2, hp=(180-p2)*down*(1-unload),
-            **both(wrist=[0, .23, .035], elbow=[1, .54, 0], hand=[-1, 0, 0],
-                   palm=[0, 0, -1], grip=0))
-        for side, delay in [('r', 0), ('l', 9)]:
-            sign = 1 if side == 'l' else -1
-            # Alternate toe plants. Lift the moving foot off the wall between
-            # rungs; reverse the foot angle around the corner onto the floor.
-            z = 1.945
-            lift = 0
-            for start, end, target in [(0, 24, 1.887), (48, 72, 1.744),
-                                       (96, 105, 1.22), (114, 123, .70), (132, 141, .21),
-                                       (169, 178, .82), (187, 196, 1.48), (205, 214, 1.945)]:
-                offset = (0 if side == 'r' else 24) if start < 96 else delay
-                if start >= 169:
-                    offset = 9-delay
-                t = phase(start+offset, end+offset)
-                z = lerp(z, target, t)
-                lift += math.sin(math.pi*t)
-            ground = phase(132+delay, 141+delay) - phase(178-delay, 187-delay)
-            angle = math.acos(-.31225)*ground
-            k['ankle_'+side] = [-.39 + .07*lift - .09*ground, sign*(.09+.08*fold*(1-climb)), z]
-            k['foot_'+side] = [-math.cos(angle), 0, -math.sin(angle)]
-            k['knee_'+side] = [-.63 + 1.6*fold*(1-climb), sign, -.15]
+        down = track(f, [(0, 0), (4, 0), (100, 1), (156, 1), (172, 0), (n, 0)])
+        p = track(f, [(0, 166), (4, 166), (100, 161), (108, 161), (140, 148), (156, 129), (172, 130), (176, 131), (211, 166), (n, 166)])
+        sx = track(f, [(0, 0), (4, 0), (100, .13), (156, .13), (172, .10), (180, .10), (211, 0), (n, 0)])
+        sz = lerp(.035+math.sqrt(.568**2-.03**2-sx**2), crown_height(.13, p), down)
+        P, u = trunk(sx, sz, p)
+        k = base_pose(pelvis=P, p1=p, p2=p, hp=(180-p)*down,
+                      **both(wrist=[0, .21, .035], elbow=[-1, .42, .2], hand=[1, 0, 0], palm=[0, 0, -1], grip=0))
+        for side, sg, lag in (('r', -1, 0), ('l', 1, 5)):
+            q = track(f, [(0, 0), (108+lag, 0), (144+lag, 1), (172+lag, 1), (210+lag, 0), (n, 0)])
+            hip = [P[0]-.03*u[0], sg*.09, P[2]-.03*u[2]]
+            wall_z = math.sqrt(.8685**2-(ankle_x-hip[0])**2)
+            ax, az, ay = ankle_x-hip[0], wall_z, 0
+            bx, bz, by = -.27-hip[0], .08-hip[2], .05
+            # Swing the folded leg past the trunk on the belly side: polar path round the hip.
+            t0, t1 = math.atan2(ax, az), math.atan2(bx, bz)
+            if t1 > 0:
+                t1 -= 2*math.pi
+            t = lerp(t0, t1, q)
+            r = lerp(math.hypot(ax, az), math.hypot(bx, bz), q) - .42*math.sin(math.pi*q)
+            # The folded shin passes in front of the wall, never through it.
+            room = hip[0]-(face+.06)
+            if r*math.sin(-t) > room and 0 < q < 1:
+                r = room/math.sin(-t)
+            dx, dz = r*math.sin(t), r*math.cos(t)
+            k['ankle_'+side] = [hip[0]+dx, hip[1]+sg*lerp(ay, by, q), hip[2]+dz]
+            k['knee_'+side] = [-dz, sg*(1.5*math.sin(math.pi*q)+.25*q)*math.hypot(dx, dz), dx]
+            # Toes on the wall / flat on the floor at the ends, pointed along the shin in between.
+            a = lerp(-math.pi*(1-q), -1.5*math.pi-t+.2, min(1, 1.6*math.sin(math.pi*q)))
+            fx, fz = math.cos(a), math.sin(a)
+            limit = (face+.015-k['ankle_'+side][0])/.20
+            fy = 0
+            if fx < limit:
+                # Turn the toes outward while they pass close to the wall.
+                fx, fz = limit, fz*min(1, math.sqrt(1-limit**2))
+                fy = sg*math.sqrt(max(0, 1-fx*fx-fz*fz))
+            k['foot_'+side] = [fx, fy, fz]
         return k
 
-    props = [dict(kind='box', center=[-.615, 0, 1.07], size=[.05, .80, 2.14]),
-             dict(kind='box', center=[-.09, 0, .02], size=[.30, .27, .04])]
-    return dict(seconds=9, keys=[(f/216, pose(f)) for f in range(216)],
-                cam_az=18, cam_el=7, props=props)
+    return dict(seconds=n/24, keys=[(f/n, pose(f)) for f in range(n)], interpolation='continuous',
+                cam_az=20, cam_el=8, props=props)
 
 
 def hspu_wall():

@@ -335,8 +335,8 @@ def shoulder_roll():
 
     key(0, -.79,0,.973, 0,0)
     key(10,-.65,0,.88, 15,20)
-    key(18,-.55,0,.57, 48,65, 0,10,5)
-    key(24,-.5,0,.425, 74,94, 0,22,15)
+    key(18,-.55,0,.60, 48,65, 0,10,5)
+    key(24,-.5,0,.47, 74,94, 0,22,15)
     key(29,-.44,0,.48, 90,112, 4,38,32,15)
     key(34, .04,0,.20, 110,137, 8,51,78,45,.065,True)
     key(38, .14,.015,.16, 138,166, 8,45,83,39,.075,True)
@@ -383,30 +383,25 @@ def shoulder_roll():
         (79,[1.22,-.09,.90],[1.22,.33,.90],[-1,-.3,0],[-1,.3,0]),
         (108,[1.22,-.09,.90],[1.22,.33,.90],[-1,-.3,0],[-1,.3,0])]]
 
-    def pose(i):
+    def reach(k):
+        """Keep hands and feet within the limbs' reach and clear of the mat."""
+        J = solve(k, {})
+        for side in 'rl':
+            for end,root,length,floor in (('ankle_','hip_',.866,.08),('wrist_','shoulder_',.562,.035)):
+                v = sub(k[end+side], J[root+side])
+                d = math.sqrt(sum(x*x for x in v))
+                if d > length:
+                    k[end+side] = add(J[root+side], mul(v, length/d))
+                k[end+side][2] = max(k[end+side][2], floor)
+        return k
+
+    def roll(i):
         k = sample_continuous(body,i/108)
         legs = sample_continuous(feet,i/108)
         angle = math.radians(legs.pop('pitch'))
         hands = sample_continuous(arms,i/108)
         k.update(legs, elbow_r=hands.pop('er'), elbow_l=hands.pop('el'))
         k.update(hands)
-        if i >= 79:
-            # Four alternating steps back. Only the airborne foot travels.
-            targets = [[1.2,.01,.08],[1.06,.23,.08]]
-            for n,x in enumerate((.50,-.14,-.79,-.79)):
-                u = max(0,min(1,(i-79-7*n)/7))
-                j = n%2
-                dest = [x,.12*(x+.79)/1.92 + (.11 if j else -.11),.08]
-                targets[j] = add(targets[j],mul(sub(dest,targets[j]),ease(u)))
-                targets[j][2] += .10*math.sin(math.pi*u)**2
-            k['ankle_r'],k['ankle_l'] = targets
-            u = (i-79)/28
-            x = 1.13-1.92*min(1,u)
-            y = .12*(x+.79)/1.92
-            z = .973-.07*min(1,max(0,(i-79)/3),max(0,(107-i)/4))
-            k['pelvis'] = [x,y,z]
-            for side,sg in [('r',-1),('l',1)]:
-                k['wrist_'+side] = [x+.09,y+sg*.21,z-.073]
         up,left = trunk_frame(k['p1'],0,k['roll'])
         for side,sg in [('r',-1),('l',1)]:
             hip = add(sub(k['pelvis'],mul(up,.03)),mul(left,.09*sg))
@@ -417,25 +412,115 @@ def shoulder_roll():
             k['hand_'+side] = [sg*down,0,down-1]
             k['palm_'+side] = [0,sg*(down-1),-down]
             k['grip_'+side] = 0
-        return base_pose(**k)
+        k['yaw'] = 0
+        return reach(base_pose(**k))
 
-    keys = []
-    for i in range(108):
-        k = pose(i)
-        keys.append((i/216,k))
-    for i,(_,k) in enumerate(keys[:]):
+    END, TURN = 79, 29          # roll and stand up, then turn round on the spot in small steps
+    first, last = roll(0), roll(END)
+    centre = (first['pelvis'][0]+last['pelvis'][0])/2
+
+    def turn(u):
+        """Four small steps through 180 degrees; the feet move one at a time."""
+        q = ease(u)
+        x,y0,y1 = last['pelvis'][0],last['pelvis'][1],first['pelvis'][1]
+        k = dict(last, p1=360, p2=360, yaw=180*q, roll=0, thoracic_twist=0, head_side_tilt=0, hp=0,
+                 pelvis=[x,y0+(y1-y0)*q,.973-.03*math.sin(math.pi*u)])
+        for side,sg,n in (('r',-1,0),('l',1,1)):
+            begin = last['ankle_'+side]
+            stops = [begin]
+            for deg,c in ((90,.5),(180,1)):
+                a = math.radians(deg)
+                stops.append([x-sg*.11*math.sin(a), y0+(y1-y0)*c+sg*.11*math.cos(a), .08])
+            heading = [0,90,180]
+            at,yaw,lift = stops[0],0,0
+            for j in (0,1):
+                w = max(0,min(1,(u-(2*j+n)*.25)/.25))
+                if w > 0:
+                    e = ease(w)
+                    at = add(stops[j],mul(sub(stops[j+1],stops[j]),e))
+                    yaw = heading[j]+90*e
+                    lift = .07*math.sin(math.pi*w)**2
+            r = math.radians(yaw)
+            k['ankle_'+side] = [at[0],at[1],at[2]+lift]
+            k['foot_'+side] = [math.cos(r),math.sin(r),0]
+            k['knee_'+side] = [math.cos(r),math.sin(r),0]
+            r = math.radians(180*q)
+            def world(v): return [v[0]*math.cos(r)-v[1]*math.sin(r), v[0]*math.sin(r)+v[1]*math.cos(r), v[2]]
+            k['wrist_'+side] = add(k['pelvis'],world([.09,sg*.21,-.073]))
+            k['elbow_'+side] = world([-1,sg*.3,0])
+            k['hand_'+side] = [0,0,-1]
+            k['palm_'+side] = world([0,-sg,0])
+        return reach(k)
+
+    def mirrored(k):
+        """The same moment on the other shoulder, travelling back the other way."""
         m = {}
         for name,v in k.items():
             if name.endswith(('_r','_l')):
                 name = name[:-1]+('l' if name[-1]=='r' else 'r')
-            if isinstance(v,list):
-                v = [v[0],-v[1],v[2]]
+            if isinstance(v,(list,tuple)):
+                position = name.startswith(('pelvis','ankle','wrist'))
+                m[name] = list(v) if name.startswith('shoulder_offset') else [(2*centre if position else 0)-v[0],v[1],v[2]]
             elif name in ('roll','thoracic_twist','head_side_tilt'):
-                v = -v
-            m[name] = v
-        keys.append(((108+i)/216,m))
+                m[name] = -v
+            elif name == 'yaw':
+                m[name] = 180-v
+            else:
+                m[name] = v
+        return m
+
+    def settle(frames):
+        """Continuous elbows: the arm never folds shut under the shoulder, and the bend turns gradually."""
+        previous = {}
+        for i,k in enumerate(frames):
+            for side in 'rl':
+                for _ in range(2 if 27 <= i <= 50 else 0):
+                    J = solve(k, {})
+                    v = sub(k['wrist_'+side], J['shoulder_'+side])
+                    d = math.sqrt(sum(x*x for x in v))
+                    if d < .30:
+                        # slide the hand outwards along the mat, away from the shoulder
+                        sg = -1 if side == 'r' else 1
+                        flat = unit([v[0]*.4, v[1]+sg*.12, 0])
+                        drop = min(.29, abs(v[2]))
+                        gap = math.sqrt(.30**2-drop**2)
+                        k['wrist_'+side] = [J['shoulder_'+side][0]+flat[0]*gap, J['shoulder_'+side][1]+flat[1]*gap,
+                                            max(.035, J['shoulder_'+side][2]+math.copysign(drop, v[2]))]
+                pole = unit(k['elbow_'+side])
+                if side in previous:
+                    pole = unit(add(mul(previous[side], .72), mul(pole, .28)))
+                k['elbow_'+side] = pole
+                previous[side] = pole
+        # Smooth the hands over five frames wherever the arm is moving fast.
+        for side in 'rl':
+            path = [list(k['wrist_'+side]) for k in frames]
+            for i in range(26, 56):
+                k = frames[i]
+                k['wrist_'+side] = [sum(path[i+j][c]*w for j,w in ((-2,.12),(-1,.24),(0,.28),(1,.24),(2,.12))) for c in range(3)]
+        # Knees and elbows stay above the mat.
+        for k in frames:
+            for _ in range(6):
+                J = solve(k, {})
+                low = max(.035-J['elbow_r'][2], .035-J['elbow_l'][2], .045-J['knee_r'][2], .045-J['knee_l'][2])
+                if low <= 0:
+                    break
+                for side in 'rl':
+                    if J['elbow_'+side][2] < .035:
+                        k['elbow_'+side] = unit(add(k['elbow_'+side], [0,0,.35]))
+                    if J['knee_'+side][2] < .045:
+                        k['knee_'+side] = unit(add(k['knee_'+side], [0,0,.25]))
+        return frames
+
+    # Ease the first and last standing frames of the roll into the turn's arm position.
+    half = settle([roll(i) for i in range(END)]) + [turn(i/TURN) for i in range(TURN)]
+    for i in range(8):
+        w = ease((i+1)/9)
+        for source,target in ((half[END-8+i],turn(0)),(half[7-i],mirrored(turn(1)))):
+            for name in ('wrist_r','wrist_l','elbow_r','elbow_l','ankle_r','ankle_l'):
+                source[name] = add(source[name],mul(sub(target[name],source[name]),w))
+    keys = [(i/216,k) for i,k in enumerate(half)] + [((108+i)/216,mirrored(k)) for i,k in enumerate(half)]
     return dict(seconds=9, keys=keys, cam_az=22, cam_el=18,
-                props=[dict(kind='box',center=[.25,.06,-.025],size=[3,1.5,.05])])
+                props=[dict(kind='box',center=[.17,.06,-.025],size=[3,1.5,.05])])
 
 
 def rolling_sit_up():
