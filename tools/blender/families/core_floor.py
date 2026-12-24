@@ -278,13 +278,15 @@ def _tabletop():
 
 
 def dead_bug_brace():
-    a=_supine(ankle_l=[0.38,0.10,0.08],ankle_r=[0.38,-0.10,0.08],
-              knee_l=[0.3,0,1],knee_r=[0.3,0,1],
-              wrist_l_rel=[0,0.03,0.20],wrist_r_rel=[0,-0.03,0.20])
-    b=_supine(pelvis_z=0.115,ankle_l=[0.38,0.10,0.08],ankle_r=[0.38,-0.10,0.08],
-              knee_l=[0.3,0,1],knee_r=[0.3,0,1],
-              wrist_l_rel=[0,0.03,0.20],wrist_r_rel=[0,-0.03,0.20])
-    return dict(seconds=3.0,keys=rep(a,b),cam_az=30,cam_el=18,props=[])
+    def brace(z):
+        k = _supine(pelvis_z=z, ankle_l=[.38,.10,.08], ankle_r=[.38,-.10,.08],
+                    knee_l=[.3,0,1], knee_r=[.3,0,1],
+                    wrist_l=[.08,.30,.035], wrist_r=[.08,-.30,.035],
+                    elbow_l=[0,1,-.4], elbow_r=[0,-1,-.4],
+                    palm_l=[0,0,-1], palm_r=[0,0,-1])
+        k['hand_l'] = k['hand_r'] = [1,0,0]
+        return k
+    return dict(seconds=3,keys=rep(brace(.11),brace(.105)),cam_az=28,cam_el=18,props=[])
 
 
 def dead_bug_90_90():
@@ -306,7 +308,12 @@ def bent_leg_raise_army():
                        elbow_l=[-1,0.3,1],elbow_r=[-1,-0.3,1],
                        ankle_l_rel=ankle,ankle_r_rel=ankle,
                        knee_l=[0.3,0,1],knee_r=[0.3,0,1])
-    keys=[(0.0,key(0)),(0.20,key(0)),(0.50,key(1.0)),(0.63,key(1.0)),(0.83,key(0.0))]
+    start = key(0)
+    for side in ('l','r'):
+        start['ankle_'+side+'_rel'] = [.38,0,-.03]
+        start['foot_'+side] = [1,0,0]
+    keys=[(0,start),(.18,key(0)),(.26,key(0)),(.56,key(1)),(.64,key(1)),
+          (.84,key(0)),(.98,start)]
     return dict(seconds=4.0,keys=keys,cam_az=30,cam_el=20,props=[])
 
 
@@ -378,33 +385,37 @@ def bird_dog():
 
 
 def quadraplex():
-    a=_quadruped(arm="r",leg="l",breath=0.004)
-    b=_quadruped(arm="r",leg="l",breath=-0.004)
-    return dict(seconds=3.0,keys=rep(a,b),cam_az=30,cam_el=20,props=[])
+    def reach(q):
+        k = base_pose(pelvis=[0,0,.496],p1=78,p2=78,hp=-4,
+            ankle_r=[-.458,-.09,.08], ankle_l=[-.458-.44*q,.09,.08+.41*q],
+            knee_r=[1,0,-1], knee_l=[1,0,-1], foot_r=[-1,0,0], foot_l=[-1,0,0],
+            wrist_l=[.46,.18,.035], wrist_r=[.46+.568*_s(90*q),-.18,.594-.559*_c(90*q)],
+            elbow_l=[-1,.2,0], elbow_r=[-_c(90*q),-.2,-_s(90*q)],
+            hand_l=[1,0,0], hand_r=[1,0,0], palm_l=[0,0,-1], palm_r=[0,0,-1])
+        return k
+    timing = [(0,{'q':0}),(.32,{'q':1}),(.68,{'q':1}),(.98,{'q':0})]
+    return dict(seconds=4,keys=dense(reach,timing,steps=64),
+                cam_az=25,cam_el=16,props=[])
 
 
 def swimmer():
-    def pose(side,bump=0.0):
-        pelvis=[0,0,0.11+bump]
-        # Arms point forward past the head; feet extend back; alternate diagonal lifts.
-        if side=="r-arm-l-leg":
-            wl=[1.035,0.18,0.17]; wr=[1.038,-0.18,0.11]
-            al=[-0.892,0.12,0.18]; ar=[-0.895,-0.12,0.08]
-        elif side=="l-arm-r-leg":
-            wl=[1.038,0.18,0.11]; wr=[1.035,-0.18,0.17]
-            al=[-0.895,0.12,0.08]; ar=[-0.892,-0.12,0.18]
-        else:
-            wl=[1.038,0.18,0.11]; wr=[1.038,-0.18,0.11]
-            al=[-0.895,0.12,0.08]; ar=[-0.895,-0.12,0.08]
-        return base_pose(pelvis=pelvis,p1=90,p2=90,hp=-8,
-                         wrist_l=wl,wrist_r=wr,elbow_l=[1,0.3,0],elbow_r=[1,-0.3,0],
-                         hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0,
-                         ankle_l=al,ankle_r=ar,knee_l=[0,0,1],knee_r=[0,0,1],
-                         foot_l=[-1,0,0],foot_r=[-1,0,0])
-    keys=[(0.0,pose("r-arm-l-leg")),(0.18,pose("r-arm-l-leg")),
-          (0.48,pose("l-arm-r-leg")),(0.58,pose("l-arm-r-leg")),
-          (0.86,pose("r-arm-l-leg"))]
-    return dict(seconds=4.0,keys=keys,cam_az=28,cam_el=20,props=[])
+    def pose(r, l):
+        k = base_pose(pelvis=[0,0,.11], p1=90, p2=90, hp=-8)
+        for side,sign,arm,leg in [('r',-1,r,l), ('l',1,l,r)]:
+            dz = -.07+.15*arm
+            rise = -.045+.14*leg
+            k['wrist_'+side] = [.47+math.sqrt(.569**2-dz**2),sign*.18,.11+dz]
+            k['elbow_'+side] = [0,sign,0]
+            k['hand_'+side] = [1,0,0]
+            k['palm_'+side] = [0,0,-1]
+            k['ankle_'+side] = [-.03-math.sqrt(.869**2-rise**2),sign*.09,.11+rise]
+            k['knee_'+side] = [0,0,-1]
+            k['foot_'+side] = [-1,0,0]
+        return k
+    rest = pose(0,0)
+    keys = [(0,rest),(.2,pose(1,0)),(.3,pose(1,0)),(.5,rest),
+            (.7,pose(0,1)),(.8,pose(0,1))]
+    return dict(seconds=4,keys=keys,cam_az=32,cam_el=17,props=[])
 
 
 EXERCISES = {
