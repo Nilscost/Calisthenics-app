@@ -13,12 +13,6 @@ def _legs(tuck=0.0, lift=0.0):
                 foot_l=[1, 0, 0], foot_r=[1, 0, 0])
 
 
-def _ring_props(anchor_z=BAR_Z):
-    # Rod endpoints are attached directly to the wrist targets in every frame.
-    return [dict(kind="rod", a=[0, .25, anchor_z], b=pt("wrist_l"), r=.015),
-            dict(kind="rod", a=[0, -.25, anchor_z], b=pt("wrist_r"), r=.015)]
-
-
 def _hoops(anchor_z, x=0):
     return [dict(kind='ring', joint='wrist_'+side, radius=.105, tube=.014,
                  anchor=[x,sign*.30,anchor_z], color=[.55,.29,.10],
@@ -64,38 +58,32 @@ def ring_support_rto(): return _hold(rto=True)
 def ring_l_sit(): return _hold(l_sit=True)
 
 
-def _dip_pose(t, l_sit=False, rto=False):
-    # Ring handles remain at hip height, and the body lowers between them.
-    pz=1.25-.26*t
-    legs = (dict(ankle_l_rel=[.869,.02,.005],ankle_r_rel=[.869,-.02,.005],knee_l=[0,0,1],knee_r=[0,0,1],foot_l=[1,0,0],foot_r=[1,0,0])
-            if l_sit else _legs())
-    # A forward chest lean helps the shoulders pass below the elbows at depth.
-    pitch=5+20*t
-    r=float(rto)
-    return base_pose(pelvis=[-.04-.06*t,0,pz],p1=pitch,p2=pitch,hp=0,
-        wrist_l=[-.04,.25,1.157],wrist_r=[-.04,-.25,1.157],
-        elbow_l=[-1+r,.3,r],elbow_r=[-1+r,-.3,r],
-        hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[r,0,-(1-r)],palm_r=[r,0,-(1-r)],
-        grip_l=.9,grip_r=.9,**legs)
+def _dip(seconds, *, negative=False, l_sit=False, rto=False):
+    def pose(q, assist):
+        k = _support(1.25-.28*q, l_sit=l_sit)
+        k.update(pelvis=[-.04-.045*q,0,1.25-.28*q],p1=5+22*q,p2=5+22*q)
+        if negative:
+            # Catch with flat feet, flex the knees, then extend to assist the reset.
+            for side in 'lr':
+                k['ankle_'+side+'_rel'] = [.006*assist,0,-.867+.028*assist]
+        else:
+            # Keep the full-depth dip clear of the floor.
+            k['pelvis'][2] += .12
+            for side in 'lr':
+                k['wrist_'+side][2] += .12
+        return _grasp(k, (1-q) if rto else 0)
+    events = ([(0,0,0),(.06,0,0),(.68,1,0),(.73,1,0),(.80,1.10,1),
+               (.89,.95,0),(.98,0,0)] if negative else
+              [(0,0,0),(.06,0,0),(.48,1,0),(.56,1,0),(.96,0,0)])
+    keys = dense(pose,[(t,dict(q=q,assist=a)) for t,q,a in events],144)
+    return dict(seconds=seconds,keys=keys,cam_az=36 if rto else 21,cam_el=9,
+                props=_hoops(2.3,-.04),ring_grip=True)
 
 
-def ring_dip_negative():
-    # Emphasize the controlled eccentric; the brief return represents the step-up reset.
-    def pose(t): return _dip_pose(t)
-    keys=dense(pose,[(0,{'t':0}),(.08,{'t':0}),(.78,{'t':1}),(.90,{'t':1}),(.99,{'t':0})],64)
-    return dict(seconds=6,keys=keys,cam_az=30,cam_el=12,props=_ring_props())
-
-
-def ring_dip():
-    return dict(seconds=3.2,keys=dense(_dip_pose,rep({'t':0},{'t':1}),48),cam_az=30,cam_el=12,props=_ring_props())
-
-
-def ring_dip_l():
-    return dict(seconds=3.4,keys=dense(lambda t:_dip_pose(t,l_sit=True),rep({'t':0},{'t':1}),48),cam_az=30,cam_el=12,props=_ring_props())
-
-
-def ring_dip_rto():
-    return dict(seconds=3.3,keys=dense(lambda t:_dip_pose(t,rto=1-t),rep({'t':0},{'t':1}),48),cam_az=30,cam_el=12,props=_ring_props())
+def ring_dip_negative(): return _dip(6.5,negative=True)
+def ring_dip(): return _dip(3.2)
+def ring_dip_l(): return _dip(3.4,l_sit=True)
+def ring_dip_rto(): return _dip(3.3,rto=True)
 
 
 def _push(a, wide=0, rto=False, archer=0, lean=0):
