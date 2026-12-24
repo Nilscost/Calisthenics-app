@@ -53,35 +53,42 @@ def spanish_squat():
     return dict(seconds=3,keys=[(0,p),(.99,p)],cam_az=28,cam_el=10,props=props)
 
 
+def _balance():
+    return both(wrist_rel=[.40,.03,-.30],elbow=[-1,.35,-1],hand=[1,0,0],palm=[0,0,-1])
+
+
 def terminal_knee_extension():
     def key(q):
-        return base_pose(pelvis=[0,0,.95+.0294*q],p1=0,p2=0,hp=0,
-            ankle_l=[0,.12,.08],ankle_r=[0,-.12,.08],
-            knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
-            **_standing_arms())
-    props=[dict(kind='rod',a=[.8,-.12,.52],b=pt('knee_r',[-.035,0,0]),r=.008)]
+        return base_pose(pelvis=[-.075*(1-q),0,.935+.0444*q],p1=0,p2=0,hp=0,
+            ankle_l=[-.20,.12,.08+.026*q],ankle_r=[0,-.12,.08],
+            knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,-.15*q],foot_r=[1,0,0],
+            **_balance())
+    props=[dict(kind='rod',a=[.8,-.12,0],b=[.8,-.12,.85],r=.024)]
+    for y in (-.064,.064):
+        props.append(dict(kind='rod',a=[.8,-.12,.52],b=pt('knee_r',[-.057,y,0]),r=.008))
+    props.append(dict(kind='rod',a=pt('knee_r',[-.057,-.064,0]),b=pt('knee_r',[-.057,.064,0]),r=.008))
     return dict(seconds=3.2,keys=dense(key,[(0,{'q':0}),(.12,{'q':0}),(.45,{'q':1}),(.60,{'q':1}),(.96,{'q':0})],steps=48),cam_az=25,cam_el=8,props=props)
 
 
 def petersen_step_up():
     def key(q):
-        return base_pose(pelvis=[.05*(1-q),0,.95+.2465*q],p1=0,p2=0,hp=0,
-            ankle_r=[0,-.16,.30],foot_r=[math.sqrt(1-(.08/.22)**2),0,-.08/.22],knee_r=[1,0,0],
-            ankle_l=[-.10*(1-q),.10,.08+.22*q],foot_l=[1,0,0],knee_l=[1,0,0],
-            **_standing_arms())
+        return base_pose(pelvis=[.10,-.09,.956+.272*q],p1=0,p2=0,hp=0,
+            ankle_r=[0,-.16,.34],foot_r=[.8,0,-.60],knee_r=[1,0,0],
+            ankle_l=[.255,.09,.08+.274*q],foot_l=[1,0,.24],knee_l=[1,0,0],
+            **_balance())
     step=dict(kind='box',center=[.05,-.16,.10],size=[.60,.30,.20])
-    return dict(seconds=3.6,keys=dense(key,[(0,{'q':1}),(.15,{'q':1}),(.48,{'q':0}),(.60,{'q':0}),(.96,{'q':1})],steps=56),cam_az=24,cam_el=12,props=[step])
+    return dict(seconds=3.6,keys=dense(key,[(0,{'q':1}),(.15,{'q':1}),(.48,{'q':0}),(.60,{'q':0}),(.96,{'q':1})],steps=56),cam_az=199,cam_el=12,props=[step])
 
 
 def stair_descent_slow():
     def key(q):
-        return base_pose(pelvis=[.10*q,0,1.1765-.2265*q],p1=0,p2=0,hp=0,
+        return base_pose(pelvis=[.055*q,-.085,1.1765-.2265*q],p1=0,p2=0,hp=0,
             ankle_r=[0,-.16,.28],foot_r=[1,0,0],knee_r=[1,0,0],
-            ankle_l=[.25*q,.12,.28-.20*q],foot_l=[.96,0,.28*q],knee_l=[1,0,0],
-            **_standing_arms())
+            ankle_l=[.18+.05*q,.10,.31-.23*q],foot_l=[.96,0,.28*q],knee_l=[1,0,0],
+            **_balance())
     step=dict(kind='box',center=[.05,-.16,.10],size=[.60,.30,.20])
     # .10→.6833 of a six-second cycle = 3.5 seconds lowering.
-    return dict(seconds=6,keys=dense(key,[(0,{'q':0}),(.10,{'q':0}),(.683333,{'q':1}),(.75,{'q':1}),(.96,{'q':0})],steps=96),cam_az=26,cam_el=12,props=[step])
+    return dict(seconds=6,keys=dense(key,[(0,{'q':0}),(.10,{'q':0}),(.683333,{'q':1}),(.75,{'q':1}),(.96,{'q':0})],steps=96),cam_az=200,cam_el=12,props=[step])
 
 
 def _supine_head_pose(hp, hands=None):
@@ -104,7 +111,7 @@ def chin_nod_supine():
         p=_supine_head_pose(hp)
         p.update(head_retract=.219*math.sin(math.radians(hp))-(radius-.098),head_detail=1)
         return p
-    return dict(seconds=6,keys=rep(key(0),key(1),hold_top=.12,down_end=.35,hold_bottom=.40),
+    return dict(seconds=8,keys=rep(key(0),key(1),hold_top=.06,down_end=.22,hold_bottom=.63),
                 cam_az=4,cam_el=24,props=[],camera_focus=['head','neck'],camera_padding=.12)
 
 
@@ -114,7 +121,7 @@ def chin_tuck_seated():
             ankle_r=[.34,-.10,.08],ankle_l=[.34,.10,.08],foot_r=[1,0,0],foot_l=[1,0,0],
             knee_r=[1,0,0],knee_l=[1,0,0],wrist_r=[.27,-.18,.64],wrist_l=[.27,.18,.64],
             elbow_r=[1,-1,-1],elbow_l=[1,1,-1],hand_r=[1,0,0],hand_l=[1,0,0],grip_r=0,grip_l=0)
-    return dict(seconds=6,keys=rep(key(0),key(1),hold_top=.12,down_end=.35,hold_bottom=.40),
+    return dict(seconds=8,keys=rep(key(0),key(1),hold_top=.06,down_end=.22,hold_bottom=.63),
                 cam_az=0,cam_el=5,props=[dict(kind='chair',x=0,seat=.45)],
                 camera_focus=['head','neck','chest','shoulder_r','shoulder_l'])
 
@@ -158,7 +165,7 @@ def _isometric_pose(target_contact=None, working="l", palm=None, overhead=False)
 
 
 def neck_isometric_4_way():
-    # Press the forehead, occiput and each temple. Between presses, wrists rise above the head before crossing.
+    # Approach each contact from outside the skull, resting between presses.
     H=_head_center_seated()
     # Surface centers; palms face inward toward the skull while hand direction stays vertical +Z.
     contacts=[([H[0]+.10,H[1],H[2]+.02],"l",[-1,0,0]),
@@ -167,19 +174,21 @@ def neck_isometric_4_way():
               ([H[0],H[1]-.10,H[2]+.02],"r",[0,1,0])]
     keys=[]
     t=0.0
-    overhead=_isometric_pose(overhead=True)
-    keys.append((t,overhead))
+    rest=_isometric_pose()
+    keys.append((0,rest))
     for contact,working,palm in contacts:
-        above=_isometric_pose(target_contact=[contact[0],contact[1],H[2]+.365],working=working,palm=palm)
-        touch=_isometric_pose(target_contact=contact,working=working,palm=palm)
-        t+=.035;keys.append((t,above))
-        t+=.035;keys.append((t,touch))
-        t+=.10;keys.append((t,touch))
-        t+=.035;keys.append((t,above))
-        t+=.035;keys.append((t,overhead))
-    # End on the exact opening posture to close the loop without a snap.
-    if t<.99: keys.append((.99,overhead))
-    return dict(seconds=8.0,keys=keys,cam_az=28,cam_el=12,props=[])
+        # Route the rear hand around the ear, not through the face.
+        approach=[contact[i]-.14*palm[i] for i in range(3)]
+        approach[1]+=.19 if working=='l' else -.19
+        approach[2]-=.05
+        ready=_isometric_pose(approach,working,palm)
+        touch=_isometric_pose(contact,working,palm)
+        keys.extend([(t+.045,ready),(t+.075,touch),(t+.175,touch),(t+.205,ready)])
+        t+=.25
+        if t<1: keys.append((t,rest))
+    return dict(seconds=12,keys=keys,cam_az=60,cam_el=13,props=[],
+                camera_focus=['head','hand_l','hand_r','shoulder_l','shoulder_r','elbow_l','elbow_r'])
+
 
 def neck_head_raise_manual():
     from poses import solve,unit,sub,cross,add,mul
@@ -195,49 +204,41 @@ def neck_head_raise_manual():
 
 
 def joint_circles():
-    # Seven bounded circles. Every region blends out to a shared neutral posture before the next begins.
-    # The rig offers head pitch only; it has no neck yaw or side-bend.
+    # One comfortable revolution each way per joint, easing through the
+    # reversal and returning to the same stance before changing regions.
     def key(t):
-        segment=min(6,int(t*7));u=t*7-segment;ang=2*math.pi*u
-        envelope=math.sin(math.pi*u)**2
-        base=dict(pelvis=[0,0,.975],p1=0,p2=0,hp=0,
-            ankle_l=[0,.12,.08],ankle_r=[0,-.12,.08],
-            knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
-            wrist_l_rel=[.02,.04,-.52],wrist_r_rel=[.02,-.04,-.52],
-            elbow_l=[1,1,0],elbow_r=[1,-1,0],hand_l=[0,0,-1],hand_r=[0,0,-1])
-        if segment==0: # gentle head nod only
-            base['hp']=3*envelope*math.sin(ang)
-        elif segment==1: # shoulder circumduction, returning wrists to neutral at both ends
-            base['wrist_l_rel']=[.02+.05*envelope*math.sin(ang),.04,-.52+.02*envelope*(math.cos(ang)-1)]
-            base['wrist_r_rel']=[.02+.05*envelope*math.sin(ang),-.04,-.52+.02*envelope*(math.cos(ang)-1)]
-        elif segment==2: # small elbow circles from compact bent-arm setup
-            base['wrist_l_rel']=[.02+.04*envelope*math.cos(ang),.04,-.52+.04*envelope*math.sin(ang)]
-            base['wrist_r_rel']=[.02+.04*envelope*math.cos(ang),-.04,-.52+.04*envelope*math.sin(ang)]
-        elif segment==3: # hands circle within a 25-degree cone about the neutral downward direction
-            theta=math.radians(25)*envelope*math.sin(ang)
-            side=math.radians(25)*envelope*math.cos(ang)
-            d=[.35*math.sin(theta),.25*math.sin(side),-1.0]
-            n=math.sqrt(sum(v*v for v in d));d=[v/n for v in d]
-            base['hand_l']=d;base['hand_r']=[d[0],-d[1],d[2]]
-        elif segment in (4,5): # hip/knee circles: the right foot lifts into a smooth, bounded arc and returns
-            radius=.035 if segment==4 else .045
-            base['ankle_r']=[radius*envelope*math.cos(ang),-.12,.08+.25*envelope+.025*envelope*math.sin(ang)]
-            if segment==5:base['knee_r']=[1,0,envelope]
-        else: # ankle circles: lift smoothly, rotate the foot with ankle fixed, then lower it
-            if u<.25:
-                q=u/.25;lift=.5-.5*math.cos(math.pi*q)
-                base['ankle_r']=[.12*lift,-.12,.08+.19*lift]
-            elif u<=.75:
-                base['ankle_r']=[.12,-.12,.27]
-                q=(u-.25)/.5;phase=2*math.pi*q
-                pitch=math.radians(25)*math.sin(phase)
-                side=math.radians(25)*(1-math.cos(phase))*.5
-                base['foot_r']=[math.cos(pitch)*math.cos(side),math.sin(side),math.sin(pitch)]
-            else:
-                q=(u-.75)/.25;lift=.5+.5*math.cos(math.pi*q)
-                base['ankle_r']=[.12*lift,-.12,.08+.19*lift]
-        return base_pose(**base)
-    return dict(seconds=10.0,keys=[(i/140,key(i/140)) for i in range(140)],cam_az=30,cam_el=12,props=[])
+        segment=int(7*t)
+        u=7*t-segment
+        blend=.5-.5*math.cos(math.pi*min(1,u/.15,(1-u)/.15))
+        phase=min(1,max(0,(u-.15)/.7))
+        angle=math.pi*(1-math.cos(2*math.pi*phase))
+        c,s=math.cos(angle)*blend,math.sin(angle)*blend
+        k=base_pose(pelvis=[0,0,.975],p1=0,p2=0,hp=0,head_side_tilt=0,
+            **both(ankle=[0,.12,.08],knee=[1,0,0],foot=[1,0,0],
+                   wrist_rel=[.06,.09,-.535],elbow=[-1,.25,-.3],hand=[0,0,-1],palm=[0,-1,0]))
+        if segment==0:
+            k.update(hp=5*blend+10*c,head_side_tilt=14*s)
+        elif segment==1:
+            for side,sign in [('l',1),('r',-1)]:
+                k['wrist_'+side+'_rel']=[.06+.18*c,sign*(.09+.34*blend),-.535+.33*blend+.165*s]
+        elif segment in (2,3):
+            for side,sign in [('l',1),('r',-1)]:
+                r=.15 if segment==2 else 0
+                k['wrist_'+side+'_rel']=[.06+.24*blend,sign*(.09+.075*blend+r*c),-.535+.275*blend+r*s]
+                k['hand_'+side]=[blend,sign*.5*c if segment==3 else 0,-1+blend+(.5*s if segment==3 else 0)]
+        elif segment==4:
+            k['pelvis']=[.085*c,.09*s,.975-.055*blend]
+        elif segment==5:
+            k['pelvis']=[.04*c,.045*s,.975-.10*blend+.025*c]
+            for side in ('l','r'):
+                k['knee_'+side]=[1,.4*s,0]
+        else:
+            k['pelvis']=[0,.07*blend,.975]
+            k['ankle_r']=[.25*blend,-.12,.08+.18*blend]
+            k['foot_r']=[1,.47*c,.47*s]
+        return k
+    return dict(seconds=28,keys=[(i/672,key(i/672)) for i in range(672)],cam_az=49,cam_el=10,props=[])
+
 
 def deep_squat_hold():
     def key(t):
@@ -252,54 +253,50 @@ def deep_squat_hold():
 
 def hip_raise_pushup():
     def key(t):
-        if t<.15:return _hip_raise_supported(22)
-        if t<.40:
-            s=math.sin(math.pi*(t-.15)/.25)**2
-            return _hip_raise_supported(22-4*s,72-4*(1-s))
-        if t<.88:
-            s=math.sin(math.pi*(t-.40)/.48)**2
-            return _hip_raise_supported(22+26*s)
-        return _hip_raise_supported(22)
+        sag=math.sin(math.pi*(t-.12)/.28)**2 if .12<t<.40 else 0
+        pike=math.sin(math.pi*(t-.40)/.54)**2 if .40<t<.94 else 0
+        return _hip_raise_supported(15-4*sag+31*pike)
     return dict(seconds=5,keys=[(i/160,key(i/160)) for i in range(160)],cam_az=30,cam_el=20,props=[])
 
 
 def leg_swings():
-    # Dense constant-radius front/back swings followed by side-to-side swings.
-    # No balance prop is specified by the contract, so the arms balance freely.
+    # The free leg passes in front of the stance shin on the inward swing.
     def key(t):
-        stage=min(1,int(2*t));u=2*t-stage
-        a=math.radians(35)*math.sin(2*math.pi*u)
-        h=[0,-.09,.945];r=.8695
-        ankle=[h[0]+(r*math.sin(a) if stage==0 else 0),
-               h[1]+(-r*math.sin(a) if stage==1 else 0),h[2]-r*math.cos(a)]
-        return base_pose(pelvis=[0,0,.975],p1=0,p2=0,hp=0,
-            ankle_l=[0,.10,.08],ankle_r=ankle,knee_l=[1,0,0],knee_r=[1,0,0],
-            foot_l=[1,0,0],foot_r=[1,0,0],**_standing_arms())
-    return dict(seconds=6,keys=[(i/144,key(i/144)) for i in range(144)],cam_az=25,cam_el=10,props=[])
+        stage=int(2*t)
+        u=2*t-stage
+        ramp=math.sin(math.pi*min(.5,4*u,4*(1-u)))**2
+        a=math.radians(22+26*u)*math.sin(4*math.pi*u)*ramp
+        forward=.30*math.sin(math.pi*min(.5,6*u,6*(1-u)))**2 if stage else 0
+        r=math.sqrt(.854**2-forward**2)
+        ankle=[forward if stage else r*math.sin(a),
+               -.055-r*math.sin(a) if stage else -.055,.945-r*math.cos(a)]
+        return base_pose(pelvis=[0,.035,.975],p1=0,p2=0,hp=0,
+            ankle_l=[0,.12,.08],ankle_r=ankle,knee_l=[1,0,0],knee_r=[1,0,0],
+            foot_l=[1,0,0],foot_r=[1,0,.45*math.sin(a) if not stage else .1*ramp],
+            wrist_l=[.16,.665,1.40],elbow_l=[-1,1,-1],hand_l=[0,0,1],palm_l=[0,1,0],
+            wrist_r_rel=[.08,-.18,-.48],elbow_r=[-1,-1,0],hand_r=[0,0,-1])
+    wall=dict(kind='box',center=[0,.715,1],size=[1.25,.05,2])
+    return dict(seconds=9,keys=[(i/216,key(i/216)) for i in range(216)],cam_az=49,cam_el=10,props=[wall])
 
-def _hip_raise_supported(a,p1=None):
-    # Both feet and hands stay fixed. Construct the hips from the leg radius,
-    # then solve the trunk direction on the straight-arm support circle.
-    rad=math.radians(a);lr=math.sqrt(.8695**2-.01**2)
-    H=[-.8+lr*math.cos(rad),0,.08+lr*math.sin(rad)]
-    armr=math.sqrt(.568**2-.05**2)
-    if p1 is None:
-        center=H;length=.50
-    else:
-        u=[math.sin(math.radians(p1)),0,math.cos(math.radians(p1))]
-        center=[H[i]+.27*u[i] for i in range(3)];length=.23
-    D=[.55-center[0],.035-center[2]];dist=math.hypot(*D)
-    c=(dist**2+length**2-armr**2)/(2*length*dist)
-    angle=math.degrees(math.atan2(D[0],D[1])-math.acos(max(-1,min(1,c))))
-    if p1 is None:p1=angle
-    p2=angle
-    P=[H[0]+.03*math.sin(math.radians(p1)),0,H[2]+.03*math.cos(math.radians(p1))]
-    return base_pose(pelvis=P,p1=p1,p2=p2,hp=0,
-        ankle_l=[-.8,.10,.08],ankle_r=[-.8,-.10,.08],
-        knee_l=[0,0,-1],knee_r=[1,0,0],foot_l=[-1,0,0],foot_r=[-1,0,0],
-        wrist_l=[.55,.23,.035],wrist_r=[.55,-.23,.035],
-        elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[1,0,0],hand_r=[1,0,0],
-        palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
+
+def _hip_raise_supported(a):
+    # Pivot about fixed toe tips. Lower the heels as the hips fold, then
+    # intersect the straight trunk and arm circles about the hip and palm.
+    phi=math.radians(72*max(0,(a-15)/31))
+    foot=[math.sin(phi),0,-math.cos(phi)]
+    ax=-.67-.20*foot[0]
+    az=.020-.20*foot[2]
+    rad=math.radians(a)
+    leg=math.sqrt(.8695**2-.01**2)
+    x=ax+leg*math.cos(rad)
+    z=az+leg*math.sin(rad)
+    dx,dz=.55-x,.035-z
+    dist=math.hypot(dx,dz)
+    angle=math.atan2(dx,dz)-math.acos((dist**2+.50**2+.05**2-.569**2)/dist)
+    pitch=math.degrees(angle)
+    return base_pose(pelvis=[x+.03*math.sin(angle),0,z+.03*math.cos(angle)],
+        p1=pitch,p2=pitch,hp=0,**both(ankle=[ax,.10,az],knee=[0,0,-1],foot=foot,
+        wrist=[.55,.23,.035],elbow=[-1,.2,0],hand=[1,0,0],palm=[0,0,-1],grip=0))
 
 EXERCISES = {
     "spanish-squat": spanish_squat,
