@@ -318,52 +318,41 @@ def mountain_climber_cross_body(): return _mountain('cross')
 
 
 def _jack(style):
-    def key(t):
-        u=(1-math.cos(2*math.pi*t))/2
-        wide=.10+.10*u
-        z=.08+.10*math.sin(2*math.pi*t)**2
-        p=base_pose(pelvis=[0,0,.975+.03*math.sin(2*math.pi*t)],
-            ankle_l=[0,wide,z],ankle_r=[0,-wide,z],foot_l=[1,0,0],foot_r=[1,0,0],
-            knee_l=[1,0,0],knee_r=[1,0,0])
-        if style=='half':
-            th=math.radians(90*u)
-            p['wrist_l_rel']=[0,.568*math.sin(th),-.568*math.cos(th)]
-            p['wrist_r_rel']=[0,-.568*math.sin(th),-.568*math.cos(th)]
-            p['elbow_l']=[-1,.3,0];p['elbow_r']=[-1,-.3,0]
-        elif style=='overhead':
-            th=math.radians(170*u)
-            p['wrist_l_rel']=[0,.568*math.sin(th),-.568*math.cos(th)]
-            p['wrist_r_rel']=[0,-.568*math.sin(th),-.568*math.cos(th)]
-            p['elbow_l']=[-1,.25,0];p['elbow_r']=[-1,-.25,0]
-        elif style=='seal':
-            phi=math.radians(-16.4+106.4*u)
-            p['wrist_l_rel']=[.568*math.cos(phi),.568*math.sin(phi),0]
-            p['wrist_r_rel']=[.568*math.cos(phi),-.568*math.sin(phi),0]
-            p['elbow_l']=[-1,.3,0];p['elbow_r']=[-1,-.3,0]
+    star = style == 'star'
+    keys = []
+    for i in range(96):
+        t = i/96
+        step = t if star else (t*2) % 1
+        # Together -> wide -> together. Change stance only while airborne.
+        q = max(0, min(1, (step-.20)/.60))
+        flight = 4*q*(1-q)
+        u = flight if star else (.5-.5*math.cos(math.pi*q) if t < .5 else .5+.5*math.cos(math.pi*q))
+        bend = math.sin(math.pi*min(step, 1-step)/.20)**2 if not flight else 0
+        wide = .075+dict(half=.135, overhead=.265, seal=.265, star=.37)[style]*u
+        height = .08+(.24 if star else .095)*flight
+        z = height+.03+math.sqrt(.865**2-(wide-.09)**2)-(.155 if star else .055)*bend
+        if style == 'seal':
+            a = math.radians(-16+106*u)
+            arm = [math.cos(a), math.sin(a), 0]
+            hand = [1, 0, 0] if u == 0 else [math.cos(a), max(0, math.sin(a)), 0]
+            palm = [hand[1], -hand[0], 0]
         else:
-            spread=u
-            p['wrist_l_rel']=[.02+spread*.23,.04+spread*.22,-.02+spread*.20]
-            p['wrist_r_rel']=[.02+spread*.23,-.04-spread*.22,-.02+spread*.20]
-            p['elbow_l']=[-1,.3,0];p['elbow_r']=[-1,-.3,0]
-        return p
-    return dict(seconds=2.6,keys=[(i/48,key(i/48)) for i in range(48)],cam_az=30,cam_el=12,props=[])
+            a = math.radians(dict(half=90, overhead=174, star=135)[style]*u)
+            arm = hand = [0, math.sin(a), -math.cos(a)]
+            palm = [0, -math.cos(a), -math.sin(a)]
+        p = base_pose(pelvis=[-.08*bend, 0, z], p1=12*bend, p2=12*bend,
+                      **both(ankle=[0, wide, height], knee=[1, .18, 0], foot=[1, 0, -.27*flight],
+                             wrist_rel=[.5698*x for x in arm], hand=hand, palm=palm,
+                             elbow=[-1, .2, 0], grip=0))
+        keys.append((t, p))
+    return dict(seconds=1.1 if star else 1.25, keys=keys, cam_az=63 if style == 'seal' else 77,
+                cam_el=10, props=[])
 
 
 def half_jack(): return _jack('half')
 def jumping_jack(): return _jack('overhead')
 def seal_jack(): return _jack('seal')
-def star_jack():
-    def key(t):
-        open_=math.sin(math.pi*t)**2
-        th=math.radians(135*open_)
-        p=base_pose(pelvis=[0,0,.975+.10*open_],p1=4,p2=4,
-            ankle_l=[0,.10+.20*open_,.08+.15*open_],ankle_r=[0,-.10-.20*open_,.08+.15*open_],
-            foot_l=[1,0,0],foot_r=[1,0,0],knee_l=[1,.2,0],knee_r=[1,-.2,0],
-            wrist_l_rel=[0,.568*math.sin(th),-.568*math.cos(th)],
-            wrist_r_rel=[0,-.568*math.sin(th),-.568*math.cos(th)],
-            elbow_l=[-1,.3,0],elbow_r=[-1,-.3,0])
-        return p
-    return dict(seconds=2.7,keys=[(i/48,key(i/48)) for i in range(48)],cam_az=30,cam_el=12,props=[])
+def star_jack(): return _jack('star')
 
 
 def butt_kicks():
