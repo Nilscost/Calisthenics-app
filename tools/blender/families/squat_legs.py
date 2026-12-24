@@ -66,14 +66,19 @@ def squat_uneven():
 
 
 def squat_cossack():
-    def key(pz, py, bent):
-        return base_pose(pelvis=[-0.08 if bent else 0, py, pz], p1=8 if bent else 2, p2=10 if bent else 3,
-                         ankle_r=[0, -0.32 if bent else -0.20, 0.08], ankle_l=[0, 0.77 if bent else 0.20, 0.08],
-                         foot_r=[1, -0.35, 0], foot_l=[1, 0.35, 0.45 if bent else 0],
-                         knee_r=[1, -0.6, 0], knee_l=[1, 0.5, 0], **_arms_forward(0.42))
-    top = key(0.975, 0, False)
-    bottom = key(0.44, -0.12, True)
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=35, cam_el=15, props=[])
+    def pose(q):
+        # Pivot on the far heel without sliding either foot sideways.
+        x, y = -.18*q, -.335*q
+        heel = .076-.023*q
+        z = heel+math.sqrt(.8697**2-x*x-(.44-y)**2)
+        a = math.radians(24*q)
+        return base_pose(pelvis=[x+.03*math.sin(a),y,z+.03*math.cos(a)],
+                         p1=24*q,p2=24*q,hp=-8*q,
+                         ankle_r=[0,-.53,.076], ankle_l=[0,.53,heel],
+                         foot_r=[1,-.65,0], foot_l=[1-.84*q,.35,1.2*q],
+                         knee_r=[1,-.65,0], knee_l=[1,0,0], **_arms_forward(.50))
+    return dict(seconds=4, keys=dense(pose,rep(dict(q=0),dict(q=1)),96),
+                cam_az=66,cam_el=13,props=[])
 
 
 def squat_pistol_negative():
@@ -108,36 +113,39 @@ def squat_pistol_elevated():
     return dict(seconds=4, keys=keys, cam_az=36, cam_el=10, props=[step])
 
 
+def _shrimp(deficit):
+    h = .09 if deficit else 0
+    props = [dict(kind='box', center=[.075,-.15,h/2], size=[.34,.23,h])] if deficit else []
+    def pose(q):
+        # Build the folded leg from the rear knee; cup the heel on both sides.
+        pitch = 3+13*q
+        a = math.radians(pitch)
+        x = -.105*q
+        z = (.944+h)*(1-q)+.487*q
+        rear = math.radians(-8-3*q)
+        kx, kz = x+.44*math.sin(rear), z-.44*math.cos(rear)
+        ky = .03 if deficit else .01
+        ax = x-.19
+        az = kz+math.sqrt(.43**2-(kx-ax)**2)
+        near = (dict(wrist_r_rel=[.51,-.06,-.03], hand_r=[1,0,0]) if deficit else
+                dict(wrist_r=[ax+.059,-.067,az+.058], hand_r=[-.6,1,-.6],
+                     palm_r=[0,0,-1], grip_r=.8, elbow_r=[-1,-.3,0]))
+        return base_pose(pelvis=[x+.03*math.sin(a),ky-.09,z+.03*math.cos(a)],
+                         p1=pitch,p2=pitch,hp=-5,
+                         ankle_r=[0,-.15,.076+h], knee_r=[1,0,0], foot_r=[1,0,0],
+                         ankle_l=[ax,ky,az], knee_l=[kx-x,0,kz-z], foot_l=[-1,0,-.25],
+                         wrist_l=[ax+.059,ky+.067,az+.058], hand_l=[-.6,-1,-.6],
+                         palm_l=[0,0,-1], grip_l=.8, elbow_l=[-1,.3,0], **near)
+    return dict(seconds=4, keys=dense(pose,rep(dict(q=0),dict(q=1)),96),
+                cam_az=20, cam_el=10, props=props)
+
+
 def squat_shrimp_two_hand():
-    def key(pz, px, back_ankle, back_knee, pitch):
-        # Both wrists track the held ankle, with each hand cupping one side of the heel.
-        wr_l = [back_ankle[0], back_ankle[1] + 0.025, back_ankle[2]]
-        wr_r = [back_ankle[0], back_ankle[1] - 0.025, back_ankle[2]]
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch + 2, hp=-5,
-                         ankle_r=[0, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.15, 0],
-                         ankle_l=back_ankle, foot_l=[-0.6, 0, -0.8], knee_l=back_knee,
-                         wrist_l=wr_l, wrist_r=wr_r, hand_l=[0, -1, 0], hand_r=[0, 1, 0],
-                         palm_l=[0, 0, 1], palm_r=[0, 0, 1], grip_l=0.8, grip_r=0.8,
-                         elbow_l=[-1, 0.3, -0.2], elbow_r=[-1, -0.3, -0.2])
-    top = key(0.68, -0.08, [-0.45, 0.0, 0.76], [0, 0, -1], -10)
-    bottom = key(0.51, -0.10, [-0.23, 0.0, 0.45], [0, 0, -1], -10)
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=32, cam_el=14, props=[])
+    return _shrimp(False)
 
 
 def squat_shrimp_deficit():
-    # Compact top under the working foot; the rear knee is kept behind its x footprint.
-    step = dict(kind="box", center=[0, -0.25, 0.10], size=[0.50, 0.42, 0.20])
-    def key(pz, px, knee_l, ankle_l, pitch):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch + 2, hp=-5,
-                         ankle_r=[0, -0.25, 0.28], foot_r=[1, 0, 0], knee_r=[1, -0.15, 0],
-                         ankle_l=ankle_l, foot_l=[-0.6, 0, -0.8], knee_l=knee_l,
-                         wrist_l=[ankle_l[0], ankle_l[1] + 0.02, ankle_l[2]],
-                         wrist_r_rel=[0.42, -0.12, -0.04],
-                         hand_l=[0, -1, 0], hand_r=[1, 0, 0],
-                         grip_l=0.8, palm_l=[0, 0, 1], elbow_l=[-1, 0.3, -0.2])
-    top = key(0.86, 0, [0, 0, -1], [-0.38, 0.12, 0.84], -25)
-    bottom = key(0.50, -0.02, [1, 0, -1], [-0.28, 0.12, 0.30], -42)
-    return dict(seconds=4.0, keys=rep(top, bottom), cam_az=32, cam_el=14, props=[step])
+    return _shrimp(True)
 
 
 def squat_wall_sit():
