@@ -19,31 +19,49 @@ def _ring_props(anchor_z=BAR_Z):
             dict(kind="rod", a=[0, -.25, anchor_z], b=pt("wrist_r"), r=.015)]
 
 
+def _hoops(anchor_z, x=0):
+    return [dict(kind='ring', joint='wrist_'+side, radius=.105, tube=.014,
+                 anchor=[x,sign*.30,anchor_z], color=[.55,.29,.10],
+                 frame_center='ring_center_'+side, frame_normal='ring_plane_'+side+'_up',
+                 frame_radial='ring_radial_'+side+'_up', articulated_contact=True)
+            for side,sign in [('l',1), ('r',-1)]]
+
+
+def _grasp(k, turn):
+    # The bottom tangent rotates with the hand. The wrist stays on the
+    # knuckle side of the wood and the fingers curl underneath it.
+    a = math.radians(75*turn)
+    for side, sign in [('l',1),('r',-1)]:
+        normal = [math.sin(a),-sign*math.cos(a),0]
+        k['hand_'+side] = [0,0,-1]
+        k['palm_'+side] = normal
+        k['grip_'+side] = .95
+        k['ring_plane_'+side+'_up'] = normal
+        k['ring_radial_'+side+'_up'] = [0,0,1]
+        k['ring_center_'+side] = [v+.037*n+d for v,n,d in
+                                  zip(k['wrist_'+side],normal,[0,0,.035])]
+    return k
+
+
 def _support(pz=1.25, rto=False, l_sit=False):
-    # Hip-height handles, shoulders depressed, arms near vertical and locked.
-    z = 1.157
-    legs = _legs() if not l_sit else dict(ankle_l_rel=[.869, .02, .005], ankle_r_rel=[.869, -.02, .005],
-                                           knee_l=[0,0,1], knee_r=[0,0,1], foot_l=[1,0,0], foot_r=[1,0,0])
-    return base_pose(pelvis=[-.04,0,pz],p1=5,p2=5,hp=0,
-        wrist_l=[-.04,.25,z],wrist_r=[-.04,-.25,z],
-        elbow_l=[-.5,.7,1],elbow_r=[-.5,-.7,1],
-        hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1] if not rto else [1,0,0],palm_r=[0,0,-1] if not rto else [1,0,0],
-        grip_l=.9,grip_r=.9,**legs)
+    legs = (_legs() if not l_sit else
+            dict(ankle_l_rel=[.869,.02,0], ankle_r_rel=[.869,-.02,0],
+                 knee_l=[0,0,1], knee_r=[0,0,1]))
+    k = base_pose(pelvis=[-.04,0,pz], p1=5,p2=5,
+                  wrist_l=[-.04,.285,1.164], wrist_r=[-.04,-.285,1.164],
+                  elbow_l=[-1,.3,0], elbow_r=[-1,-.3,0], **legs)
+    return _grasp(k,rto)
 
 
-def ring_support_hold():
-    a=_support(1.25); b=_support(1.252)
-    return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=10,props=_ring_props())
+def _hold(rto=False, l_sit=False):
+    keys = rep(_support(1.25,rto,l_sit),_support(1.252,rto,l_sit))
+    return dict(seconds=3,keys=keys,cam_az=48 if rto else 28,cam_el=10,
+                props=_hoops(2.30,-.04),ring_grip=True)
 
 
-def ring_support_rto():
-    a=_support(1.25,True); b=_support(1.252,True)
-    return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=10,props=_ring_props())
-
-
-def ring_l_sit():
-    a=_support(1.25,l_sit=True); b=_support(1.252,l_sit=True)
-    return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=12,props=_ring_props())
+def ring_support_hold(): return _hold()
+def ring_support_rto(): return _hold(rto=True)
+def ring_l_sit(): return _hold(l_sit=True)
 
 
 def _dip_pose(t, l_sit=False, rto=False):
@@ -155,45 +173,26 @@ def ring_pppu_60():
 
 
 def ring_false_grip_hang():
-    def pose(b):
-        return base_pose(pelvis=[-.04,0,1.18+.002*b],p1=-3,p2=-6,hp=0,
-            wrist_l=[-.045,.25,2.217],wrist_r=[-.045,-.25,2.217],
-            elbow_l=[.2,.7,-.2],elbow_r=[.2,-.7,-.2],hand_l=[0,0,1],hand_r=[0,0,1],
-            palm_l=[0,0,1],palm_r=[0,0,1],grip_l=.95,grip_r=.95,**_legs())
-    return dict(seconds=3,keys=rep(pose(0),pose(1)),cam_az=32,cam_el=10,props=_ring_props())
+    # Reuse the loaded start of the full skill, including grip close-up.
+    spec = ring_muscle_up()
+    start = spec['keys'][0][1]
+    breath = dict(start, hp=start['hp']+1.5)
+    spec.update(seconds=3,keys=rep(start,breath))
+    spec.pop('motion_profile',None)
+    return spec
 
 
-def _mu_pose(stage):
-    # Fixed-height handles; the athlete rises from a hang through a close turnover to support.
-    z=2.21
-    pz=[1.18,1.68,1.95,2.304][stage]
-    px=[-.04,.02,.13,-.04][stage]
-    pitch=[-4,12,25,5][stage]
-    legs=[_legs(),_legs(tuck=.24),_legs(tuck=.30),_legs()][stage]
-    return base_pose(pelvis=[px,0,pz],p1=pitch,p2=pitch,hp=-3,
-        wrist_l=[-.045,.25,z],wrist_r=[-.045,-.25,z],elbow_l=[.2,.7,-.2],elbow_r=[.2,-.7,-.2],
-        hand_l=[0,0,1] if stage<3 else [1,0,0],hand_r=[0,0,1] if stage<3 else [1,0,0],
-        palm_l=[1,0,0] if stage<3 else [0,0,-1],palm_r=[1,0,0] if stage<3 else [0,0,-1],
-        grip_l=.95,grip_r=.95,**legs)
+def ring_muscle_up_negative():
+    # Start at support; stretch the existing controlled return to six seconds.
+    spec = ring_muscle_up()
+    keys = spec['keys']
+    spec['keys'] = [((t-.5)*1.5,k) for t,k in keys if t>=.5] + [
+                    (.75+t*.5,k) for t,k in keys if 0<t<.5]
+    spec.update(seconds=10)
+    spec.pop('motion_profile',None)
+    return spec
 
 
-def _muscle_up(negative=False):
-    # Ring contacts move in lockstep with wrist targets throughout a slow transition.
-    if negative:
-        events=[(0,{'s':3}),(.10,{'s':3}),(.30,{'s':2}),(.46,{'s':1}),(.72,{'s':0}),(.80,{'s':0}),(1,{'s':3})]
-        duration=7
-    else:
-        events=[(0,{'s':0}),(.12,{'s':0}),(.32,{'s':1}),(.48,{'s':2}),(.64,{'s':3}),(.76,{'s':3}),(.90,{'s':2}),(1,{'s':0})]
-        duration=4.5
-    def pose(s):
-        lo=int(math.floor(s)); hi=min(3,lo+1); f=s-lo
-        a=_mu_pose(lo); b=_mu_pose(hi)
-        # Interpolate all numeric fields, with smooth dense timing between phase markers.
-        return {k:(a[k]+(b[k]-a[k])*f if isinstance(a[k],(int,float)) else [x+(y-x)*f for x,y in zip(a[k],b[k])]) for k in a}
-    return dict(seconds=duration,keys=dense(pose,events,64),cam_az=32,cam_el=12,props=_ring_props(3.4))
-
-
-def ring_muscle_up_negative(): return _muscle_up(True)
 def ring_muscle_up():
     from ring_muscleup import specification
     return specification()
