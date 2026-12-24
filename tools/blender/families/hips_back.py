@@ -50,60 +50,103 @@ def _overhead(x, y, z):
 # --- lying face up: bridges ---------------------------------------------------
 
 def bridge_table():
-    # Reverse tabletop: hands on the floor behind the shoulders (fingers toward the feet), arms straight at the top,
-    # belly up, trunk level, knees about 90. Lowers to a lower table.
-    arms = _sides(-0.80, 0.20)
-    legs = _feet(0.44, knee=(1.0, 0.0, 0.0))
-    table = base_pose(pelvis=[0.0, 0, 0.50], p1=-90, p2=-90, **arms, **legs)
-    low = base_pose(pelvis=[0.0, 0, 0.30], p1=-90, p2=-90, **arms, **legs)
-    return dict(seconds=3.0, keys=rep(table, low), cam_az=35, cam_el=20, props=[])
+    # Fixed palms; move the shoulders on a straight-arm arc. The hips
+    # travel forward from the seated position until the shins are upright.
+    def pose(q):
+        a = math.radians(24+66*q)
+        sz = .548-.038*q
+        sx = -.78+math.sqrt(.569**2-(sz-.035)**2-.02**2)
+        return base_pose(pelvis=[sx+.47*math.sin(a), 0, sz-.47*math.cos(a)],
+                         p1=-math.degrees(a), p2=-math.degrees(a), hp=18*q,
+                         **_sides(-.78, .20), **_feet(.47, knee=(0, 0, 1)))
+    return dict(seconds=3.6, keys=dense(pose, rep(dict(q=0), dict(q=1)), 96),
+                cam_az=24, cam_el=12, props=[])
 
 
 def bridge_incline():
-    # Hands on the front edge of a chair seat behind the shoulders. Top: hips pressed up, body arched, arms straight.
-    # Bottom: seated in front of the chair, legs out, arms bent.
-    chair = dict(kind="chair", x=-0.87, seat=0.45)
-    arms = dict(wrist_l=[-0.50, 0.20, 0.47], wrist_r=[-0.50, -0.20, 0.47], palm_l=[0, 0, -1], palm_r=[0, 0, -1],
-                hand_l=[1, 0, 0], hand_r=[1, 0, 0], grip_l=0.0, grip_r=0.0,
-                elbow_l=[0, 1, 0.3], elbow_r=[0, -1, 0.3])
-    legs = _feet(0.50)
-    up = base_pose(pelvis=[0.30, 0, 0.60], p1=-143, p2=-143, hp=40, **arms, **legs)
-    low = base_pose(pelvis=[-0.30, 0, 0.12], p1=0, p2=0, hp=0, **arms, **legs)
-    return dict(seconds=3.0, keys=rep(up, low), cam_az=35, cam_el=15, props=[chair])
+    chair = dict(kind='chair', x=-.68, seat=.45)
+    arms = both(wrist=[-.50, .185, .485], palm=[0, 0, -1], hand=[1, 0, 0],
+                grip=0, elbow=[-1, .32, .34])
+    def pose(q):
+        return base_pose(pelvis=[-.15+.37*q, 0, .12+.76*q],
+                         p1=-12-54*q, p2=-12-78*q, hp=9*q,
+                         **arms, **_feet(.51, knee=(.6, 0, 1)))
+    return dict(seconds=4., keys=dense(pose, rep(dict(q=0), dict(q=1)), 96),
+                cam_az=21, cam_el=12, props=[chair])
 
 
-def bridge_head():
-    # Full bridge resting on the top of the head: hands by the head, feet near the hips, weight on hands and feet.
-    arms = _sides(-0.52, 0.20)
-    legs = _feet(0.60)
-    a = base_pose(pelvis=[0.12, 0, 0.56], p1=-115, p2=-130, hp=-20, **arms, **legs)
-    b = base_pose(pelvis=[0.12, 0, 0.58], p1=-115, p2=-130, hp=-20, **arms, **legs)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=35, cam_el=15, props=[])
+def _wheel(head):
+    hands = _sides(-.55, .22)
+    hands.update(both(elbow=[-1, .36, 1]))
+    feet = _feet(.59 if head else .70, knee=(.4, 0, 1))
+    def pose(q):
+        # Delay neck extension until the shoulders have risen off the mat.
+        return base_pose(pelvis=[.10*q, 0, .127+(.447 if head else .588)*q],
+                         p1=-90-(25 if head else 10)*q, p2=-90-(40 if head else 30)*q,
+                         hp=4*(1-q)-(23 if head else 10)*q*q, **hands, **feet)
+    keys = dense(pose, [(0, dict(q=0)), (.32, dict(q=1)), (.49, dict(q=.995)),
+                        (.68, dict(q=1)), (.97, dict(q=0))], 120)
+    props = [dict(kind='box', center=[-.44, 0, .009], size=[.70, .31, .018])] if head else []
+    return dict(seconds=5, keys=keys, cam_az=22, cam_el=10, props=props)
 
 
-def bridge_back():
-    # Full wheel bridge: hands and feet on the floor, arms and legs straight, hips high, belly up.
-    arms = _sides(-0.55, 0.22)
-    legs = _feet(0.70)
-    a = base_pose(pelvis=[0.10, 0, 0.70], p1=-100, p2=-120, hp=-10, **arms, **legs)
-    b = base_pose(pelvis=[0.10, 0, 0.72], p1=-100, p2=-120, hp=-10, **arms, **legs)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=35, cam_el=15, props=[])
+def bridge_head(): return _wheel(True)
+def bridge_back(): return _wheel(False)
 
 
 def bridge_wall_walkdown():
-    # Standing, back about a foot from a wall, hands on the wall. Hands walk down as the back arches.
-    wall = dict(kind="box", center=[-0.30, 0, 1.2], size=[0.05, 1.6, 2.4])
-
-    def key(pz, px, p1, p2, wz, hands_x):
-        return base_pose(pelvis=[px, 0, pz], p1=p1, p2=p2, hp=-5,
-                         wrist_l=[hands_x, 0.20, wz], wrist_r=[hands_x, -0.20, wz],
-                         palm_l=[-1, 0, 0], palm_r=[-1, 0, 0], hand_l=[0, 0, 1], hand_r=[0, 0, 1],
-                         grip_l=0.0, grip_r=0.0, elbow_l=[0.3, 1, 0], elbow_r=[0.3, -1, 0],
-                         ankle_l=[0.0, 0.10, 0.08], ankle_r=[0.0, -0.10, 0.08],
-                         knee_l=[1, 0, 0], knee_r=[1, 0, 0], foot_l=[1, 0, 0], foot_r=[1, 0, 0])
-    high = key(0.955, 0.0, -3, -8, 1.95, -0.26)
-    low = key(0.85, 0.15, -35, -55, 0.78, -0.26)
-    return dict(seconds=4.0, keys=rep(high, low), cam_az=35, cam_el=12, props=[wall])
+    # Make room for the wheel by stepping out under alternating wall grips.
+    wall = dict(kind='box', center=[-.905, 0, 1.2], size=[.05, 1.55, 2.4])
+    def pose(x, z, lower, upper, hands, feet, floor=0):
+        p = base_pose(pelvis=[x, 0, z], p1=lower, p2=upper, hp=-6 if upper < -94 else 0)
+        for i, (side, sign) in enumerate((('r', -1), ('l', 1))):
+            hx, hz = hands[i]
+            ax, az = feet[i]
+            f = 1 if hz == .035 else floor
+            p['wrist_'+side] = [hx, sign*.22, hz]
+            p['hand_'+side] = [f, 0, (1-f)*(1 if hx > -.8 else -1)]
+            p['palm_'+side] = [f-1, 0, -f]
+            p['elbow_'+side] = [-f, sign*.7, 1]
+            p['grip_'+side] = 0
+            p['ankle_'+side] = [ax, sign*.10, az]
+            p['knee_'+side] = [1, 0, .65]
+        return p
+    feet = [(-.48, .08)]*2
+    hands = [(-.845, 1.85)]*2
+    stages = [pose(-.48, .97, 0, 0, [(-.48, 2.)]*2, feet),
+              pose(-.43, .95, -15, -26, hands, feet)]
+    # Each row moves one hand or one foot; the other three contacts stay put.
+    for x, z, lo, hi, limb, target in [
+            (-.39,.93,-19,-32,0,1.49), (-.35,.90,-23,-37,1,1.39),
+            (-.32,.88,-25,-40,2,-.02), (-.25,.87,-32,-47,3,.06),
+            (-.21,.87,-39,-52,0,1.03), (-.16,.86,-44,-57,1,.92),
+            (-.10,.84,-50,-65,2,.37), (-.05,.82,-56,-73,3,.44),
+            (.00,.80,-63,-84,0,.58), (.002,.79,-68,-89,1,.48),
+            (.05,.76,-76,-96,2,.62), (.07,.73,-84,-104,3,.62),
+            (.08,.70,-90,-113,0,.29), (.06,.68,-96,-119,1,.23),
+            (.09,.65,-101,-125,0,.035), (.09,.65,-101,-125,1,.035)]:
+        if limb < 2:
+            hands[limb] = (-.59 if target == .035 else -.845, target)
+        else:
+            feet[limb-2] = (target, .08)
+        stages.append(pose(x, z, lo, hi, hands, feet))
+    stages.append(pose(0, .12, -90, -90, hands, feet))
+    keys = []
+    for a, b in zip(stages, stages[1:]):
+        keys.append(a)
+        mid = {k: [(x+y)/2 for x,y in zip(v,b[k])] if isinstance(v, list) else (v+b[k])/2
+               for k,v in a.items()}
+        for side in 'lr':
+            if a['ankle_'+side] != b['ankle_'+side]:
+                mid['ankle_'+side][2] += .09
+            if a['wrist_'+side] != b['wrist_'+side]:
+                mid['wrist_'+side][0] += .065
+        if a is stages[0]:
+            mid.update(both(hand=[0, 1, 0]))
+        keys.append(mid)
+    cycle = keys+[stages[-1]]+keys[:0:-1]
+    return dict(seconds=23., keys=[(i/len(cycle), p) for i,p in enumerate(cycle)],
+                cam_az=18, cam_el=10, props=[wall])
 
 
 # --- lying face down: superman, arch, reverse hyperextension ------------------
@@ -152,18 +195,16 @@ def arch_rocks():
 
 
 def reverse_hyperextension():
-    # Face down on a bench, hips at the edge, legs hanging; the glutes lift the legs to body height.
-    bench = dict(kind="box", center=[0.48, 0.0, 0.40], size=[0.90, 0.50, 0.80])
-    arms = dict(wrist_l=[0.60, 0.22, 0.835], wrist_r=[0.60, -0.22, 0.835], palm_l=[0, 0, -1], palm_r=[0, 0, -1],
-                hand_l=[1, 0, 0], hand_r=[1, 0, 0], grip_l=0.0, grip_r=0.0,
-                elbow_l=[0, 1, 0.3], elbow_r=[0, -1, 0.3])
-    hang = base_pose(pelvis=[0.05, 0, 0.91], p1=90, p2=90, **arms,
-                     ankle_l_rel=[-0.10, 0.01, -0.80], ankle_r_rel=[-0.10, -0.01, -0.80],
-                     knee_l=[1, 0, 0], knee_r=[1, 0, 0], foot_l=[1, 0, 0], foot_r=[1, 0, 0])
-    lifted = base_pose(pelvis=[0.05, 0, 0.91], p1=90, p2=90, **arms,
-                       ankle_l_rel=[-0.86, 0.01, -0.03], ankle_r_rel=[-0.86, -0.01, -0.03],
-                       knee_l=[0, 0, 1], knee_r=[0, 0, 1], foot_l=[-1, 0, 0], foot_r=[-1, 0, 0])
-    return dict(seconds=3.0, keys=rep(hang, lifted), cam_az=35, cam_el=20, props=[bench])
+    bench = dict(kind='box', center=[.48, 0, .475], size=[.90, .50, .95])
+    def pose(q):
+        a = math.radians(75*(1-q))
+        return base_pose(pelvis=[-.04, 0, 1.065], p1=90, p2=90,
+                         **both(wrist=[.66, .28, .97], palm=[0, -1, 0], hand=[1, 0, 0],
+                                grip=.8, elbow=[-1, .65, .32], knee=[math.sin(a), 0, -math.cos(a)],
+                                ankle_rel=[-.8698*math.cos(a), 0, -.8698*math.sin(a)],
+                                foot=[-math.cos(a), 0, -math.sin(a)]))
+    return dict(seconds=3.6, keys=dense(pose, rep(dict(q=0), dict(q=1)), 96),
+                cam_az=-14, cam_el=12, props=[bench])
 
 
 # --- hinges: deadlift, swing, RDL ---------------------------------------------
@@ -250,19 +291,22 @@ def rdl_bodyweight():
 def jefferson_curl():
     # Unloaded standing roll-down: the head tucks first, then the trunk folds, knees stay soft.
     def key(p1, p2, hp):
-        return base_pose(pelvis=[0.0, 0.0, 0.955], p1=p1, p2=p2, hp=hp,
+        a = math.radians(p1)
+        x = -.14*math.sin(a)
+        z = .08+math.sqrt(.852**2-x**2)
+        return base_pose(pelvis=[x+.03*math.sin(a), 0, z+.03*math.cos(a)], p1=p1, p2=p2, hp=hp,
                          wrist_l_rel=[0.02, 0.10, -0.56], wrist_r_rel=[0.02, -0.10, -0.56],
                          elbow_l=[-1, 0.4, 0], elbow_r=[-1, -0.4, 0],
                          palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=0.0, grip_r=0.0,
                          ankle_l=[0.0, 0.10, 0.08], ankle_r=[0.0, -0.10, 0.08],
                          knee_l=[1, 0, 0.3], knee_r=[1, 0, 0.3], foot_l=[1, 0, 0], foot_r=[1, 0, 0])
     upright = key(0, 0, 0)
-    chin_tuck = key(0, 8, -25)
-    roll = key(30, 45, -20)
-    bottom = key(70, 145, 30)
-    return dict(seconds=4.0, keys=[(0.0, upright), (0.12, chin_tuck), (0.38, roll),
-                                   (0.58, bottom), (0.66, bottom), (0.88, roll)],
-                cam_az=35, cam_el=12, props=[])
+    chin_tuck = key(0, 8, 22)
+    roll = key(37, 63, 24)
+    bottom = key(81, 137, 22)
+    return dict(seconds=6., keys=[(0, upright), (.09, chin_tuck), (.27, roll),
+                                 (.46, bottom), (.54, bottom), (.73, roll), (.91, chin_tuck)],
+                interpolation='continuous', cam_az=18, cam_el=10, props=[])
 
 
 def kettlebell_single_leg_rdl():

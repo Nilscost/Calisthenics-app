@@ -103,13 +103,17 @@ def hanging_knee_raise():
 
 
 def hanging_knee_raise_twisting():
-    hang=_hang_pose()
-    right=_hang_pose(1.30,-.05,-15,-20,([.15,-.22,.93],[.15,-.08,.93]),
-                     ((1,0,-1),(1,0,-1)),yaw=-12)
-    left=_hang_pose(1.30,-.05,-15,-20,([.15,.08,.93],[.15,.22,.93]),
-                    ((1,0,-1),(1,0,-1)),yaw=12)
-    return dict(seconds=4.4,keys=[(0,hang),(.12,hang),(.30,right),(.43,left),(.56,right),(.70,left),(.86,hang),(.98,hang)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    def raise_to(q, side):
+        y = side*.22*q
+        legs = ([.02+.16*q, .09+y, .31+.70*q], [.02+.16*q, -.09+y, .31+.70*q])
+        pole = (1, side*.65*q, .6*q)
+        return _hang_pose(1.205+.05*q, -.04, -3-11*q, -6-5*q, legs, (pole, pole),
+                          feet=((.38, 0, -1),)*2, yaw=side*16*q)
+    keys = []
+    for i in range(144):
+        t = i/144
+        keys.append((t, raise_to(math.sin(2*math.pi*t)**2, -1 if t < .5 else 1)))
+    return dict(seconds=6., keys=keys, cam_az=66, cam_el=11, props=[_bar()])
 
 
 def hanging_leg_raise_bent():
@@ -400,30 +404,51 @@ def _flag_keys(lengths=(.866,.866), bottom_angle=260, seconds=4.0, negative=Fals
     return dict(seconds=seconds,keys=keys,cam_az=35,cam_el=15,props=[_bench()])
 
 
+def _flag_support():
+    # A fixed head-end handle, with uprights outside the elbow path.
+    return [_bench(), dict(kind='rod', a=[-.92, -.39, .52], b=[-.92, .39, .52], r=.018)] + [
+        dict(kind='rod', a=[-.92, y, .02], b=[-.92, y, .52], r=.035) for y in (-.39, .39)]
+
+
+def _supported_flag(lengths, bottom=258, seconds=4.6):
+    def pose(angle):
+        p = _dragon_pose(angle, lengths)
+        a = math.radians(angle)
+        for side in 'lr':
+            p['knee_'+side] = [math.cos(a), 0, -math.sin(a)]
+        lift = _negative_bench_lift(p)
+        for name in ('pelvis', 'ankle_l', 'ankle_r'):
+            p[name][2] += lift
+        return p
+    keys = dense(pose, [(0, dict(angle=180)), (.06, dict(angle=180)),
+                        (.52, dict(angle=bottom)), (.58, dict(angle=bottom))], 108)
+    return dict(seconds=seconds, keys=keys, cam_az=24, cam_el=12, props=_flag_support())
+
+
 def dragon_flag_candlestick():
-    a=_dragon_pose(180,(.869,.869),.55)
-    b=_dragon_pose(179,(.869,.869),.55)
-    return dict(seconds=3.0,keys=[(0,a),(.45,b),(.92,a)],cam_az=35,cam_el=15,props=[_bench()])
+    return _supported_flag((.869, .869), 182, 3.)
 
 
 def dragon_flag_tuck():
-    return _flag_keys((.43,.43),bottom_angle=258,seconds=4.6)
+    return _supported_flag((.43, .43))
 
 
 def dragon_flag_adv_tuck():
-    return _flag_keys((.615,.615),bottom_angle=258,seconds=4.6)
+    return _supported_flag((.615, .615))
 
 
 def dragon_flag_one_leg():
-    return _flag_keys((.866,.43),bottom_angle=260,seconds=4.6)
+    return _supported_flag((.43, .869), 260)
 
 
 def dragon_flag_negative():
-    return _flag_keys((.869,.869),bottom_angle=260,seconds=7.0,negative=True)
+    spec = _flag_keys((.869,.869), bottom_angle=260, seconds=8.333, negative=True)
+    spec['props'] = _flag_support()
+    return spec
 
 
 def dragon_flag():
-    return _flag_keys((.869,.869),bottom_angle=260,seconds=5.0)
+    return _supported_flag((.869, .869), 260, 5.)
 
 
 EXERCISES={
