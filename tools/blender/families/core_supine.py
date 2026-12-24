@@ -120,31 +120,27 @@ def v_up_straddle():
     return _vup('straddle')
 
 
-def _floor_wiper(bent=True, side=0):
-    pz=.11
-    arms=dict(wrist_l=[-.48,.68,.035],wrist_r=[-.48,-.68,.035],
-              elbow_l=[-1,1,-.2],elbow_r=[-1,-1,-.2],hand_l=[1,0,0],hand_r=[1,0,0],
-              palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    if bent:
-        length=.61
-        angle=math.radians(side*50)
-    else:
-        length=.868
-        angle=math.radians(side*45)
-    dy=length*math.sin(angle); dz=length*math.cos(angle)
-    rel=(0,dy,dz)
-    if bent: knees=(0,1,0)
-    else: knees=(0,1,0)
-    return _lie(pz,**arms,**_legs(rel,knee_l=knees,knee_r=knees))
+def _floor_wiper(bent, side):
+    # The pelvis rolls under stationary shoulders. Keep shins parallel to X.
+    angle = math.radians(52 * side)
+    c, s = math.cos(angle), math.sin(angle)
+    h = .44 if bent else .869
+    k = _lie(.147, -97, -92, roll=52*side, thoracic_twist=-52*side,
+             wrist_l=[-.48,.74,.035], wrist_r=[-.48,-.74,.035],
+             elbow_l=[-1,0,0], elbow_r=[-1,0,0],
+             hand_l=[0,1,0], hand_r=[0,-1,0])
+    for name, sign in [('l',1), ('r',-1)]:
+        dy = -.036*sign
+        del k['ankle_'+name]
+        k['ankle_'+name+'_rel'] = [.43 if bent else 0, h*s+dy*c, h*c-dy*s]
+        k['knee_'+name] = [-1,s,c]
+        k['foot_'+name] = [1,0,0] if bent else [0,s,c]
+    return k
 
 
 def _wiper(bent):
-    keys=[(0,_floor_wiper(bent,0)),(.12,_floor_wiper(bent,0))]
-    keys+=_series(lambda s:_floor_wiper(bent,-s*1),.12,.35,12)
-    keys+=_series(lambda s:_floor_wiper(bent,-1+2*s),.35,.62,14)
-    keys+=_series(lambda s:_floor_wiper(bent,1-2*s),.62,.89,14)
-    keys += [(.98,_floor_wiper(bent,0))]
-    return dict(seconds=4.0,keys=keys,cam_az=32,cam_el=22,props=[])
+    keys = [(j/144, _floor_wiper(bent, math.sin(math.tau*j/144))) for j in range(144)]
+    return dict(seconds=6, keys=keys, cam_az=58, cam_el=24, props=[])
 
 
 def windshield_wiper_bent_knee(): return _wiper(True)
@@ -152,16 +148,17 @@ def windshield_wiper_floor(): return _wiper(False)
 
 
 def curl_up_mcgill():
-    arms=dict(wrist_l=[.05,.08,.035],wrist_r=[.05,-.08,.035],
-              elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[1,0,0],hand_r=[1,0,0],
-              palm_l=[0,0,1],palm_r=[0,0,1],grip_l=0,grip_r=0)
-    def pose(lift, left_bent=True):
-        bent=(.02,0,.61); straight=(.868,0,.02)
-        legs=(bent,straight) if left_bent else (straight,bent)
-        return _lie(.11,-90,-90+5*lift,0,**arms,
-                    **_legs(*legs,knee_l=(0,1,0),knee_r=(0,1,0)))
-    a=pose(0,True); b=pose(1,True); c=pose(0,False); d=pose(1,False)
-    return dict(seconds=4.0,keys=[(0,a),(.12,a),(.22,b),(.38,b),(.48,a),(.52,c),(.62,c),(.72,d),(.88,d),(.96,c),(.98,a)],cam_az=32,cam_el=18,props=[])
+    def pose(lift, switch):
+        return _lie(.11, -90, -90+6*lift, 0,
+                    wrist_l=[-.14,.145,.035], wrist_r=[-.14,-.145,.035],
+                    elbow_l=[0,1,0], elbow_r=[0,-1,0],
+                    hand_l=[1,-1,0], hand_r=[1,1,0],
+                    palm_l=[0,0,1], palm_r=[0,0,1],
+                    ankle_l=[.44+.458*switch,.09,.08], ankle_r=[.898-.458*switch,-.09,.08],
+                    knee_l=[0,0,1], knee_r=[0,0,1])
+    keys = [(t/16, pose(l,s)) for t,l,s in [(0,0,0),(.7,1,0),(6,1,0),(6.7,0,0),
+            (8,0,1),(8.7,1,1),(14,1,1),(14.7,0,1)]]
+    return dict(seconds=16, keys=keys, cam_az=18, cam_el=13, props=[])
 
 
 def crunch():
