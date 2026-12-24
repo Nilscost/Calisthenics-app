@@ -116,16 +116,23 @@ def double_leg_stretch():
         c=[(j['knee_r'][i]+j['knee_l'][i])*.5 for i in range(3)];grip=_pm_grip(dict(k),c)
         for side,sg in [('r',-1),('l',1)]:
             sh=j['shoulder_'+side]
-            if t<=.53:d=[-.94,0,.342]
+            if t<=.53:
+                a=math.radians(25+135*q)
+                d=[math.cos(a),0,math.sin(a)]
             else:
-                a=math.pi*min(1,(t-.53)/.32);d=[-math.cos(a),sg*math.sin(a),.15];n=math.sqrt(sum(v*v for v in d));d=[v/n for v in d]
+                a=math.pi*(1-q)
+                d=[-.94*math.cos(a),sg*.94*math.sin(a),.342]
+            # Finish the reach early, then circle at full arm length.
+            w=min(1,3*q)
+            w=w*w*(3-2*w)
             far=[sh[i]+.568*d[i] for i in range(3)]
-            k['wrist_'+side]=[grip['wrist_'+side][i]*(1-q)+far[i]*q for i in range(3)]
-            # Direction follows the same hemisphere during the reach/circle.
-            v=[grip['hand_'+side][i]*(1-q)+d[i]*q for i in range(3)]
-            if sum(x*x for x in v)<.01:v=[0,0,1]
-            k['hand_'+side]=v;k['elbow_'+side]=[0,sg,0];k['palm_'+side]=[0,0,-1]
+            for field,end in [('wrist_',far),('hand_',d)]:
+                k[field+side]=[v*(1-w)+e*w for v,e in zip(grip[field+side],end)]
+            k['elbow_'+side]=[0,sg,0]
+            k['palm_'+side]=[d[2],0,-d[0]]
+            k['grip_'+side]=.7*(1-w)
         return k
+
     return dict(seconds=5,keys=_dense(k,160),cam_az=26,cam_el=24,props=MAT)
 
 def scissors():
@@ -136,7 +143,8 @@ def scissors():
         elif t<.68:q=1
         elif t<.82:q=1-smooth((t-.68)/.14)
         else:q=0
-        pulse=3*math.sin(10*math.pi*t)**2 if t<.18 or .32<t<.68 or t>.82 else 0
+        u=(t+.18)%.5
+        pulse=5*math.sin(2*math.pi*u/.36)**2 if u<.36 else 0
         ar=math.radians(95*(1-q)+20*q+pulse*(1-q));al=math.radians(20*(1-q)+95*q+pulse*q)
         feet=[[.03+.8695*math.cos(a),sg*.09,.11+.8695*math.sin(a)] for sg,a in [(-1,ar),(1,al)]]
         k=_lying(feet,p2=-60,hp=0,knees=[[1,0,0],[1,0,0]],feetdir=[[math.cos(ar),0,math.sin(ar)],[math.cos(al),0,math.sin(al)]])
@@ -152,7 +160,7 @@ def spine_stretch_forward():
         s=(1-math.cos(2*math.pi*t))/2;p1=12*s;p2=48*s
         P=[.03*math.sin(math.radians(p1)),0,.11]
         k=_key(P,p1,p2,[[.831,-.34,.08],[.831,.34,.08]],hp=15*s,knees=[[0,0,1],[0,0,1]],feetdir=[[0,0,1],[0,0,1]])
-        j=solve(k,{});a=math.radians(-8-34*s)
+        j=solve(k,{});a=math.radians(-3-10*s)
         for side,sg in [('r',-1),('l',1)]:
             sh=j['shoulder_'+side];k['wrist_'+side]=[sh[0]+.568*math.cos(a),sh[1],sh[2]+.568*math.sin(a)]
             k['elbow_'+side]=[0,sg,0];k['hand_'+side]=[math.cos(a),0,math.sin(a)]
