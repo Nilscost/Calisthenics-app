@@ -5,13 +5,13 @@ from poses import base_pose, trunk_frame, sample, solve
 
 
 def _stand(pelvis, ar, al, kr=(1, 0, 0), kl=(1, 0, 0), p1=8, p2=10,
-           wr=(0.2, -0.45, 0.0), wl=(0.2, 0.45, 0.0), yaw=0):
+           wr=(.25,-.07,-.21), wl=(.25,.07,-.21), yaw=0):
     """A low athletic stance. Foot targets are explicit so each step can lift."""
     return base_pose(pelvis=pelvis, p1=p1, p2=p2, yaw=yaw, hp=-5,
                      ankle_r=ar, ankle_l=al, foot_r=[1, 0, 0], foot_l=[1, 0, 0],
                      knee_r=kr, knee_l=kl,
                      wrist_r_rel=wr, wrist_l_rel=wl,
-                     elbow_r=[-1, 0, -0.2], elbow_l=[-1, 0, -0.2],
+                     elbow_r=[-1, -.25, -1], elbow_l=[-1, .25, -1],
                      hand_r=[1, 0, 0], hand_l=[1, 0, 0])
 
 
@@ -23,7 +23,7 @@ def lateral_shuffle():
       (.36,k(-.25,-.40,-.20,.08,.22)),(.46,k(-.30,-.40,-.20)),
       (.60,k(-.20,-.40,.10,.08,.22)),(.72,k(-.15,-.40,.10)),
       (.84,k(-.05,-.10,.10,.22,.08)),(.96,a)]
-    return dict(seconds=3.5,keys=keys,cam_az=0,cam_el=12,props=[])
+    return dict(seconds=2.4,keys=keys,cam_az=78,cam_el=12,props=[])
 
 
 def carioca():
@@ -150,10 +150,10 @@ def bear_crawl():
 def crab_walk():
     # Reverse tabletop: hands under the shoulders, feet ahead of the hips.
     def k(px, wr, wl, ar, al):
-        return base_pose(pelvis=[px, 0, .50], p1=-85, p2=-85, hp=0,
+        return base_pose(pelvis=[px, 0, .545], p1=-85, p2=-85, hp=0,
                          ankle_r=ar, ankle_l=al, foot_r=[1, 0, 0], foot_l=[1, 0, 0],
                          knee_r=[1, 0, 0], knee_l=[1, 0, 0], wrist_r=wr, wrist_l=wl,
-                         elbow_r=[0, 0, -1], elbow_l=[0, 0, -1], hand_r=[1, 0, 0], hand_l=[1, 0, 0],
+                         elbow_r=[-1, -.2, 0], elbow_l=[-1, .2, 0], hand_r=[-1, -.5, 0], hand_l=[-1, .5, 0],
                          palm_r=[0, 0, -1], palm_l=[0, 0, -1])
     a = k(0, [-.50, -.20, .035], [-.50, .20, .035], [.40, -.1, .08], [.40, .1, .08])
     # Opposite hand/foot pairs take lifted short steps; stance targets remain fixed.

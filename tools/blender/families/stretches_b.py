@@ -121,20 +121,23 @@ def sleeper():
 
 
 def supine_twist():
-    arms = dict(wrist_l=[-0.47, 0.73, FLOOR_WRIST_Z], wrist_r=[-0.47, -0.73, FLOOR_WRIST_Z],
+    arms = dict(wrist_l=[-0.47, 0.742, FLOOR_WRIST_Z], wrist_r=[-0.47, -0.742, FLOOR_WRIST_Z],
                 hand_l=[0, 1, 0], hand_r=[0, -1, 0], palm_l=[0, 0, -1], palm_r=[0, 0, -1],
                 elbow_l=[0, 0, 1], elbow_r=[0, 0, 1], grip_l=0.0, grip_r=0.0)
 
-    def key(ankle_r, knee_r):
-        return base_pose(pelvis=[0.0, 0.0, 0.11], p1=-90, p2=-90, hp=0,
-                         ankle_l=[0.90, 0.10, 0.08], foot_l=[1, 0, 0], knee_l=[0, 0, 1],
-                         ankle_r=ankle_r, foot_r=[1, 0, 0], knee_r=knee_r, **arms)
-    a = key([0.90, -0.10, 0.08], [0, 0, 1])
-    b = key([-0.40, 0.34, 0.08], [1, 1, 0])
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=20, cam_el=25, props=[])
+    def key(ankle, pole, turn=0):
+        return base_pose(pelvis=[0,0,.11],p1=-90,p2=-90,roll=turn,thoracic_twist=-turn,
+            ankle_l=[.897,.10,.08],foot_l=[1,0,0],knee_l=[0,0,1],
+            ankle_r=ankle,foot_r=[1,0,0],knee_r=pole,**arms)
+    start = key([.899,-.10,.08],[0,0,1])
+    bend = key([.39,-.10,.30],[0,0,1])
+    cross = key([.42,.22,.315],[0,1,1],24)
+    rest = key([.49,.365,.065],[0,1,-.22],36)
+    keys = [(0,start),(.15,bend),(.27,cross),(.38,rest),(.62,rest),(.73,cross),(.85,bend)]
+    return dict(seconds=5.0,keys=keys,cam_az=30,cam_el=48,props=[])
 
 
-# --- 9. all fours, thread the right arm under and then open toward the ceiling -------------------------------
+
 def thoracic_rotation():
     # Hand-on-occiput quadruped rotation, matching the app's elbow-led cue.
     def key(t):
@@ -157,15 +160,16 @@ def thoracic_rotation():
 
 # --- 10. standing, right palm flat on a wall beside the body, fingers back; the body turns away -------------
 def wrist_biceps():
-    wall = dict(kind="box", center=[0.0, -0.77, 1.2], size=[1.6, 0.05, 2.4])
+    wall = dict(kind="box", center=[0.0, -0.80, 1.2], size=[1.6, 0.05, 2.4])
 
     def key(yaw):
         return base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=0, hp=0, yaw=yaw,
-                         wrist_r=[0.0, -0.745, 1.42], hand_r=[-1, 0, 0], palm_r=[0, -1, 0], grip_r=0.0,
+                         wrist_r=[0.0, -0.743, 1.445], hand_r=[-1, 0, 0], palm_r=[0, -1, 0], grip_r=0.0,
                          elbow_r=[1, 0, 0], wrist_l_rel=[0.02, 0.04, -0.565])
     a = key(0)
-    b = key(15)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=75, cam_el=10, props=[wall])
+    b = key(12)
+    return dict(seconds=4.0, keys=rep(a, b), cam_az=131, cam_el=26, props=[wall],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 # --- 11. all fours, backs of the hands on the floor, fingers toward the knees; hips rock back ----------------
