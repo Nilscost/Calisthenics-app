@@ -210,44 +210,42 @@ def handstand_free():
     return dict(seconds=3,keys=[(0,a),(.45,b),(.55,b),(.95,c)],cam_az=30,cam_el=18,props=MAT)
 
 
+def _wide_press(wall):
+    # Rotate straight legs out in the frontal plane. The shoulders move first;
+    # the feet stay put until the lean has loaded the hands.
+    surface=0 if wall else .28
+    props=([dict(kind='box',center=[.335,0,1.16],size=[.05,1.05,2.32])] if wall else
+           [dict(kind='box',center=[.32,0,.14],size=[.50,1.85,.28])])
+    def key(q):
+        tilt=math.radians((52 if wall else 36)*(1-q))
+        dx=(.31 if wall else .24)*(1-q)
+        px=.47*math.sin(tilt)-dx
+        pz=.035+math.sqrt(.569**2-dx**2)+.47*math.cos(tilt)
+        hx=px+.03*math.sin(tilt)
+        hz=pz+.03*math.cos(tilt)
+        ax=.222 if wall else .31*(1-q)
+        radius=math.sqrt(.8696**2-(ax-hx)**2)
+        start=math.radians(52 if wall else 36)
+        h0=.035+math.sqrt(.569**2-(.31 if wall else .24)**2)+.50*math.cos(start)
+        x0=.50*math.sin(start)-(.31 if wall else .24)
+        radius0=math.sqrt(.8696**2-((.222 if wall else .31)-x0)**2)
+        angle=math.acos((surface+.08-h0)/radius0)*(1-q)-.042*q
+        y=.09+radius*math.sin(angle)
+        z=hz+radius*math.cos(angle)
+        return base_pose(pelvis=[px,0,pz],p1=180+math.degrees(tilt),p2=180+math.degrees(tilt),
+            **both(ankle=[ax,y,z],foot=[-1,0,.7*q],knee=[-1,0,0]),
+            **_arms(0,.18,hand=(-1,0,0)))
+    path=[(0,1),(.07,1),(.62,0),(.70,0),(.98,1)] if wall else [(0,0),(.06,0),(.45,1),(.54,1),(.95,0)]
+    return dict(seconds=8 if wall else 6,keys=dense(key,[(t,dict(q=q)) for t,q in path],240),
+                interpolation='continuous',cam_az=-49,cam_el=10,props=props)
+
+
 def handstand_press_wall_negative():
-    wall=[dict(kind="box",center=[-.85,0,1.2],size=[.05,1.6,2.4])]
-    def k(t):
-        p=180-112*t; r=math.radians(p); ux=math.sin(r); uz=math.cos(r)
-        wx=-.22; wz=.035; dz=.565
-        px=wx-.47*ux; pz=wz+dz-.47*uz
-        ax=px-.90*ux; az=pz-.90*uz
-        return base_pose(pelvis=[px,0,pz],p1=p,p2=p,hp=0,
-          ankle_l=[ax,.15,az],ankle_r=[ax,-.15,az],knee_l=[0,1,0],knee_r=[0,-1,0],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[wx,.18,wz],wrist_r=[wx,-.18,wz],elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[-1,0,0],hand_r=[-1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    keys=[(i/48,k(i/48)) for i in range(48)]
-    return dict(seconds=4,keys=keys,cam_az=30,cam_el=18,props=wall)
+    return _wide_press(True)
 
 
 def handstand_press_elevated():
-    box=[dict(kind="box",center=[-1.30,0,.22],size=[.80,.9,.44])]
-    wrist_x=-.25
-    def k(t):
-        p2=180
-        spread=.30*(1-t)+.005*t
-        leg_xz=math.sqrt(.899*.899-spread*spread)
-        dz=.53+.035*t; reach=.565
-        # Keep the elbows nearly straight while the shoulders lead the press.
-        p0=math.degrees(math.acos(max(-1,min(1,(.565-.52+.23)/(math.sqrt(.899*.899-.30*.30)+.24)))))
-        p1=p0+(180-p0)*t
-        dx=math.sqrt(max(reach*reach-dz*dz,0))
-        shoulder=[wrist_x+dx,0,.035+dz]
-        u1=[math.sin(math.radians(p1)),0,math.cos(math.radians(p1))]
-        u2=[0,0,-1]
-        pelvis=[shoulder[0]-.24*u1[0]-.23*u2[0],0,shoulder[2]-.24*u1[2]-.23*u2[2]]
-        ax=pelvis[0]-leg_xz*u1[0] # straight legs, with lateral straddle included in reach
-        az=pelvis[2]-leg_xz*u1[2]
-        return base_pose(pelvis=pelvis,p1=p1,p2=p2,hp=0,
-          ankle_l=[ax, .09+spread, az],ankle_r=[ax,-.09-spread,az],
-          knee_l=[0,0,1],knee_r=[0,0,1],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[wrist_x,.18,.035],wrist_r=[wrist_x,-.18,.035],elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    keys=[(i/48,k(i/48)) for i in range(49)]
-    return dict(seconds=4,keys=keys,cam_az=30,cam_el=18,props=box)
+    return _wide_press(False)
 
 
 def handstand_press_straddle():
@@ -289,48 +287,69 @@ def handstand_press_straddle():
 
 
 def handstand_press_bent_arm():
-    def k(t):
-        pz=.43+.64*t; pitch=90+90*t; px=-.40+.20*t
-        return base_pose(pelvis=[px,0,pz],p1=pitch,p2=pitch,hp=0,
-          ankle_l_rel=[-.22,.10,-.38*(1-t)+.87*t],ankle_r_rel=[-.22,-.10,-.38*(1-t)+.87*t],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],**_arms(-.20,.18,.035,(1,0,0)))
-    keys=[(i/32,k(i/32)) for i in range(32)]
-    return dict(seconds=4,keys=keys,cam_az=30,cam_el=18,props=[])
+    def key(q):
+        tilt=math.radians(54*(1-q))
+        sx=-.22*(1-q)
+        sz=.305+.299*q
+        px=sx+.47*math.sin(tilt)
+        pz=sz+.47*math.cos(tilt)
+        extend=q*q
+        return base_pose(pelvis=[px,0,pz],p1=180+math.degrees(tilt),p2=180+math.degrees(tilt),
+            **both(ankle_rel=[.23*(1-q),.115-.15*q,-.20+1.068*extend],
+                   knee=[-1,.52*(1-q),-.8*(1-q)],foot=[-1,0,q]),
+            **_arms(0,.20,elbow=(1,.4,.6),hand=(-1,0,0)))
+    return dict(seconds=5,keys=dense(key,rep(dict(q=0),dict(q=1)),144),
+                interpolation='continuous',cam_az=-25,cam_el=12,props=[])
 
 
-def _headstand(pz=.94,pitch=180,ankle_rel=None,wrists=None,elbows=(1,.5,0)):
-    if ankle_rel is None: ankle_rel=[[0,.06,.35],[0,-.06,.35]]
-    if wrists is None: wrists=[[-.36,.23,.035],[-.36,-.23,.035]]
-    return base_pose(pelvis=[-.28,0,pz-.19],p1=pitch,p2=pitch,hp=0,
-      ankle_l_rel=list(ankle_rel[0]),ankle_r_rel=list(ankle_rel[1]),knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
-      wrist_l=list(wrists[0]),wrist_r=list(wrists[1]),elbow_l=list(elbows),elbow_r=[elbows[0],-elbows[1],elbows[2]],hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
+def _head_balance(kind):
+    # Keep the crown fixed while folding the lower spine and hips. Build
+    # the knee explicitly so it rests just above the tripod elbow in tuck.
+    props=[dict(kind='box',center=[-.08,0,.003],size=[.96,.88,.006])]
+    if kind=='wall':
+        props.append(dict(kind='box',center=[.255,0,1.09],size=[.05,.85,2.18]))
+    def key(q):
+        tuck=1-q
+        a=math.radians(36*tuck)
+        px=-.24*math.sin(a)
+        pz=.58+.24*math.cos(a)
+        hip=[px-.03*math.sin(a),.09,pz+.03*math.cos(a)]
+        thigh=math.radians(158*tuck)
+        shin=math.radians(-15*tuck+32*math.sin(math.pi*q))
+        dy=.135*tuck-.018*q
+        length=math.sqrt(.44**2-dy**2)
+        delta=[-length*math.sin(thigh),dy,length*math.cos(thigh)]
+        ankle=[hip[0]+delta[0]+math.sqrt(.43**2-(.07*tuck+.018*q)**2)*math.sin(shin),hip[1]+dy-.07*tuck-.018*q,
+               hip[2]+delta[2]+math.sqrt(.43**2-(.07*tuck+.018*q)**2)*math.cos(shin)]
+        if kind=='wall':
+            ankle=[.15,.055,.85+math.sqrt(.8696**2-(.15-hip[0])**2-.035**2)]
+            delta=[-1,0,0]
+        if kind=='forearm':
+            arms=_arms(.14,.052,.054,(-.07,.05,-.294),(.3,-1,0),(-1,-.3,0))
+        else:
+            arms=_arms(-.295,.224,.041,(-.295,.044,-.045),(-1,0,0))
+        return base_pose(pelvis=[px,0,pz],p1=180-math.degrees(a),p2=180,
+            **both(ankle=ankle,knee=delta,foot=[-1,0,.35*q]),**arms)
+    start,end={'wall':(1,.987),'tuck':(0,.012)}.get(kind,(0,1))
+    return dict(seconds=3 if kind in ('wall','tuck') else 5,
+                keys=dense(key,rep(dict(q=start),dict(q=end)),144),interpolation='continuous',
+                cam_az=-29 if kind!='forearm' else 38,cam_el=12,props=props)
 
 
 def headstand_tripod_tuck():
-    def key(pz):
-        return base_pose(pelvis=[-.28,0,pz],p1=130,p2=180,hp=0,
-          ankle_l_rel=[-.05,.14,.02],ankle_r_rel=[-.05,-.14,.02],knee_l=[-.1,0,-1],knee_r=[-.1,0,-1],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[-.36,.23,.035],wrist_r=[-.36,-.23,.035],elbow_l=[0,0,1],elbow_r=[0,0,1],hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    return dict(seconds=3,keys=rep(key(.723269),key(.729269)),cam_az=30,cam_el=18,props=MAT)
+    return _head_balance('tuck')
 
 
 def headstand_wall():
-    wall=[dict(kind="box",center=[.04,0,1.2],size=[.05,1.6,2.4])]
-    a=_headstand(1.00,180,[[.08,.08,.85],[.08,-.08,.85]],[[-.36,.23,.035],[-.36,-.23,.035]])
-    b=_headstand(1.04,180,[[.08,.08,.85],[.08,-.08,.85]],[[-.36,.23,.035],[-.36,-.23,.035]])
-    return dict(seconds=3,keys=rep(a,b),cam_az=-30,cam_el=18,props=wall+MAT)
+    return _head_balance('wall')
 
 
 def headstand_tripod():
-    a=_headstand(.99,180,[[0,.07,.35],[0,-.07,.35]],[[-.36,.23,.035],[-.36,-.23,.035]])
-    b=_headstand(1.04,180,[[0,.07,.80],[0,-.07,.80]],[[-.36,.23,.035],[-.36,-.23,.035]])
-    return dict(seconds=4,keys=rep(b,a),cam_az=30,cam_el=18,props=MAT)
+    return _head_balance('tripod')
 
 
 def headstand_forearm():
-    legz=math.sqrt(.869*.869-.08*.08)
-    a=_headstand(1.00,180,[[0,.08,legz],[0,-.08,legz]],[[-.50,.18,.035],[-.50,-.18,.035]],(1,.2,0))
-    b=_headstand(1.01,180,[[0,.08,legz],[0,-.08,legz]],[[-.50,.18,.035],[-.50,-.18,.035]],(1,.2,0))
-    return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=18,props=MAT)
+    return _head_balance('forearm')
 
 
 def elbow_lever_umbrella():
