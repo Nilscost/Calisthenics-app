@@ -29,31 +29,36 @@ def split_squat_bulgarian():
 
 
 def _shrimp(lean, right_arm):
-    """Stands on the right leg; the left foot is held behind, the left knee drops to the floor at the bottom."""
-    def key(pz, px, ankle_l, foot_l, knee_l, wrist_l, hand_l):
-        return base_pose(pelvis=[px, 0.0, pz], p1=lean, p2=lean, hp=-5,
-                         ankle_r=[0.0, -0.10, 0.08], foot_r=[1, 0, 0], knee_r=[1, -0.15, 0],
-                         ankle_l=ankle_l, foot_l=foot_l, knee_l=knee_l, wrist_l=wrist_l, hand_l=hand_l,
-                         **right_arm)
-    top = key(0.975, 0.0, [-0.45, 0.10, 0.70], [-0.6, 0, -0.8], [0, 0, -1], [-0.22, 0.14, 1.00], [-0.6, 0, -0.8])
-    bottom = key(0.52, -0.05, [-0.25, 0.12, 0.42], [-0.6, 0, -0.8], [1, 0, -1], [-0.20, 0.15, 0.60],
-                 [-0.2, 0, -0.98])
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=12, props=[])
+    # Construct the folded leg from the rear knee, then cup the ankle from above.
+    def key(q):
+        pitch = math.radians(lean * q)
+        back = .025 + .065 * q
+        drop = math.sqrt(.44**2 - back**2)
+        x = .025 - .12 * q
+        z = .944 - (.944 - drop - .052) * q
+        shin = .18 - .035 * q
+        ax, az = x - back - shin, z - drop + math.sqrt(.43**2 - shin**2)
+        return base_pose(pelvis=[x + .03 * math.sin(pitch), 0, z + .03 * math.cos(pitch)],
+                         p1=lean*q, p2=lean*q, hp=-lean*q/2,
+                         ankle_r=[0, -.045, .078], knee_r=[1, 0, 0], foot_r=[1, 0, 0],
+                         ankle_l=[ax, .09, az], knee_l=[-back, 0, -drop], foot_l=[-1, 0, -.4],
+                         wrist_l=[ax + .025, .128, az + .085], hand_l=[-.4, 0, -1],
+                         palm_l=[0, -1, 0], grip_l=.72, elbow_l=[-1, .3, 0], **right_arm)
+    return dict(seconds=4, keys=dense(key, rep(dict(q=0), dict(q=1), down_end=.54), 96),
+                cam_az=-22, cam_el=9, props=[])
 
 
 def squat_shrimp():
-    # Beginner: right arm forward for balance, slight forward lean.
-    return _shrimp(8, dict(wrist_r_rel=[0.5, -0.1, 0.0], hand_r=[1, 0, 0]))
+    return _shrimp(9, dict(wrist_r_rel=[.565, -.05, 0], hand_r=[1, 0, 0]))
 
 
 def squat_shrimp_intermediate():
-    # Upright chest, free arm hangs; the rear foot is held by the same-side hand.
-    return _shrimp(3, dict())
+    return _shrimp(5, dict(wrist_r_rel=[.18, -.06, -.535], hand_r=[.3, 0, -1]))
 
 
 def squat_shrimp_advanced():
-    # Torso upright, free arm out to the side (T balance) for the deepest, most controlled version.
-    return _shrimp(0, dict(wrist_r_rel=[0.0, -0.55, 0.0], hand_r=[0, -1, 0]))
+    # Upright, knee-down option with the free arm out for lateral balance.
+    return _shrimp(1, dict(wrist_r_rel=[.08, -.56, 0], hand_r=[0, -1, 0]))
 
 
 def _forward_pistol(variant):

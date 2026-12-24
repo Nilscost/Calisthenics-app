@@ -5,7 +5,7 @@ squats from squat_lowerlegs.py, hinges and bridges from hips_back.py, push-ups a
 hangs and rows from pull_row.py, dead bug from core.py.
 
 Facing: lying face up p = -90 (head toward -X); face down p = +90 (head toward +X).
-Vests have no prop kind: the load is shown as a kettlebell-type weight on the chest (the vest itself is not drawn).
+Weighted vests use a rod-built padded back panel and shoulder straps.
 """
 import math
 
@@ -69,97 +69,86 @@ def _bar():
     return dict(kind="bar", z=BAR_Z, half=0.65, r=0.017)
 
 
-def _dip(pz, px, p1, legs, wz=1.05, wx=0.0, lean_p=3):
-    bars = [dict(kind="rod", a=[-0.20, 0.25, 1.0], b=[0.20, 0.25, 1.0], r=0.017),
-            dict(kind="rod", a=[-0.20, -0.25, 1.0], b=[0.20, -0.25, 1.0], r=0.017)]
-    return base_pose(pelvis=[px, 0.0, pz], p1=p1, p2=p1 + lean_p, hp=0,
-                     **both(wrist=[wx, 0.25, wz], elbow=[-1, 0.2, 0.0], hand=[1, 0, 0], palm=[0, 0, -1],
-                            grip=0.9, knee=[1, 0, 0], ankle_rel=legs, foot=[1, 0, 0])), bars
+def _rails():
+    rails = []
+    for y in (-.25, .25):
+        rails.append(dict(kind="rod", a=[-.38, y, 1], b=[.38, y, 1], r=.022))
+        for x in (-.35, .35):
+            rails.append(dict(kind="rod", a=[x, y, 0], b=[x, y, 1], r=.02))
+    return rails
 
 
-def _line(ankle_x, a, wrist_x, wy=0.27, wz=0.035, elbow=(-0.6, 0.7, 1.0), knee=(0, 0, -1), foot=(0.95, 0, -0.3)):
-    """Straight push-up body at angle a above the floor (deg), toes at ankle_x, hands at (wrist_x, +-wy, wz)."""
-    ar = math.radians(a)
-    d = [math.cos(ar), 0.0, math.sin(ar)]
-    pelvis = [ankle_x + 0.898 * d[0], 0.0, 0.08 + 0.898 * d[2]]
-    pitch = 90 - a
-    return base_pose(pelvis=pelvis, p1=pitch, p2=pitch, hp=-8,
-                     **both(ankle=[ankle_x, 0.08, 0.08], foot=list(foot), knee=list(knee),
-                            wrist=[wrist_x, wy, wz], elbow=list(elbow), hand=[1, 0, 0],
-                            palm=[0, 0, -1], grip=0.0))
+def _support(q):
+    # Near vertical forearms at depth, shoulder still slightly above elbow.
+    return _pose(1.144 - .242*q, -.02 + .164*q, 2 + 18*q, 2 + 18*q,
+                 both(wrist=[0, .25, 1.05], elbow=[-1, .24, 0], hand=[1, 0, 0],
+                      palm=[0, 0, -1], grip=.94, knee=[1, 0, 0],
+                      ankle_rel=[-.32, 0, -.61], foot=[.4, 0, -1]))
 
 
-def _vest(off):
-    """Vest approximation: a kettlebell-type weight attached to the chest (no vest prop kind)."""
-    return dict(kind="weight", type="kettlebell", joint="chest", off=list(off))
+def _vest(prone=False):
+    # Quilted back panel and shoulder straps made of joint-following rods.
+    dx, dz = (0, .114) if prone else (-.107, .038)
+    panel = [dict(kind="rod", a=pt("spine", (dx, y, dz)),
+                  b=pt("chest", (dx, y, dz)), r=.034) for y in (-.09, -.03, .03, .09)]
+    for y in (-.11, .11):
+        panel.append(dict(kind="rod", a=pt("chest", (dx, y, dz)),
+                          b=pt("chest", (.08, y, -.085) if prone else (.085, y, .038)), r=.026))
+    return panel
 
 
-# --- warm-up: shoulders ---------------------------------------------------------
+def _pass_through(half, radius):
+    # Hold a constant span. The first 20 degrees clear the hips on the return.
+    dy = half - .18
+    span = math.sqrt(.5698**2 - dy**2)
 
-def _shoulder_loop(half, top_z, behind_x, rod_r):
-    """Band or towel held wide: top arms straight overhead; bottom arms straight behind the body.
-    half = world half-width of the grip (shoulders sit at y = +-0.18, so the relative y is half - 0.18).
-    Reach (shoulder to wrist) is kept near 0.57 so the arms stay straight."""
-    def key(wrist_rel, hand):
-        return base_pose(pelvis=[0.0, 0.0, 0.975], p1=0.0, p2=0.0, hp=0.0,
-                         **both(wrist_rel=wrist_rel, hand=hand, palm=[0, -1, 0], grip=0.9, elbow=[-1, 0.3, 0]))
-    top = key([0.0, half - 0.18, top_z], [0, 0, 1])
-    behind = key([behind_x, half - 0.18, 0.0], [-1, 0, 0])
-    rod = dict(kind="rod", a=pt("wrist_l"), b=pt("wrist_r"), r=rod_r)
-    return dict(seconds=3.5, keys=rep(top, behind), cam_az=35, cam_el=10, props=[rod])
+    def key(angle):
+        a = math.radians(angle)
+        s, c = math.sin(a), math.cos(a)
+        return base_pose(pelvis=[0, 0, .978], p1=0, p2=0,
+                         **both(wrist_rel=[span*s, dy, -span*c], hand=[s, 0, -c],
+                                palm=[-c, 0, -s], grip=.92, elbow=[c, .2, s]))
+    rod = dict(kind="rod", a=pt("wrist_l"), b=pt("wrist_r"), r=radius)
+    return dict(seconds=5, keys=dense(key, rep(dict(angle=20), dict(angle=314)), 120),
+                cam_az=29, cam_el=9, props=[rod])
 
 
 def shoulder_band():
-    # R7.2-T09 (F10): band pass-through. Wide overhand grip, arms kept straight the whole way: from the hips in front of the thighs, up in
-    # front, over the head, down behind the back, and the same way back. The wrists travel on an arc about the shoulders (dense keys),
-    # so the arms never bend; the band is a visible thin rod between the hands. Three-quarter camera so the band across the body and the arc both read.
-    half = 0.44                      # half the grip width: well outside the shoulders (0.18)
-    dy = half - 0.18
-    rxz = math.sqrt(0.567 ** 2 - dy ** 2)   # in-plane radius: shoulder -> wrist 0.567 of the 0.57 reach (straight arms)
-
-    def key(phi):
-        # phi = arm angle about the shoulder axis: 0 hanging in front of the thighs, 90 forward, 180 overhead, 320 behind the back (down and back)
-        r = math.radians(phi)
-        d = [math.sin(r), 0.0, -math.cos(r)]
-        n = [-math.cos(r), 0.0, -math.sin(r)]        # overhand grip: palms toward the body at the hips, down at 90, forward overhead
-        return base_pose(pelvis=[0.0, 0.0, 0.975], p1=0.0, p2=0.0, hp=0.0,
-                         **both(wrist_rel=[rxz * d[0], dy, rxz * d[2]], hand=d, palm=n, grip=0.9, elbow=[-n[0], 0.3, -n[2]]))   # a tiny bend, outward of the arc
-    phi = lambda phi: dict(phi=phi)
-    keyed = [(0.0, phi(0.0)), (0.06, phi(0.0)), (0.46, phi(320.0)), (0.56, phi(320.0))]
-    rod = dict(kind="rod", a=pt("wrist_l"), b=pt("wrist_r"), r=0.012)
-    return dict(seconds=3.5, keys=dense(key, keyed, 84), cam_az=55, cam_el=10, props=[rod])
+    return _pass_through(.51, .012)
 
 
 def shoulder_towel():
-    # Towel stretched between the hands (thicker, wider grip); overhead, then behind the back.
-    return _shoulder_loop(half=0.33, top_z=0.548, behind_x=-0.545, rod_r=0.02)
+    return _pass_through(.54, .022)
 
-
-# --- warm-up: squats, hinges ----------------------------------------------------
 
 def squat_sky_reach():
-    # Top: standing, arms straight overhead with the hands together. Bottom: deep squat, hands together at the chest.
-    top = base_pose(pelvis=[0.0, 0.0, 0.975], **_feet_flat(0.0),
-                    **both(wrist_rel=[0.0, -0.16, 0.546], elbow=[-1, 0.2, 0], hand=[0, 0, 1], palm=[0, -1, 0],
-                           grip=0.0))
-    bottom = base_pose(pelvis=[-0.24, 0.0, 0.40], p1=35, p2=40, hp=-15, **_feet_flat(0.0),
-                       **both(wrist_rel=[0.40, -0.16, -0.05], elbow=[0, 1, -1], hand=[1, 0, 0], palm=[0, -1, 0],
-                              grip=0.0))
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=8, props=[])
+    # Clear the face on the way up and extend only as the hips finish rising.
+    def key(q):
+        a = math.radians(76 - 76*q)
+        length = .546 - .194*q
+        return _pose(.975 - .575*q, -.24*q, 34*q, 34*q, _feet_flat(),
+                     both(wrist_rel=[length*math.cos(a), -.16, length*math.sin(a)],
+                          hand=[math.cos(a), 0, math.sin(a)], palm=[0, -1, 0],
+                          elbow=[-.6, .65, -1], grip=0), hp=-34 + 18*q)
+    return dict(seconds=3.6, keys=dense(key, rep(dict(q=0), dict(q=1)), 86),
+                cam_az=32, cam_el=8, props=[])
 
 
 def wrist_prep():
-    # Hands and knees, fingers forward. Keys: hips back (shoulders over the hands), hips forward. Small range.
-    hands = dict(wrist_l=[0.45, 0.20, FLOOR_WRIST_Z], wrist_r=[0.45, -0.20, FLOOR_WRIST_Z],
-                 hand_l=[1, 0, 0], hand_r=[1, 0, 0], elbow_l=[-0.5, 1, 0], elbow_r=[-0.5, -1, 0], **FLAT_PALM)
-    legs = dict(ankle_l=[-0.48, 0.10, 0.07], ankle_r=[-0.48, -0.10, 0.07], knee_l=[0, 0, -1], knee_r=[0, 0, -1],
-                foot_l=[-1, 0, 0], foot_r=[-1, 0, 0])
-
-    def key(px, pz):
-        return base_pose(pelvis=[px, 0.0, pz], p1=90, p2=90, hp=-8, **hands, **legs)
-    back = key(-0.02, 0.53)
-    fwd = key(0.08, 0.51)
-    return dict(seconds=4.0, keys=rep(back, fwd), cam_az=35, cam_el=20, props=[])
+    # Rotate the thigh about the kneeling contact, solving torso pitch to preserve arm reach.
+    def key(q):
+        hx = -.10 + .14*q
+        hz = .055 + math.sqrt(.44**2 - hx**2)
+        dx, dz = .47 - hx, FLOOR_WRIST_Z - hz
+        d = math.hypot(dx, dz)
+        a = math.atan2(dz, dx) + math.acos((d*d + .5**2 - .569**2)/d)
+        p = 90 - math.degrees(a)
+        return _pose(hz + .03*math.sin(a), hx + .03*math.cos(a), p, p,
+                     both(ankle=[-.43, .09, .055], foot=[-1, 0, 0], knee=[0, 0, -1],
+                          wrist=[.47, .18, FLOOR_WRIST_Z], hand=[1, 0, 0], elbow=[-1, .2, 0]),
+                     FLAT_PALM, hp=-6)
+    return dict(seconds=4, keys=dense(key, rep(dict(q=0), dict(q=1)), 96),
+                cam_az=27, cam_el=17, props=[])
 
 
 def hinge_easier():
@@ -186,162 +175,172 @@ def squat_chair():
 # --- warm-up: core, pulls, support ----------------------------------------------
 
 def dead_bug_easy():
-    # Lying, arms up, knees over the hips. Bottom: the right arm lowers only partway and the left leg reaches
-    # only partway out (short range); the lower back stays on the floor.
-    a = _lie(wrist_l_rel=[0.0, 0.03, 0.56], wrist_r_rel=[0.0, -0.03, 0.56], elbow_r=[-1, -0.2, 1.0],
-             ankle_l_rel=[0.43, 0.0, 0.44], ankle_r_rel=[0.43, 0.0, 0.44], knee_l=[0.3, 0, 1], knee_r=[0.3, 0, 1])
-    b = _lie(wrist_l_rel=[0.0, 0.03, 0.56], wrist_r_rel=[-0.36, -0.12, 0.40], elbow_r=[-1, -0.2, 1.0],
-             ankle_l_rel=[0.62, 0.0, 0.22], ankle_r_rel=[0.43, 0.0, 0.44], knee_l=[0, 0, 1], knee_r=[0.3, 0, 1])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    # Alternate sides via a true tabletop reset; extend the shin as the thigh lowers.
+    def key(right, left):
+        pose = _lie()
+        for side, reach, leg in (("r", right, left), ("l", left, right)):
+            a = math.radians(82*reach)
+            b = math.radians(82*leg)
+            pose["wrist_" + side + "_rel"] = [-.569*math.sin(a), 0, .569*math.cos(a)]
+            pose["hand_" + side] = [-math.sin(a), 0, math.cos(a)]
+            pose["elbow_" + side] = [math.cos(a), 0, math.sin(a)]
+            pose.pop("ankle_" + side)
+            pose["ankle_" + side + "_rel"] = [.44*math.sin(b) + .43, 0, .44*math.cos(b)]
+            pose["knee_" + side] = [0, 0, 1]
+            pose["foot_" + side] = [.5, 0, 1]
+        return pose
+    rest = dict(right=0, left=0)
+    keys = [(0, rest), (.24, dict(right=1, left=0)), (.5, rest), (.74, dict(right=0, left=1))]
+    return dict(seconds=7, keys=dense(key, keys, 168), cam_az=26, cam_el=18, props=[])
 
 
 def arch_hang_feet_up():
-    # Hang with the feet resting on a low box (weight taken off the arms); the chest comes forward and the back arches.
-    step = dict(kind="box", center=[0.15, 0.0, 0.225], size=[0.40, 0.60, 0.45])
-    feet = dict(ankle_l=[0.25, 0.10, 0.53], ankle_r=[0.25, -0.10, 0.53], knee_l=[1, 0, 0.3], knee_r=[1, 0, 0.3],
-                foot_l=[1, 0, 0], foot_r=[1, 0, 0])
-    hands = _hands()
-    a = _pose(*HANG, hands, feet)
-    b = _pose(1.21, -0.02, -14.0, 10.0, hands, feet)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=35, cam_el=8, props=[_bar(), step])
+    # Fix the wrists and solve pelvis height from locked arms and scapular depression.
+    def key(q):
+        a, b = math.radians(10*q), math.radians(-13*q)
+        length = .25 - .045*q
+        x = -.045 + .135*q
+        z = WRIST_BAR - math.sqrt(.5698**2 - .07**2 - (.135*q)**2)
+        return _pose(z - .24*math.cos(a) - length*math.cos(b),
+                     x - .24*math.sin(a) - length*math.sin(b), 10*q, -13*q,
+                     _hands(), _hang_legs(.02 - .08*q),
+                     both(shoulder_offset=[0, 0, length-.23]), hp=-4)
+    return dict(seconds=3.2, keys=dense(key, rep(dict(q=0), dict(q=1)), 80),
+                cam_az=18, cam_el=6, props=[_bar()])
 
 
 def support_hold_legs_back():
-    # Parallel bars, straight arms. Two keys: shoulders shrugged up, then pushed down (a small breath).
-    # Legs bent with the feet kicked back (easier to stand than legs straight down).
-    legs = [-0.20, 0.07, -0.78]
-    a, bars = _dip(1.14, 0.0, 2, legs)
-    b, _ = _dip(1.15, 0.0, 2, legs)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=bars)
+    return dict(seconds=3, keys=rep(_support(0), _support(.009)),
+                cam_az=26, cam_el=8, props=_rails())
 
-
-# --- dumbbells, goblet, barbell -----------------------------------------------
 
 def goblet_squat():
-    # One dumbbell held upright at the chest with both hands; sit between the knees, chest tall.
-    weight = dict(kind="weight", type="dumbbell", joint="wrist_r", off=[0.0, 0.0, 0.0])
-    hands = dict(elbow=[0, 1, -1], palm=[0, -1, 0], hand=[1, 0, 0], grip=0.9)
-    top = base_pose(pelvis=[0.0, 0.0, 0.975], **_feet_flat(0.0),
-                    **both(wrist_rel=[0.22, -0.16, -0.22], **hands))
-    bottom = base_pose(pelvis=[-0.21, 0.0, 0.50], p1=20, p2=25, hp=-5, **_feet_flat(0.0),
-                       **both(wrist_rel=[0.30, -0.16, -0.08], **hands))
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=35, cam_el=10, props=[weight])
+    # Build an upright dumbbell: the stock weight prop always lies along Y.
+    def section(z1, z2, radius):
+        return dict(kind="rod", a=pt("wrist_r", (.052, .065, z1)),
+                    b=pt("wrist_r", (.052, .065, z2)), r=radius)
+    props = [section(-.139, .055, .017), section(.04, .085, .062), section(-.16, -.115, .062)]
+
+    def key(q):
+        return _pose(.972 - .509*q, -.205*q, 21*q, 21*q,
+                     both(ankle=[0, .19, .078], knee=[1, .42, 0], foot=[1, .42, 0],
+                          wrist_rel=[.14, -.115, -.072], hand=[.8, -.55, .3], palm=[0, -1, .45],
+                          grip=.7, elbow=[.25, .1, -1]), hp=-6*q)
+    return dict(seconds=3.5, keys=rep(key(0), key(1)), cam_az=39, cam_el=9, props=props)
+
+
+def _barbell(x, z):
+    # Offset from each wrist to the grip centre. Short thick cylinders read as plates.
+    def point(y):
+        return pt("wrist_l" if y > 0 else "wrist_r", (x, y, z))
+    return [dict(kind="rod", a=point(-.49), b=point(.49), r=.016)] + [
+        dict(kind="rod", a=point(s*.34), b=point(s*.405), r=.125) for s in (-1, 1)]
+
+
+def _loaded_hinge(single=False, bar=False):
+    def key(q):
+        pitch = (72 if single else 68) * q
+        a = math.radians(pitch)
+        # The bar tracks just in front of the shin; dumbbells straddle the knees.
+        x = -(.145 if single else .225)*q
+        z = .971 - (.057 if single else .09)*q
+        dx = (.132 if bar else .09) - x - .47*math.sin(a)
+        dy = .063 if bar else .075
+        dz = -math.sqrt(.5698**2 - dx**2 - dy**2)
+        arms = both(wrist_rel=[dx, dy, dz], elbow=[-1, .2, 0],
+                    palm=[-1, 0, 0], hand=[0, 0, -1], grip=.92)
+        legs = _hinge_legs()
+        if single:
+            b = math.radians(23 + 53*q)
+            del legs["ankle_l"]
+            legs.update(ankle_r=[0, -.04, .08], ankle_l_rel=[-.8698*math.sin(b), 0, -.8698*math.cos(b)],
+                        knee_l=[math.cos(b), 0, -math.sin(b)], foot_l=[math.cos(b), 0, -math.sin(b)])
+        return _pose(z, x, pitch, pitch, arms, legs)
+    props = _barbell(0, -.076) if bar else [
+        dict(kind="weight", type="dumbbell", joint="wrist_" + side) for side in "lr"]
+    return dict(seconds=3.8, keys=dense(key, rep(dict(q=0), dict(q=1)), 96),
+                cam_az=26, cam_el=9, props=props)
 
 
 def dumbbell_rdl():
-    # A dumbbell in each hand in front of the thighs; hips back, flat back, weights slide down the legs.
-    weights = [dict(kind="weight", type="dumbbell", joint="wrist_l", off=[0, 0, 0]),
-               dict(kind="weight", type="dumbbell", joint="wrist_r", off=[0, 0, 0])]
-    arms = dict(palm=[0, -1, 0], hand=[0, 0, -1], grip=0.9, elbow=[0, 1, -0.2])
-    top = base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=5, hp=0, **_hinge_legs(),
-                    **both(wrist_rel=[0.03, -0.08, -0.56], **arms))
-    bottom = base_pose(pelvis=[-0.20, 0.0, 0.92], p1=60, p2=65, hp=0, **_hinge_legs(),
-                       **both(wrist_rel=[-0.13, -0.08, -0.55], **arms))
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=12, props=weights)
-
-
-def _single_leg_hinge(pz_top, px_bot, pz_bot, p_bot, arms_top, arms_bot, props):
-    """Right leg stands; the left leg hangs behind and lifts in line with the body at the bottom."""
-    def key(pz, px, p, free_leg, arms):
-        fields = dict(pelvis=[px, 0, pz], p1=p, p2=p + 4, hp=0,
-                      ankle_r=[0.0, -0.10, 0.08], knee_r=[1, 0, 0], foot_r=[1, 0, 0],
-                      ankle_l_rel=free_leg, knee_l=[1, 0, 0], foot_l=[-1, 0, 0])
-        fields.update(arms)
-        return base_pose(**fields)
-    top = key(pz_top, 0.0, 0, [-0.04, 0.01, -0.86], arms_top)
-    bottom = key(pz_bot, px_bot, p_bot, [-0.80, 0.01, -0.35], arms_bot)
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=10, props=props)
+    return _loaded_hinge()
 
 
 def dumbbell_single_leg_rdl():
-    # Right leg stands; a dumbbell in EACH hand (not one); the left leg reaches straight behind at the bottom.
-    weights = [dict(kind="weight", type="dumbbell", joint="wrist_l", off=[0, 0, 0]),
-               dict(kind="weight", type="dumbbell", joint="wrist_r", off=[0, 0, 0])]
-    arms = dict(palm=[0, -1, 0], hand=[0, 0, -1], grip=0.9, elbow=[0, 1, -0.2])
-    arms_top = both(wrist_rel=[0.03, -0.08, -0.56], **arms)
-    arms_bot = both(wrist_rel=[-0.12, -0.08, -0.55], **arms)
-    return _single_leg_hinge(0.975, -0.12, 0.92, 60, arms_top, arms_bot, weights)
+    return _loaded_hinge(single=True)
 
 
 def weighted_glute_bridge():
-    # Lying, feet flat, a dumbbell resting on the hips held with both hands; hips lift and lower.
-    weight = dict(kind="weight", type="dumbbell", joint="pelvis", off=[0.0, 0.0, 0.20])
-
-    def key(px, pz, p, wz):
-        return base_pose(pelvis=[px, 0.0, pz], p1=p, p2=p, hp=0,
-                         wrist_l=[px, 0.08, wz], wrist_r=[px, -0.08, wz],
-                         palm_l=[0, 0, -1], palm_r=[0, 0, -1], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-                         grip_l=0.9, grip_r=0.9, elbow_l=[0, 1, 0.5], elbow_r=[0, -1, 0.5],
-                         **_feet(0.60))
-    lying = key(0.10, 0.11, -90, 0.23)
-    top = key(0.05, 0.33, -105, 0.45)
-    return dict(seconds=3.0, keys=rep(lying, top), cam_az=35, cam_el=15, props=[weight])
+    # Shoulder pivot stays on the mat. The horizontal dumbbell follows both hands.
+    def key(angle):
+        a = math.radians(angle)
+        x = -.41 + .47*math.cos(a)
+        z = .115 + .47*math.sin(a)
+        return _pose(z, x, -90-angle, -90-angle, _feet(.46),
+                     both(wrist=[x-.061, .064, z+.158], hand=[1, 0, -.3], palm=[0, 0, -1],
+                          grip=.75, elbow=[0, 1, -.25]), hp=angle)
+    db = dict(kind="weight", type="dumbbell", joint="pelvis", off=[0, 0, .209])
+    return dict(seconds=3.6, keys=dense(key, rep(dict(angle=0), dict(angle=24)), 88),
+                cam_az=22, cam_el=12, props=[db])
 
 
 def dumbbell_row():
-    # Left hand and left knee on a bench, back flat; the right (near) arm pulls a dumbbell up to the hip.
-    bench = dict(kind="box", center=[-0.20, 0.12, 0.225], size=[0.75, 0.25, 0.45])
-    db = dict(kind="weight", type="dumbbell", joint="wrist_r", off=[0, 0, 0])
+    # Hand-only bench support with a staggered stance. Draw the near elbow up and back.
+    bench = dict(kind="box", center=[.61, .26, .225], size=[.48, .32, .45])
+    db = dict(kind="weight", type="dumbbell", joint="wrist_r")
 
-    def key(right_wrist):
-        return base_pose(pelvis=[-0.05, 0.0, 0.92], p1=90.0, p2=90.0, hp=0.0,
-                         ankle_l=[-0.46, 0.10, 0.50], ankle_r=[0.12, -0.12, 0.08],
-                         knee_l=[1, 0, -1], knee_r=[1, 0, 0], foot_l=[-1, 0, 0], foot_r=[1, 0, 0],
-                         wrist_l=[0.10, 0.12, 0.485], wrist_r=right_wrist,
-                         palm_l=[0, 0, -1], palm_r=[1, 0, 0], hand_l=[1, 0, 0], hand_r=[0, 0, -1],
-                         grip_l=0.1, grip_r=0.9, elbow_l=[0.0, 1.0, 0.0], elbow_r=[-0.3, -1.0, -0.5])
-    top = key([0.12, -0.18, 0.82])
-    bottom = key([0.42, -0.18, 0.355])
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=25, cam_el=10, props=[bench, db])
+    def key(q):
+        a = math.radians(111*q)
+        return base_pose(pelvis=[-.17, 0, .838], p1=73, p2=73,
+                         ankle_l=[.11, .14, .08], ankle_r=[-.38, -.15, .08],
+                         wrist_l=[.53, .25, .485], palm_l=[0, 0, -1], hand_l=[1, 0, 0], grip_l=0,
+                         wrist_r_rel=[-.30*math.sin(a), -.048, -.30*math.cos(a)-.267],
+                         elbow_r=[-1, -.26, .12], palm_r=[-1, 0, 0], hand_r=[0, 0, -1], grip_r=.92)
+    return dict(seconds=3.5, keys=dense(key, rep(dict(q=0), dict(q=1)), 84),
+                cam_az=17, cam_el=14, props=[bench, db])
 
 
 def barbell_squat():
-    # Bar across the upper back (hands on the bar just outside the shoulders); sit to thighs about parallel.
-    bar = dict(kind="rod", a=pt("wrist_l"), b=pt("wrist_r"), r=0.02)
-    grip = dict(hand=[0, 0, 1], palm=[-1, 0, 0], grip=0.9, elbow=[0, 1, -1])
-
-    def key(pz, px, p, wrist_rel):
-        return base_pose(pelvis=[px, 0.0, pz], p1=p, p2=p + 3, hp=-5, **_feet_flat(0.0),
-                         **both(wrist_rel=wrist_rel, **grip))
-    top = key(0.975, 0.0, 0, [-0.05, 0.15, 0.0])
-    bottom = key(0.50, -0.27, 35, [-0.08, 0.15, -0.02])
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=35, cam_el=10, props=[bar])
+    def key(q):
+        a = math.radians(35*q)
+        # Bar sits on the upper traps rather than passing through the neck.
+        return _pose(.975 - .471*q, .063 - .27*q, 35*q, 35*q, _feet_flat(),
+                     both(wrist_rel=[-.105*math.cos(a)+.06, .178, .105*math.sin(a)-.052],
+                          hand=[-.06, 0, .052], palm=[-1, 0, 0], grip=.93, elbow=[-.35, 1, -1]),
+                     hp=-12*q)
+    return dict(seconds=3.5, keys=dense(key, rep(dict(q=0), dict(q=1)), 84),
+                cam_az=32, cam_el=10, props=_barbell(-.06, .052))
 
 
 def barbell_rdl():
-    # Bar in the hands in front of the thighs; hips back, bar lowered along the legs to below the knees.
-    bar = dict(kind="rod", a=pt("wrist_l"), b=pt("wrist_r"), r=0.02)
-    arms = dict(palm=[-1, 0, 0], hand=[0, 0, -1], grip=0.9, elbow=[0, 1, -0.2])
-    top = base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=5, hp=0, **_hinge_legs(),
-                    **both(wrist_rel=[0.08, -0.06, -0.56], **arms))
-    bottom = base_pose(pelvis=[-0.30, 0.0, 0.86], p1=80, p2=82, hp=0, **_hinge_legs(),
-                       **both(wrist_rel=[-0.10, -0.06, -0.55], **arms))
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=10, props=[bar])
+    return _loaded_hinge(bar=True)
 
-
-# --- weighted bodyweight --------------------------------------------------------
 
 def weighted_pushup():
-    # Plank position, body in one line, chest to just above the floor; load on the back (vest approximation).
-    top = _line(-1.1, 17, -0.14)
-    bottom = _line(-1.1, 7, -0.12)
-    return dict(seconds=2.5, keys=rep(top, bottom), cam_az=30, cam_el=10, props=[_vest([0.0, 0.0, 0.12])])
+    # Pivot a rigid plank about planted toes, with the shoulders slightly ahead of the wrists.
+    def key(a):
+        rad = math.radians(a)
+        return base_pose(pelvis=[-1.10 + .8998*math.cos(rad), 0, .189 + .8998*math.sin(rad)],
+                         p1=90-a, p2=90-a, hp=-6,
+                         **both(ankle=[-1.1, .09, .189], foot=[.55, 0, -.835], knee=[0, 0, -1],
+                                wrist=[.115, .28, .035], elbow=[-1, .72, .2],
+                                hand=[1, 0, 0], palm=[0, 0, -1], grip=0))
+    return dict(seconds=3, keys=dense(key, rep(dict(a=16.85), dict(a=-2.7)), 72),
+                cam_az=24, cam_el=12, props=_vest(prone=True))
 
 
 def weighted_pullup():
-    # Hang with straight arms; pull until the chin is over the bar; load on the chest (vest approximation).
+    # Keep the face behind the bar as the chin rises above it.
     legs = _hang_legs()
-    hang = _pose(*HANG, _hands(), legs)
-    top = _pose(*TOP, _hands(), legs)
-    return dict(seconds=3.0, keys=rep(hang, top), cam_az=35, cam_el=8,
-                props=[_bar(), _vest([-0.16, 0.0, 0.0])])
+    hang = _pose(1.206, -.04, -3, -6, _hands(), legs)
+    top = _pose(1.735, -.095, -3, -7, _hands(), legs, hp=-8)
+    return dict(seconds=3.6, keys=rep(hang, top), cam_az=27, cam_el=7,
+                props=[_bar()] + _vest())
 
 
 def weighted_dip():
-    # Parallel bars, straight arms at the top; lower until the upper arms are about parallel to the floor.
-    a, bars = _dip(1.15, 0.0, 2, [0.03, 0.07, -0.84])
-    b, _ = _dip(0.85, 0.0, 12, [0.30, 0.07, -0.60])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=bars + [_vest([-0.16, 0.0, 0.0])])
+    return dict(seconds=3.2, keys=rep(_support(0), _support(1)), cam_az=24, cam_el=7,
+                props=_rails() + _vest())
 
 
 def weighted_squat():
@@ -350,7 +349,7 @@ def weighted_squat():
                     **both(wrist_rel=[0.05, 0.0, -0.565], hand=[0, 0, -1]))
     bottom = base_pose(pelvis=[-0.25, 0.0, 0.50], p1=35, p2=40, hp=-15, **_feet_flat(0.0),
                        **both(wrist_rel=[0.56, 0.0, -0.05], elbow=[0, 0.3, -1], hand=[1, 0, 0]))
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=35, cam_el=8, props=[_vest([-0.16, 0.0, 0.0])])
+    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=35, cam_el=8, props=_vest())
 
 
 EXERCISES = {

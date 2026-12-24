@@ -6,7 +6,9 @@ Seated: pelvis z 0.11 on the floor (hip 0.08 with the trunk upright; straight le
 Kneeling: knee on the floor under the hip (hip z 0.50), shin on the floor (ankle 0.43 behind the knee).
 Feet planted stay at ankle z 0.08 in every key; hands on a wall are world targets on the wall face.
 """
-from poses import base_pose, both, rep
+import math
+
+from poses import base_pose, both, dense, rep
 
 FLOOR_WRIST_Z = 0.035
 WALL_CENTER_X = 0.60  # wall in front of the figure: thin box, face at x = 0.575
@@ -22,15 +24,16 @@ def _seat_feet_forward(ax, ay=0.10, foot=(0.3, 0, 1)):
 
 
 def stretch_90_90():
-    # Seated, right (front) knee bent 90 with the shin pointing out to the right; left (back) knee bent 90 to the left,
-    # shin pointing back. Key a: sit tall. Key b: chest leans forward over the front leg.
-    legs = dict(ankle_r=[0.42, -0.52, 0.08], ankle_l=[-0.42, 0.52, 0.08],
-                knee_r=[0.7, 0.7, 0.2], knee_l=[0.7, 0.7, 0.2], foot_r=[0.7, -0.7, 0], foot_l=[-0.7, 0.7, 0])
-    arms = dict(wrist_r_rel=[0.40, -0.12, -0.33], wrist_l_rel=[0.20, 0.15, -0.40],
-                elbow_r=[0.5, -0.5, 0.5], elbow_l=[0.5, 0.5, 0.5], hand_r=[1, 0, 0], hand_l=[1, 0, 0])
-    a = base_pose(pelvis=[0.0, 0.0, 0.11], p1=0, p2=0, hp=0, **legs, **arms)
-    b = base_pose(pelvis=[0.0, 0.0, 0.11], p1=30, p2=45, hp=0, **legs, **arms)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=30, cam_el=15, props=[])
+    # Front thigh runs diagonally out; the shin folds across, not away from the torso.
+    def key(q):
+        a = math.radians(37*q)
+        return base_pose(pelvis=[.03*math.sin(a), 0, .074+.03*math.cos(a)], p1=37*q, p2=37*q,
+                         ankle_r=[.615, -.087, .074], knee_r=[.72, -.694, 0], foot_r=[.7, .7, 0],
+                         ankle_l=[-.501, .454, .074], knee_l=[-.17, .985, 0], foot_l=[-1, -.2, 0],
+                         **both(wrist_rel=[.18, .085, -.309], elbow=[-1, .6, 0],
+                                hand=[1, 0, 0], palm=[0, 0, -1], grip=0))
+    return dict(seconds=4.5, keys=dense(key, rep(dict(q=0), dict(q=1)), 108),
+                cam_az=55, cam_el=43, props=[])
 
 
 def stretch_butterfly():
@@ -76,20 +79,21 @@ def stretch_pancake():
 # --- kneeling ---------------------------------------------------------------
 
 def stretch_back():
-    # Key a: hands and knees (table), back flat. Key b: child's pose, hips sit back onto the heels, arms forward.
-    kneel = dict(ankle_l=[-0.46, 0.10, 0.08], ankle_r=[-0.46, -0.10, 0.08], knee_l=[1, 0, 0], knee_r=[1, 0, 0],
-                 foot_l=[-0.95, 0, -0.3], foot_r=[-0.95, 0, -0.3])
-    hands = dict(wrist_l=[0.40, 0.22, FLOOR_WRIST_Z], wrist_r=[0.40, -0.22, FLOOR_WRIST_Z],
-                 hand_l=[1, 0, 0], hand_r=[1, 0, 0], palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=0.0, grip_r=0.0,
-                 elbow_l=[0, 1, 0.4], elbow_r=[0, -1, 0.4])
-    table = base_pose(pelvis=[0.0, 0.0, 0.50], p1=90, p2=90, hp=0, **kneel, **hands)
-    # In-between keys keep the knees on the floor while the hips travel back to the heels and return.
-    mid1 = base_pose(pelvis=[-0.20, 0.0, 0.46], p1=85, p2=85, hp=0, **kneel, **hands)
-    mid2 = base_pose(pelvis=[-0.30, 0.0, 0.40], p1=80, p2=80, hp=0, **kneel, **hands)
-    child = base_pose(pelvis=[-0.40, 0.0, 0.26], p1=70, p2=70, hp=-5, **kneel, **hands)
-    keys = [(0.0, table), (0.1, table), (0.22, mid1), (0.36, mid2), (0.48, child), (0.58, child),
-            (0.70, mid2), (0.84, mid1)]
-    return dict(seconds=4.0, keys=keys, cam_az=35, cam_el=25, props=[])
+    # Keep the knees fixed and lower the shoulders as the hips settle onto the heels.
+    def key(q):
+        a = math.radians(69*q)
+        x, z = -.44*math.sin(a), .055+.44*math.cos(a)
+        pitch = 81 + 16*q
+        b = math.radians(pitch)
+        sx, sz = x+.5*math.sin(b), z+.5*math.cos(b)
+        wx = sx + math.sqrt(.569**2 - (sz-FLOOR_WRIST_Z)**2)
+        return base_pose(pelvis=[x+.03*math.sin(b), 0, z+.03*math.cos(b)],
+                         p1=pitch, p2=pitch, hp=-5,
+                         **both(ankle=[-.43, .09, .055], foot=[-1, 0, 0], knee=[0, 0, -1],
+                                wrist=[wx, .18, FLOOR_WRIST_Z], elbow=[-1, .2, 0],
+                                hand=[1, 0, 0], palm=[0, 0, -1], grip=0))
+    return dict(seconds=5, keys=dense(key, rep(dict(q=0), dict(q=1), hold_bottom=.2), 120),
+                cam_az=28, cam_el=18, props=[])
 
 
 def stretch_hip_flexor():
@@ -110,9 +114,9 @@ def stretch_cobra():
     # Key b: chest pressed up with the hips down, long neck (head pitch -10 relative to the upper trunk).
     legs = dict(ankle_l=[-0.90, 0.10, 0.08], ankle_r=[-0.90, -0.10, 0.08], knee_l=[0, 0, 1], knee_r=[0, 0, 1],
                 foot_l=[-1, 0, 0], foot_r=[-1, 0, 0])
-    hands = dict(wrist_l=[0.66, 0.22, FLOOR_WRIST_Z], wrist_r=[0.66, -0.22, FLOOR_WRIST_Z],
+    hands = dict(wrist_l=[0.515, 0.245, FLOOR_WRIST_Z], wrist_r=[0.515, -0.245, FLOOR_WRIST_Z],
                  hand_l=[1, 0, 0], hand_r=[1, 0, 0], palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=0.0, grip_r=0.0,
-                 elbow_l=[0, 1, 0.5], elbow_r=[0, -1, 0.5])
+                 elbow_l=[-1, .36, .35], elbow_r=[-1, -.36, .35])
     a = base_pose(pelvis=[0.0, 0.0, 0.11], p1=90, p2=90, hp=0, **legs, **hands)
     # A clear lumbar and upper-back extension lifts the chest while the fixed pelvis and legs stay grounded.
     b = base_pose(pelvis=[0.0, 0.0, 0.11], p1=74, p2=32, hp=-8, **legs, **hands)
@@ -120,21 +124,21 @@ def stretch_cobra():
 
 
 def stretch_frog():
-    # Kneeling with the knees wide and the feet turned out; forearms on the floor. Key a: hips over the knees.
-    # Key b: hips rocked back toward the heels and lower.
-    legs = dict(ankle_r=[-0.52, -0.72, 0.08], ankle_l=[-0.52, 0.72, 0.08], foot_r=[-0.2, -1, 0], foot_l=[-0.2, 1, 0])
-    # Knee poles keep the knee on the floor: pointing down and out (the solver puts the knee below the hip-ankle line).
-    legs_a = dict(legs, knee_r=[-0.5, -1, -0.7], knee_l=[-0.5, 1, -0.7])
-    legs_b = dict(legs, knee_r=[0, -1, -0.6], knee_l=[0, 1, -0.6])
-    arms = dict(wrist_l=[0.62, 0.22, FLOOR_WRIST_Z], wrist_r=[0.62, -0.22, FLOOR_WRIST_Z],
-                hand_l=[1, 0, 0], hand_r=[1, 0, 0], palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=0.0, grip_r=0.0,
-                elbow_l=[-1, 1, -1], elbow_r=[-1, -1, -1])
-    a = base_pose(pelvis=[-0.03, 0.0, 0.30], p1=90, p2=90, hp=0, **legs_a, **arms)
-    b = base_pose(pelvis=[-0.22, 0.0, 0.30], p1=90, p2=90, hp=0, **legs_b, **arms)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=25, props=[])
+    # Rock about wide, planted knees. Solve the shoulder arc around the grounded elbows.
+    def key(q):
+        x = -.025 - .145*q
+        z = .055 + math.sqrt(.44**2 - .35**2 - x*x)
+        dx, dz = .375-x, .04-z
+        d = math.hypot(dx, dz)
+        a = math.atan2(dz, dx) + math.acos((d*d + .5**2 - .30**2)/d)
+        p = 90-math.degrees(a)
+        return base_pose(pelvis=[x+.03*math.cos(a), 0, z+.03*math.sin(a)], p1=p, p2=p,
+                         **both(ankle=[-.43, .44, .055], knee=[-x, .35, .055-z], foot=[-.25, 1, 0],
+                                wrist=[.645, .18, .04], elbow=[dx-.5*math.cos(a), 0, dz-.5*math.sin(a)],
+                                hand=[1, 0, 0], palm=[0, 0, -1], grip=0))
+    return dict(seconds=4.5, keys=dense(key, rep(dict(q=0), dict(q=1)), 108),
+                cam_az=42, cam_el=36, props=[])
 
-
-# --- standing -------------------------------------------------------------
 
 def stretch_ankle_mobility():
     # Right foot a hand-width (toes 0.085 m) from the wall, right knee drives forward toward the wall.
@@ -159,43 +163,49 @@ def stretch_calf_wall():
 
 
 def stretch_chest_door():
-    # Right forearm vertical on the frame (thin box, inner face at y = -0.55), elbow at shoulder height, out to the side.
-    # Key a: facing forward. Key b: body turned away from the frame (yaw +30), chest opens.
-    frame = [dict(kind="box", center=[x, -0.575, 1.2], size=[0.08, 0.05, 2.4])
-             for x in (-0.75, 0.0)]
-    frame.append(dict(kind="box", center=[-0.375, -0.575, 2.36], size=[0.83, 0.05, 0.08]))
-    feet = dict(ankle_r=[0.0, -0.10, 0.08], ankle_l=[0.0, 0.10, 0.08], foot_r=[1, 0, 0], foot_l=[1, 0, 0],
-                knee_r=[1, 0, 0], knee_l=[1, 0, 0])
-    arm = dict(wrist_r=[0.0, -0.52, 1.58], palm_r=[0, -1, 0], hand_r=[0, 0, 1], elbow_r=[0.2, -1, 0],
-               grip_r=0.0, wrist_l_rel=[0.02, 0.04, -0.565], elbow_l=[-1, 0.2, 0], hand_l=[0, 0, -1],
-               palm_l=[0, -1, 0], grip_l=0.25)
-    a = base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=0, hp=0, yaw=0, **feet, **arm)
-    b = base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=0, hp=0, yaw=30, **feet, **arm)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=150, cam_el=10, props=frame)
+    # Keep the vertical forearm on the near face of the right jamb throughout the turn.
+    frame = [dict(kind="box", center=[.073, y, 1.05], size=[.074, .115, 2.1])
+             for y in (-.48, .52)]
+    frame.append(dict(kind="box", center=[.073, .02, 2.10], size=[.074, 1.115, .07]))
+
+    def key(q):
+        a = math.radians(24*q)
+        sx = .18*math.sin(a)
+        y = -.48 + math.sqrt(.30**2 - sx*sx) + .18*math.cos(a)
+        return base_pose(pelvis=[0, y, .974], p1=0, p2=0, yaw=24*q,
+                         wrist_r=[0, -.48, 1.714], palm_r=[1, 0, 0], hand_r=[0, 0, 1],
+                         elbow_r=[-sx, -.48-y+.18*math.cos(a), 0], grip_r=0)
+    return dict(seconds=4.5, keys=dense(key, rep(dict(q=0), dict(q=1)), 108),
+                cam_az=-57, cam_el=18, props=frame)
 
 
 def stretch_hamstring_standing():
-    # Right heel a step ahead on the floor, toes up, leg straight (knee >= 165). Left leg plants the stance.
-    # Key a: upright, hands hanging. Key b: hinge forward from the hips with a flat back.
-    front = dict(ankle_r=[0.45, -0.10, 0.08], foot_r=[0.3, 0, 1], knee_r=[1, 0, 0])
-    stance = dict(ankle_l=[0.0, 0.10, 0.08], foot_l=[1, 0, 0], knee_l=[1, 0, 0])
-    arms = dict(wrist_r_rel=[0.10, -0.04, -0.55], wrist_l_rel=[0.10, 0.04, -0.55])
-    a = base_pose(pelvis=[0.0, 0.0, 0.85], p1=0, p2=0, hp=0, **front, **stance, **arms)
-    b = base_pose(pelvis=[0.021, 0.0, 0.841], p1=45, p2=50, hp=0, **front, **stance, **arms)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=10, props=[])
+    # Keep the heels and front hip fixed; both hands settle over the forward thigh.
+    def key(q):
+        a = math.radians(19 + 28*q)
+        return base_pose(pelvis=[.04+.03*math.sin(a), 0, .845+.03*math.cos(a)],
+                         p1=19+28*q, p2=19+28*q,
+                         ankle_r=[.45, -.10, .08], foot_r=[.3, 0, 1],
+                         wrist_r=[.17, -.152, .79], wrist_l=[.17, -.026, .79],
+                         hand_r=[.6, 0, -.8], hand_l=[.6, 0, -.8],
+                         palm_r=[-.8, .4, -.6], palm_l=[-.8, -.4, -.6],
+                         grip_l=0, grip_r=0)
+    return dict(seconds=4.5, keys=dense(key, rep(dict(q=0), dict(q=1)), 108),
+                cam_az=22, cam_el=12, props=[])
 
 
 def stretch_lat_wall():
-    # Hands on the wall at hip height, arms straight (wrists at z 1.00). Feet well back, planted.
-    # Key a: hips back, trunk 78. Key b: chest sinks between the arms (shoulders lower), trunk 88 (near horizontal),
-    # legs nearly straight (knees 160-175).
-    hands = dict(wrist_l=[0.545, 0.20, 1.00], wrist_r=[0.545, -0.20, 1.00], hand_l=[0, 0, 1], hand_r=[0, 0, 1],
-                 palm_l=[1, 0, 0], palm_r=[1, 0, 0], grip_l=0.0, grip_r=0.0)
-    feet = dict(ankle_l=[-1.05, 0.10, 0.08], ankle_r=[-1.05, -0.10, 0.08], foot_l=[1, 0, 0], foot_r=[1, 0, 0],
-                knee_l=[1, 0, 0], knee_r=[1, 0, 0])
-    a = base_pose(pelvis=[-0.46, 0.0, 0.75], p1=78, p2=78, hp=0, **hands, **feet)
-    b = base_pose(pelvis=[-0.41, 0.0, 0.70], p1=88, p2=88, hp=0, **hands, **feet)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=-30, cam_el=10, props=[WALL])
+    def key(q):
+        a = math.radians(74 + 15*q)
+        z = .94 + .002*q
+        dz = 1 - z - .47*math.cos(a)
+        x = .545 - math.sqrt(.5698**2 - dz**2) - .47*math.sin(a)
+        return base_pose(pelvis=[x, 0, z], p1=74+15*q, p2=74+15*q,
+                         **both(ankle=[-.424, .11, .08], foot=[1, 0, 0], knee=[1, 0, 0],
+                                wrist=[.545, .18, 1], palm=[1, 0, 0], hand=[0, 0, 1],
+                                elbow=[0, .3, -1], grip=0))
+    return dict(seconds=4.5, keys=dense(key, rep(dict(q=0), dict(q=1)), 108),
+                cam_az=-15, cam_el=13, props=[WALL])
 
 
 EXERCISES = {

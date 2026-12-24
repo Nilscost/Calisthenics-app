@@ -83,13 +83,19 @@ def wrist_seated_mobility():
 
 def forearm_rotation_fist():
     def key(t):
-        a=math.radians(65)*math.sin(2*math.pi*t)
-        k=_all_fours(hands=(1,0,0))
-        for side,sign in [('l',1),('r',-1)]:
-            k['palm_'+side]=[0,-sign*math.cos(a),math.sin(a)]
-            k['grip_'+side]=.95
+        a = math.radians(55)*math.sin(2*math.pi*t)
+        # A firm raised knuckle pad keeps the curled fist above the floor.
+        k = _all_fours(wrist_z=.183, hands=(0, 0, -1))
+        k.update(pelvis=[.0265, 0, .509], p1=62, p2=62, wrist_l=[.44, .18, .183],
+                 wrist_r=[.44, -.18, .183], elbow_l=[-1, .3, 0], elbow_r=[-1, -.3, 0],
+                 ankle_l=[-.43, .09, .055], ankle_r=[-.43, -.09, .055])
+        for side, sign in [('l', 1), ('r', -1)]:
+            k['palm_'+side] = [math.sin(a), -sign*math.cos(a), 0]
+            k['grip_'+side] = .96
         return k
-    return dict(seconds=4,keys=[(i/64,key(i/64)) for i in range(64)],cam_az=35,cam_el=18,props=[])
+    return dict(seconds=4, keys=[(i/96, key(i/96)) for i in range(96)],
+                cam_az=35, cam_el=16, props=[dict(kind='box', center=[.44, 0, .04], size=[.29, .61, .08])],
+                camera_focus=['wrist_r', 'wrist_l', 'elbow_r'], camera_padding=.14)
 
 
 def _back_hand_pushup(knees):
@@ -107,15 +113,17 @@ def _back_hand_pushup(knees):
         top, bottom = key(80), key(86)
         keys = [(0, top), (0.12, top), (0.48, bottom), (0.60, bottom), (0.96, top)]
         return dict(seconds=3.0, keys=keys, cam_az=32, cam_el=18, props=[])
+    # Plant toes instead of the insteps. Keep the back of each hand still.
     def key(a):
         rad = math.radians(a)
-        pelvis = [-0.8 + 0.8998 * math.cos(rad), 0, 0.08 + 0.8998 * math.sin(rad)]
-        return base_pose(pelvis=pelvis, p1=90 - a, p2=90 - a, hp=-5,
-                         ankle_l=[-0.8, 0.10, 0.08], ankle_r=[-0.8, -0.10, 0.08],
+        pelvis = [-1.02 + .8998*math.cos(rad), 0, .189 + .8998*math.sin(rad)]
+        return base_pose(pelvis=pelvis, p1=90-a, p2=90-a, hp=-5,
+                         ankle_l=[-1.02, .09, .189], ankle_r=[-1.02, -.09, .189],
                          knee_l=[0, 0, -1], knee_r=[0, 0, -1],
-                         foot_l=[-1, 0, 0], foot_r=[-1, 0, 0], **arms)
-    keys = [(0, key(20)), (0.12, key(20)), (0.48, key(18)), (0.60, key(18)), (0.96, key(20))]
-    return dict(seconds=3.0, keys=keys, cam_az=32, cam_el=18, props=[])
+                         foot_l=[.55, 0, -.835], foot_r=[.55, 0, -.835], **arms)
+    arms.update(elbow_l=[-1, .35, 0], elbow_r=[-1, -.35, 0])
+    keys = dense(key, rep(dict(a=17.4), dict(a=15.45)), 72)
+    return dict(seconds=3, keys=keys, cam_az=25, cam_el=15, props=[])
 
 
 def wrist_pushup_knees():
