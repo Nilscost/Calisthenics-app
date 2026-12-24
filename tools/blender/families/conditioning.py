@@ -277,18 +277,30 @@ def eight_count_t_pushup():
 
 
 def _mountain(kind):
-    keys=[]
-    for n in range(121):
-        t=n/120;w=math.sin(2*math.pi*t)
-        drives=(max(0,w),max(0,-w)) if kind=='slow' else ((1+w)/2,(1-w)/2)
-        p=_pushup_line(20,(0,0,1))
-        for side,sgn,u in (('r',-1,drives[0]),('l',1,drives[1])):
-            y=sgn*.10-sgn*.33*u if kind=='cross' else sgn*.10
-            p['ankle_'+side]=[-.80+.90*u,y,.08+.10*math.sin(math.pi*u)]
-            p['foot_'+side]=[1,0,0]
-            p['knee_'+side]=[1,-sgn*.5 if kind=='cross' else sgn*.15,1]
-        keys.append((t,p))
-    return dict(seconds=4 if kind=='slow' else 2.4,keys=keys,cam_az=35 if kind=='cross' else 30,cam_el=22,props=[])
+    # Trace the thigh arc explicitly: a fixed upward IK pole flips the
+    # knees through the back as the ankle passes under the hip.
+    keys = []
+    for i in range(96):
+        t = i / 96
+        beat = math.sin(2*math.pi*t) if kind == 'slow' else math.cos(2*math.pi*t)
+        p = base_pose(pelvis=[-.21, 0, .514], p1=80, p2=79, hp=-5,
+                      **both(wrist=[.25, .225, .035], elbow=[-1, .35, 0],
+                             palm=[0, 0, -1], hand=[1, 0, 0], grip=0))
+        for side, sign in (('r', -1), ('l', 1)):
+            u = max(0, -sign*beat)**2 if kind == 'slow' else (1-sign*beat)/2
+            a = math.radians(-157 + 139*u)
+            y = -sign*.30*u*u if kind == 'cross' else 0
+            radius = math.sqrt(.44**2-y*y)
+            knee = [-.23954+radius*math.cos(a), sign*.09+y, .50879+radius*math.sin(a)]
+            dz = .195+.073*math.sin(math.pi*u)-knee[2]
+            dy = -.42*y
+            ankle = [knee[0]-math.sqrt(.43**2-dz*dz-dy*dy), knee[1]+dy, knee[2]+dz]
+            p['ankle_'+side] = ankle
+            p['knee_'+side] = [knee[j]-(ankle[j]+[-.23954, sign*.09, .50879][j])/2 for j in range(3)]
+            p['foot_'+side] = [.45, 0, -1]
+        keys.append((t, p))
+    return dict(seconds=4 if kind == 'slow' else 1.35, keys=keys,
+                cam_az=59 if kind == 'cross' else 22, cam_el=24, props=[])
 
 
 def mountain_climber_slow(): return _mountain('slow')
