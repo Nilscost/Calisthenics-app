@@ -174,50 +174,49 @@ def _hinge_legs(right_ax=0.0):
                 knee_l=[1, 0, 0], knee_r=[1, 0, 0], foot_l=[1, 0, 0], foot_r=[1, 0, 0])
 
 
-def kettlebell_deadlift():
-    # Kettlebell between the feet; hinge with a flat back, hands at the bell. Bottom: bell at knee height.
-    weight = dict(kind="weight", type="kettlebell", joint="wrist_r", off=[0.0, 0.07, -0.05])
+def _bell_lift(swing=False, single=False):
+    # Renderer places the bell centre 13 cm below the hand midpoint.
+    weight = dict(kind='weight', type='kettlebell', joint='wrist_r',
+                  off=[0, 0 if single else .045, .02])
 
-    def key(pz, px, pitch, wz, hx):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch, hp=0,
-                         wrist_l=[hx, 0.07, wz], wrist_r=[hx, -0.07, wz],
-                         palm_l=[0, 0, -1], palm_r=[0, 0, -1], hand_l=[0, 0, -1], hand_r=[0, 0, -1],
-                         grip_l=0.9, grip_r=0.9, elbow_l=[0, 1, -0.2], elbow_r=[0, -1, -0.2],
-                         **_hinge_legs())
-    top = key(0.955, 0.0, 0, 0.92, 0.02)
-    bottom = key(0.93, -0.12, 70, 0.66, 0.30)
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=10, props=[weight])
+    def pose(q):
+        pitch = 62*q*q if swing else 70*q
+        a = math.radians(pitch)
+        x = -.30*math.sin(a)
+        z = (.970 if swing else .977) - (.208 if swing else .317)*q*q
+        p = base_pose(pelvis=[x, 0, z], p1=pitch, p2=pitch,
+                      **_feet(0, .215 if swing else .15, (1, .0, 0)))
+        for side, sign in (('l', 1), ('r', -1)):
+            p['knee_'+side] = [1, sign*.38, 0]
+            # Delay the hinge until the returning bell is near the thighs.
+            angle = math.radians(95-137*q if swing else 18*(1-q))
+            dy = -.18 if single else -.135
+            length = math.sqrt(.5698**2-dy**2)
+            p['wrist_'+side+'_rel'] = [length*math.sin(angle), sign*dy, -length*math.cos(angle)]
+            p['elbow_'+side] = [-1, sign*.4, .1]
+            p['hand_'+side] = [math.sin(angle), 0, -math.cos(angle)]
+            p['palm_'+side] = [-math.cos(angle), 0, -math.sin(angle)]
+            p['grip_'+side] = .93
+        if single:
+            p.update(wrist_l_rel=[.34-.67*q, .13, -.38], hand_l=[.34-.67*q, 0, -.38],
+                     palm_l=[0, -1, 0], grip_l=.1)
+        return p
+
+    keys = dense(pose, rep(dict(q=0), dict(q=1), hold_top=.025, down_end=.55,
+                           hold_bottom=.015 if swing else .07), 96)
+    return dict(seconds=1.65 if swing else 3.5, keys=keys, cam_az=22, cam_el=9, props=[weight])
+
+
+def kettlebell_deadlift():
+    return _bell_lift()
 
 
 def kettlebell_swing():
-    # Two hands on one bell: top, upright body with straight arms and the bell at chest height; bottom, hips back.
-    weight = dict(kind="weight", type="kettlebell", joint="wrist_r", off=[0.0, 0.07, -0.05])
-
-    def key(pz, px, pitch, wx, wz):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch, hp=0,
-                         wrist_l=[wx, 0.07, wz], wrist_r=[wx, -0.07, wz],
-                         palm_l=[0, -1, 0], palm_r=[0, 1, 0], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-                         grip_l=0.9, grip_r=0.9, elbow_l=[0, 1, -0.2], elbow_r=[0, -1, -0.2],
-                         **_hinge_legs())
-    top = key(0.965, 0.0, 0, 0.50, 1.20)
-    bottom = key(0.93, -0.15, 65, 0.25, 0.68)
-    return dict(seconds=2.5, keys=rep(top, bottom), cam_az=35, cam_el=10, props=[weight])
+    return _bell_lift(True)
 
 
 def kettlebell_swing_one_arm():
-    # One hand on the bell (right, working side); top: upright, right arm straight, bell at chest height;
-    # the left arm hangs loosely.
-    weight = dict(kind="weight", type="kettlebell", joint="wrist_r", off=[0.0, 0.0, -0.05])
-
-    def key(pz, px, pitch, wx, wz):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch, hp=0,
-                         wrist_r=[wx, -0.06, wz], palm_r=[0, 1, 0], hand_r=[1, 0, 0], grip_r=0.9,
-                         elbow_r=[0, -1, -0.2],
-                         wrist_l_rel=[0.02, 0.14, -0.52], palm_l=[0, -1, 0], hand_l=[0, 0, -1], grip_l=0.3,
-                         elbow_l=[0, 1, -0.3], **_hinge_legs())
-    top = key(0.965, 0.0, 0, 0.50, 1.20)
-    bottom = key(0.93, -0.15, 65, 0.25, 0.68)
-    return dict(seconds=2.5, keys=rep(top, bottom), cam_az=35, cam_el=10, props=[weight])
+    return _bell_lift(True, True)
 
 
 def _unloaded_hinge(single):
@@ -266,27 +265,12 @@ def jefferson_curl():
                 cam_az=35, cam_el=12, props=[])
 
 
-def _single_leg_hinge(pz_top, px_bot, pz_bot, p_bot, arms_top, arms_bot, props):
-    """Right leg stands; the left leg hangs behind and lifts in line with the body at the bottom."""
-    def key(pz, px, p, free_leg, arms):
-        fields = dict(pelvis=[px, 0, pz], p1=p, p2=p + 4, hp=0,
-                      ankle_r=[0.0, -0.10, 0.08], knee_r=[1, 0, 0], foot_r=[1, 0, 0],
-                      ankle_l_rel=free_leg, knee_l=[1, 0, 0], foot_l=[-1, 0, 0])
-        fields.update(arms)
-        return base_pose(**fields)
-    top = key(pz_top, 0.0, 0, [-0.04, 0.01, -0.85], arms_top)
-    bottom = key(pz_bot, px_bot, p_bot, [-0.80, 0.01, -0.35], arms_bot)
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=35, cam_el=10, props=props)
-
-
 def kettlebell_single_leg_rdl():
-    # Right leg stands; kettlebell in the left hand (opposite the standing leg); left leg reaches behind in line.
-    weight = dict(kind="weight", type="kettlebell", joint="wrist_l", off=[0.0, 0.0, -0.05])
-    arms_top = dict(wrist_l_rel=[0.02, 0.10, -0.55], wrist_r_rel=[0.02, -0.10, -0.55], palm_l=[0, -1, 0],
-                    palm_r=[0, 1, 0], hand_l=[0, 0, -1], hand_r=[0, 0, -1], grip_l=0.9, grip_r=0.0,
-                    elbow_l=[0, 1, -0.2], elbow_r=[0, -1, -0.2])
-    arms_bot = dict(arms_top, wrist_l_rel=[0.20, 0.10, -0.50])
-    return _single_leg_hinge(0.955, -0.12, 0.92, 60, arms_top, arms_bot, [weight])
+    spec = _unloaded_hinge(True)
+    for _, p in spec['keys']:
+        p.update(grip_l=.93, palm_l=[0, -1, 0], wrist_l_rel=[0, -.08, -.564])
+    spec.update(cam_az=30, props=[dict(kind='weight', type='kettlebell', joint='wrist_l', off=[0, 0, .02])])
+    return spec
 
 
 def single_leg_deadlift():
