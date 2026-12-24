@@ -36,7 +36,7 @@ def carioca():
         return k
     keys = [(0,pose(*feet,0))]
     steps = [(1,.26,-.31,-22),(0,0,-.55,0),(1,-.26,-.74,22),(0,0,-.98,0),
-             (0,.26,-.55,22),(1,0,-.31,0),(0,-.26,-.12,-22),(1,0,.12,0)]
+             (0,.26,-.55,22),(1,0,-.31,0),(0,-.26,-.12,-22),(1,0,.12,0),(0,0,-.12,0)]
     angle = 0
     for n,(side,x,y,turn) in enumerate(steps):
         start = feet[side]
@@ -46,9 +46,9 @@ def carioca():
             advance = u*u if x else u
             feet[side] = [depth, start[1]+advance*(y-start[1]),
                           .08+.13*math.sin(math.pi*u)]
-            keys.append(((n+u)/8,pose(*feet,angle+u*(turn-angle))))
+            keys.append(((n+u)/len(steps),pose(*feet,angle+u*(turn-angle))))
         angle = turn
-    return dict(seconds=4.6,keys=keys,cam_az=63,cam_el=29,props=[])
+    return dict(seconds=4.9,keys=keys,cam_az=63,cam_el=29,props=[])
 
 
 def _shuttle(low):
@@ -113,7 +113,8 @@ def _shuttle(low):
     if low:
         for t,k in reversed(keys[0:5]):
             if t >= .6:
-                keys.append((keys[-1][0]+.24,k))
+                keys.append((keys[-1][0]+.32,k))
+        keys.append((keys[-1][0]+.18,keys[0][1]))
     else:
         keys.append((keys[-1][0]+.22,keys[0][1]))
     duration = keys[-1][0]
@@ -275,7 +276,8 @@ def inchworm():
                                  max(.035,hip+.5*math.cos(a)-math.sqrt(.568**2-dx**2))]
             k['hand_'+side] = [u,0,u-1]
             k['palm_'+side] = [u-1,0,-u]
-        keys.append((1.3*t,k))
+        keys.append((.18+1.3*t,k))
+    keys.insert(0,(0,keys[0][1]))
     for moving in (hands,feet):
         for n in range(12):
             side = n%2
