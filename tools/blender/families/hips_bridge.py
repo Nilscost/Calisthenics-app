@@ -41,12 +41,12 @@ def bridge_reverse_plank():
 def bridge_half():
     # Partial back bridge, hands beside the head and feet flat; elbows remain bent.
     ankles=([0.62,0.10,0.08],[0.62,-0.10,0.08])
-    wrists=([-.20,.23,.035],[-.20,-.23,.035])
+    wrists=([-.59,.225,.035],[-.59,-.225,.035])
     def pose(q):
         z=.13+.39*q
-        pitch=-90-18*q
+        pitch=-90-12*q
         return _pose([.05,0,z],pitch,pitch,ankles,wrists,hp=-6,
-                     elbow_l=[0,1,.2],elbow_r=[0,-1,.2])
+                     elbow_l=[-.7,.32,1],elbow_r=[-.7,-.32,1])
     return dict(seconds=3,keys=_cycle(pose),cam_az=32,cam_el=19,props=[])
 
 def bridge_wall_walkup():
@@ -167,22 +167,28 @@ def back_extension_floor():
     return dict(seconds=3.5, keys=_cycle(pose), cam_az=26, cam_el=16, props=[])
 
 
-def _harop_pose(q, beginner=False):
-    angle=(60 if beginner else 75)*_ease(q)
-    # Keep hips at z=.49 while the trunk rotates over the fixed kneeling base.
-    pelvis=[.03*math.sin(math.radians(angle)),0,.49+.03*math.cos(math.radians(angle))]
-    return base_pose(pelvis=pelvis,p1=angle,p2=angle,hp=0,
-                     ankle_l=[-.43,.10,.08],ankle_r=[-.43,-.10,.08],
-                     knee_l=[0,0,-1],knee_r=[0,0,-1],foot_l=[-1,0,0],foot_r=[-1,0,0],
-                     wrist_l_rel=[.10,.10,-.38],wrist_r_rel=[.10,-.10,-.38],
-                     elbow_l=[0,1,0],elbow_r=[0,-1,0])
-
 def _harop(beginner):
-    anchor=dict(kind="box",center=[-.43,0,.18],size=[.22,.60,.36])
+    # Padded roller over both heels, rather than a solid block through the feet.
+    props=[dict(kind='rod',a=[-.45,-.27,.177],b=[-.45,.27,.177],r=.055)]
+    props.extend(dict(kind='box',center=[-.45,y,.105],size=[.12,.06,.21]) for y in (-.27,.27))
     def pose(t):
         q=.5-.5*math.cos(2*math.pi*t)
-        return _harop_pose(q,beginner)
-    return dict(seconds=4,keys=_keys(pose),cam_az=32,cam_el=18,props=[anchor])
+        if beginner:
+            lean=33*q
+            pitch=83-50*q
+        else:
+            lean=56*q
+            # Fold on descent and open at the turnaround before pulling back.
+            pitch=lean+43*math.sin(2*math.pi*t)**2 if t<.5 else lean
+        a,b=map(math.radians,(lean,pitch))
+        pelvis=[.44*math.sin(a)+.03*math.sin(b),0,.055+.44*math.cos(a)+.03*math.cos(b)]
+        reach=min(.544,pelvis[2]+.47*math.cos(b)-.05)
+        return _pose(pelvis,pitch,pitch,([-.42927,.09,.08],[-.42927,-.09,.08]),
+                     knee_l=[0,0,-1],knee_r=[0,0,-1],foot_l=[-1,0,0],foot_r=[-1,0,0],
+                     wrist_l_rel=[.045,.035,-reach],wrist_r_rel=[.045,-.035,-reach],
+                     elbow_l=[-1,.4,0],elbow_r=[-1,-.4,0])
+    return dict(seconds=4,keys=_keys(pose,120),cam_az=22,cam_el=14,props=props)
+
 
 def harop_curl_beginner(): return _harop(True)
 def harop_curl(): return _harop(False)
