@@ -53,18 +53,23 @@ def bend_and_reach():
 
 
 def high_jumper():
-    feet=([0,.12,.08],[0,-.12,.08])
-    back_z=-math.sqrt(.568**2-.50**2-.07**2)
-    back=([-.50,.07,back_z],[-.50,-.07,back_z]); drive=([.34,.20,.37],[.34,-.20,.37]); over_z=math.sqrt(.568**2-.12**2); overhead=([0,.12,over_z],[0,-.12,over_z])
-    crouch=_army_hop((0,0,.82),feet,p1=20,p2=23,arm_dirs=back)
-    small_push=_army_hop((0,0,.955),feet,p1=8,p2=10,arm_dirs=drive)
-    small_air=_army_hop((0,0,1.055),([0,.12,.18],[0,-.12,.18]),p1=2,p2=3,arm_dirs=drive)
-    soft=_army_hop((0,0,.91),([0,.12,.10],[0,-.12,.10]),p1=15,p2=18,arm_dirs=drive)
-    big_push=_army_hop((0,0,.955),feet,p1=7,p2=8,arm_dirs=overhead)
-    big_air=_army_hop((0,0,1.13),([0,.12,.255],[0,-.12,.255]),p1=0,p2=1,arm_dirs=overhead)
-    big_land=_army_hop((0,0,.89),([0,.12,.09],[0,-.12,.09]),p1=18,p2=20,arm_dirs=overhead)
-    recover=_army_hop((0,0,.955),feet)
-    return dict(seconds=3.8,keys=_army_hop_keys([(0,crouch),(.10,crouch),(.20,small_push),(.25,small_air),(.31,soft),(.40,crouch),(.52,big_push),(.60,big_air),(.68,big_land),(.78,recover),(.92,crouch)]),cam_az=30,cam_el=12,props=[])
+    # Separate the swing parameter from shoulder position to preserve reach.
+    def key(height,ankle,pitch,angle,point):
+        a=math.radians(angle)
+        arms=tuple([.565*math.sin(a),sign*.055,-.565*math.cos(a)] for sign in (1,-1))
+        return _key((-.11*max(0,(.96-height)/.17),0,height),pitch,pitch,
+                    feet=([0,.12,ankle],[0,-.12,ankle]),arms=arms,
+                    hands=arms,footdirs=([1,0,-point],[1,0,-point]),
+                    elbows=([0,1,0],[0,-1,0]))
+    beats=[(0,.79,.08,27,-53,0),(.07,.79,.08,27,-53,0),
+           (.17,.994,.112,6,78,.18),(.215,1.07,.188,2,96,.28),
+           (.26,.994,.112,6,92,.18),(.36,.79,.08,27,-53,0),
+           (.50,.997,.116,5,158,.20),(.57,1.19,.31,0,177,.48),
+           (.64,.997,.116,5,170,.20),(.74,.78,.08,27,88,0),
+           (.86,.96,.08,3,0,0),(.985,.79,.08,27,-53,0)]
+    keys=[(t,dict(height=z,ankle=h,pitch=p,angle=a,point=f)) for t,z,h,p,a,f in beats]
+    return dict(seconds=3,keys=dense(key,keys,144),interpolation='continuous',
+                cam_az=26,cam_el=10,props=[])
 
 
 def squat_bender():
@@ -101,6 +106,7 @@ def windmill_army():
     def key(q,s):
         p=_key((-.24*q,0,.925-.29*q),70*q,90*q,0,roll=s*45*q,
             feet=([0,.30,.08],[0,-.30,.08]))
+        p['head_turn']=s*55*q
         sh=_army_shoulders(p);low='r' if s>0 else 'l';high='l' if s>0 else 'r'
         # At the end, the low fingertips meet the outside of the opposite foot.
         C=[0,s*.36,.08];v=[C[i]-sh[low][i] for i in range(3)]
@@ -120,38 +126,23 @@ def windmill_army():
 
 
 def prone_row_army():
-    pelvis = [0.0, 0.0, .12]
-
-    def key(pull):
-        p1, p2 = (90.0, 80.0) if pull else (90.0, 90.0)
-        sh_l = _army_ref_shoulder(pelvis, p1, p2, 1)
-        sh_r = _army_ref_shoulder(pelvis, p1, p2, -1)
-        if pull:
-            # Short pull to the shoulders, with the fists raised and elbows sweeping back.
-            ez=math.sqrt(.30**2-.24**2-.17**2)
-            fz=math.sqrt(.27**2-.24**2-.10**2)
-            wrists=([sh_l[0],sh_l[1]+.07,sh_l[2]+ez+fz],
-                    [sh_r[0],sh_r[1]-.07,sh_r[2]+ez+fz])
-            elbows=([-.24,.17,ez],[-.24,-.17,ez])
-            grips = (.95, .95)
-        else:
-            # Reach along the full .568 m arm radius; hands stay 20 cm above the floor.
-            dz = .20 - sh_l[2]
-            dx = math.sqrt(.568 ** 2 - dz ** 2)
-            wrists = ([sh_l[0] + dx, sh_l[1], .20],
-                      [sh_r[0] + dx, sh_r[1], .20])
-            elbows = ([0, .2, 1], [0, -.2, 1])
-            grips = (.15, .15)
-        return _army_ref_pose(pelvis, p1, p2,
-                              ([-.8993, .09, .12], [-.8993, -.09, .12]),
-                              ([1, 0, 0], [1, 0, 0]), wrists,
-                              ([1, 0, 0], [1, 0, 0]), elbows,
-                              knees=([0, 1, 0], [0, -1, 0]), grips=grips)
-
-    reach, pull = key(False), key(True)
-    return dict(seconds=3.8,
-                keys=[(0.0, reach), (.12, reach), (.43, pull), (.55, pull), (.88, reach)],
-                cam_az=30, cam_el=24, props=[])
+    def key(q):
+        p=_key((0,0,.12),90,90-11*q,
+               feet=([-.8995,.09,.09],[-.8995,-.09,.09]),
+               footdirs=([-1,0,-.2],[-1,0,-.2]),knees=([0,1,0],[0,-1,0]))
+        for side,sign in [('l',1),('r',-1)]:
+            sh=_army_shoulders(p)[side]
+            a=math.radians(4+134*q)
+            b=math.radians(-4+14*q)
+            arm=[.295*math.cos(a),sign*.295*math.sin(a),.054]
+            fore=[.27*math.cos(b),sign*.27*math.sin(b),0]
+            p['wrist_'+side]=[x+y+z for x,y,z in zip(sh,arm,fore)]
+            p['elbow_'+side]=arm
+            p['hand_'+side]=fore
+            p['grip_'+side]=.1+.85*q
+        return p
+    return dict(seconds=3.8,keys=dense(key,[(0,{'q':0}),(.1,{'q':0}),(.43,{'q':1}),
+                (.55,{'q':1}),(.94,{'q':0})],96),cam_az=31,cam_el=29,props=[])
 
 
 def turn_and_lunge():
@@ -194,6 +185,15 @@ def turn_and_lunge():
         flat = [1.0,0.0,0.0]
         turnfoot = [d[0],d[1],0.0]
         footdirs = {s:[flat[i]*(1-step)+turnfoot[i]*step for i in range(3)] for s in ('l','r')}
+        # Rotate around the rear forefoot rather than sliding both soles.
+        pivot=[.18,neutral[rear_side][1]]
+        shift=[pivot[i]-.18*d[i]-ankles[rear_side][i] for i in range(2)]
+        for foot in ankles.values():
+            foot[0]+=shift[0]
+            foot[1]+=shift[1]
+        ankles[lead_side][2]+=.12*math.sin(math.pi*step)
+        ankles[rear_side][2]+=.075*step
+        footdirs[rear_side]=[d[0],d[1],-.56*step]
         knee_dirs = {lead_side:d, rear_side:d}
 
         # Hinge over a stable one-metre split stance. The torso stays above
@@ -201,7 +201,7 @@ def turn_and_lunge():
         pz = .955 - .435*sink
         p1 = 90.0*sink
         p2 = 90.0*sink
-        pelvis = [.14*d[0]*step, .14*d[1]*step, pz]
+        pelvis = [.14*d[0]*step+shift[0], .14*d[1]*step+shift[1], pz]
         p = _key(pelvis, p1, p2, 0, yaw=yaw,
                  feet=(ankles['l'],ankles['r']), footdirs=(footdirs['l'],footdirs['r']),
                  knees=(knee_dirs['l'],knee_dirs['r']))
@@ -211,12 +211,12 @@ def turn_and_lunge():
             # One arm hangs naturally while the opposite palm moves to the
             # floor in the middle of the front/rear foot span.
             sign = 1 if s=='l' else -1
-            rest = [sh[s][0]+.02*d[0], sh[s][1]+sign*.18*left[1], sh[s][2]-.28]
-            target = [.38*d[0], .38*d[1], .035]
+            rest = [sh[s][0]+.04*d[0], sh[s][1]+.04*d[1], sh[s][2]-.54+.245*sink]
+            target = [.38*d[0]+shift[0], .38*d[1]+shift[1], .035]
             p['wrist_'+s] = [rest[i]*(1-reach)+target[i]*reach if s==reach_side else rest[i] for i in range(3)]
-            p['hand_'+s] = d
-            p['palm_'+s] = [0,0,-1]
-            p['elbow_'+s] = [-d[1],d[0],0]
+            p['hand_'+s] = [d[0]*sink,d[1]*sink,sink-1]
+            p['palm_'+s] = [d[0]*(1-sink),d[1]*(1-sink),-sink]
+            p['elbow_'+s] = [-d[0]+.45*sign*left[0],-d[1]+.45*sign*left[1],0]
         # The first key remains the clearly readable standing start; there is
         # no kneeling/all-fours transition in either half of the loop.
         return p
@@ -229,9 +229,11 @@ def y_squat():
     footdirs = ([1, 0, 0], [1, 0, 0])
 
     def key(pz):
-        pelvis = [0.0, 0.0, pz]
-        sh_l = _army_ref_shoulder(pelvis, 0, 0, 1)
-        sh_r = _army_ref_shoulder(pelvis, 0, 0, -1)
+        q=(.9715-pz)/.4015
+        pitch=24*q
+        pelvis = [-.177*q, 0.0, pz]
+        sh_l = _army_ref_shoulder(pelvis,pitch,pitch,1)
+        sh_r = _army_ref_shoulder(pelvis,pitch,pitch,-1)
         # Straight arms form a Y, each exactly .568 m from shoulder to wrist.
         angle = math.radians(35)
         dy = .568 * math.sin(angle)
@@ -240,7 +242,7 @@ def y_squat():
                   [sh_r[0], sh_r[1] - dy, sh_r[2] + dz])
         arms = ([0, math.sin(angle), math.cos(angle)],
                 [0, -math.sin(angle), math.cos(angle)])
-        return _army_ref_pose(pelvis, 0, 0, feet, footdirs, wrists, arms,
+        return _army_ref_pose(pelvis, pitch, pitch, feet, footdirs, wrists, arms,
                               ([0, 0, 1], [0, 0, 1]),
                               knees=([1, 0, 0], [1, 0, 0]))
 
@@ -257,8 +259,8 @@ def front_kick_toe_touch():
 
     def key(sign, q):
         # The lower and upper spine segment turns together into a forward hip hinge.
-        p1, p2 = 20.0 * q, 45.0 * q
-        pelvis = [pelvis_x, 0.0, .973]
+        p1, p2 = 32.0 * q, 32.0 * q
+        pelvis = [pelvis_x, 0.0, .973-.004*q]
         up1, left1 = trunk_frame(p1, 0, 0)
         hip_l = [pelvis[i] - .03 * up1[i] + .09 * left1[i] for i in range(3)]
         hip_r = [pelvis[i] - .03 * up1[i] - .09 * left1[i] for i in range(3)]
@@ -341,147 +343,118 @@ def leg_tuck_and_twist():
 
 
 def side_to_side_knee_lifts():
-    base=([0,.11,.08],[0,-.11,.08])
-    def centered(x=0):
-        return _army_hop((x,0,.90),([x,.11,.08],[x,-.11,.08]),p1=3,p2=4,
-                         arm_dirs=((.10,.10,-.43),(.10,-.10,-.43)))
     def knee_lift(left_active, x):
         raised=([x+.35,.11,.72],[x,-.11,.08]) if left_active else ([x,.11,.08],[x+.35,-.11,.72])
         p=_army_hop((x,0,.95),raised,p1=8,p2=12,
-                    arm_dirs=((.03,-.18,-.47),(.03,.18,-.47)),
+                    arm_dirs=((.025,.055,-.49),(.025,-.055,-.49)),
                     knees=([1,0,0],[1,0,0]))
         # Solve provisional leg, then put the opposite hand midpoint on the actual knee.
-        J=__import__('poses').solve(p,{})
+        J=solve(p,{})
         K=J['knee_l' if left_active else 'knee_r']
         target=[K[0]+.05,K[1],K[2]+.085]
         if left_active: p['wrist_r']=target; p['hand_r']=[0,0,-1]; p['palm_r']=[-1,0,0]; p['contact_r']=1
         else: p['wrist_l']=target; p['hand_l']=[0,0,-1]; p['palm_l']=[-1,0,0]; p['contact_l']=1
         return p
-    center=centered(); r=knee_lift(False,.05); l=knee_lift(True,-.05)
-    # The brief two-foot flight shifts the next support by only 5 cm.
-    flight_r=_army_hop((.05,0,1.00),([.05,.11,.18],[.05,-.11,.18]),p1=2,p2=3)
-    flight_l=_army_hop((-.05,0,1.00),([-.05,.11,.18],[-.05,-.11,.18]),p1=2,p2=3)
-    return dict(seconds=4.0,keys=_army_hop_keys([(0,center),(.10,center),(.16,flight_r),(.20,r),(.26,r),(.34,flight_l),(.38,l),(.44,l),(.52,flight_r),(.56,r),(.62,r),(.70,flight_l),(.74,l),(.80,l),(.85,_army_hop((0,0,1.0),([0,.11,.18],[0,-.11,.18]))),(.90,center),(.97,center)]),cam_az=28,cam_el=12,props=[])
+    beats=[]
+    for i in range(4):
+        sign=1 if i%2==0 else -1
+        tap=knee_lift(sign<0,0)
+        flight=_army_hop((0,0,1.01),([0,.17,.17],[0,-.17,.17]),p1=4,p2=4)
+        for name in ('pelvis','ankle_l','ankle_r','wrist_l','wrist_r'):
+            tap[name][1]+=.065*sign
+        load=_army_hop((0,.065*sign,.88),([0,.175,.08],[.16,-.055,.32]) if sign>0 else
+                       ([.16,.055,.32],[0,-.175,.08]),p1=9,p2=9)
+        beats.extend([(i/4,load),((i+.18)/4,tap),((i+.42)/4,tap),
+                      ((i+.53)/4,load),((i+.765)/4,flight)])
+    return dict(seconds=2.6,keys=_army_hop_keys(beats),cam_az=48,cam_el=12,props=[])
+
+def _bounds(stops, period, flight, pose):
+    """Each cycle begins at compression. Keep travel in flight and load in stance."""
+    count=len(stops)-1
+    keys=[]
+    stance=(period-flight)/2
+    for i in range(count*48):
+        cycle,step=divmod(i,48)
+        t=period*step/48
+        u=max(0,min(1,(t-stance)/flight))
+        load=max(0,1-min(t,period-t)/stance)
+        rise=4.905*flight**2*u*(1-u)
+        keys.append((i/(count*48),pose(stops[cycle],stops[cycle+1],u,rise,math.sin(load*math.pi/2))))
+    return dict(seconds=period*count,keys=keys,interpolation='continuous',props=[])
 
 
 def straddle_run():
-    # Eight diagonal single-leg bounds. Local left/right foot identities stay fixed;
-    # pelvis follows the alternating support side while only airborne feet travel.
-    beats=[]; t=0.0; x0=0.0; yc0=-.22
-    def shape(x,yc,support,air=False,pz=None):
-        if pz is None: pz=1.04 if air else .94
-        zsup=.20 if air else .08; zfree=.27 if air else .18
-        al=[x,yc+.12,zsup if support=='L' or air else zfree]
-        ar=[x,yc-.12,zsup if support=='R' or air else zfree]
-        return _army_hop((x,yc,pz),(al,ar),p1=5 if air else 11,p2=7 if air else 13,
-                         knees=([1,0,0],[1,0,0]),arm_dirs=((.32,.24,.10),(.32,-.24,.10)))
-    current=shape(x0,yc0,'L',False); beats.extend([(0,current),(.06,current)])
-    dests=[(.15,.22),(.30,-.22),(.45,.22),(.60,-.22),(.45,.22),(.30,-.22),(.15,.22),(0,-.22)]
-    t=.12; prevx=x0; prevy=yc0; support='L'
-    for x,yc in dests:
-        # push retains the exact previous planted support target
-        push=shape(prevx,prevy,support,False,.94)
-        flight=shape(x,yc,support,True,1.04)
-        next_support='R' if support=='L' else 'L'
-        land=shape(x,yc,next_support,False,.91)
-        beats.extend([(t,push),(t+.035,flight),(t+.075,land)])
-        t+=.105; prevx=x; prevy=yc; support=next_support
-    beats.append((.96,beats[0][1]))
-    return dict(seconds=4.8,keys=_army_hop_keys(beats),cam_az=32,cam_el=12,props=[])
+    # Right support at the start; first landing is on the left.
+    def pose(a,b,u,h,load):
+        x,y=[a[i]+(b[i]-a[i])*u for i in range(2)]
+        s=y/.19
+        ankles=tuple([x-.05*(1-side*s),y+.085*side,.08+h+.06*(1-side*s)] for side in (1,-1))
+        arms=tuple([.24-.17*side*s,.045*side,-.26] for side in (1,-1))
+        return _army_hop((x-.04*load,y,.96+h-.115*load),ankles,
+                         p1=7+9*load,p2=7+9*load,arm_dirs=arms)
+    stops=[(.24*min(i,8-i),.19 if i%2 else -.19) for i in range(9)]
+    return dict(_bounds(stops,.51,.275,pose),cam_az=51,cam_el=20)
 
 
-def half_squat_laterals():
-    # Left/right/right/left step-hops: low pelvis throughout; travel occurs in flight.
-    def pose(y,z=.08,low=True):
-        pz=(.60 if low else .94)+(z-.08)
-        return _army_hop((0,y,pz),([0,y+.13,z],[0,y-.13,z]),p1=19 if low else 3,p2=22 if low else 4,
-            arm_dirs=((.36,.08,-.02),(.36,-.08,-.02)))
-    start=pose(0); beats=[(0,start),(.07,start)]; t=.12
-    current=0.0
-    for dest in (.20,0,-.20,0):
-        push=pose(current)
-        flight=pose(dest,.16)
-        landing=pose(dest,.08)
-        beats.extend([(t,push),(t+.035,flight),(t+.075,landing)])
-        t+=.18; current=dest
-    beats.extend([(.91,pose(0)),(.97,start)])
-    return dict(seconds=4.0,keys=_army_hop_keys(beats),cam_az=30,cam_el=12,props=[])
+def _squat_hops(lateral):
+    def pose(a,b,u,h,load):
+        d=a+(b-a)*u
+        x,y=(0,d) if lateral else (d,0)
+        z=.08+h
+        pz=(.81-.15*load if lateral else .961-.30*load)+h
+        pitch=18+10*load if lateral else 6+22*load
+        arms=tuple([.34,side*.03,.015] for side in (1,-1))
+        p=_army_hop((x-.135*load,y,pz),([x,y+.14,z],[x,y-.14,z]),
+                         p1=pitch,p2=pitch,arm_dirs=arms)
+        for side,sign in [("l",1),("r",-1)]:
+            p["elbow_"+side]=[-1,.25*sign,-1]
+            p["hand_"+side]=[1,0,.8]
+        return p
+    return dict(_bounds([0,.31,0,-.31,0],.60 if lateral else .78,.225 if lateral else .26,pose),
+                cam_az=68 if lateral else 18,cam_el=14)
 
 
-def frog_jumps():
-    # Forward, back, back, forward; squat loading, extension, two-foot flight and soft squat.
-    def squat(x,z=.08,pz=.60):
-        return _army_hop((x,0,pz),([x,.12,z],[x,-.12,z]),p1=20,p2=23,
-                         arm_dirs=((.44,.10,-.10),(.44,-.10,-.10)))
-    def extend(x):
-        return _army_hop((x,0,.955),([x,.12,.08],[x,-.12,.08]),p1=5,p2=7,
-                         arm_dirs=((.38,.10,.20),(.38,-.10,.20)))
-    beats=[(0,squat(0)),(.08,squat(0))]; t=.12
-    current=0.0
-    for x in (.24,0,-.24,0):
-        push=extend(current)
-        flight=_army_hop((x,0,1.02),([x,.12,.16],[x,-.12,.16]),p1=3,p2=5,
-                         arm_dirs=((.40,.10,.16),(.40,-.10,.16)))
-        land=squat(x,.08,.60)
-        beats.extend([(t,push),(t+.035,flight),(t+.075,land)])
-        t+=.18; current=x
-    beats.append((.97,beats[0][1]))
-    return dict(seconds=4.0,keys=_army_hop_keys(beats),cam_az=30,cam_el=13,props=[])
+def half_squat_laterals(): return _squat_hops(True)
+def frog_jumps(): return _squat_hops(False)
 
 
 def quarter_turn_jump():
-    # Chest square; ankles, toe vectors and knee poles rotate through each 90 degree turn.
-    def pose(deg, airborne=False, low=True):
-        a=math.radians(deg); z=.18 if airborne else .08
-        ankles=([-.13*math.sin(a),.13*math.cos(a),z],[.13*math.sin(a),-.13*math.cos(a),z])
-        direction=[math.cos(a),math.sin(a),0]
-        pz=.70 if airborne else (.60 if low else .94)
-        return _army_hop((0,0,pz),ankles,p1=18 if low else 3,p2=21 if low else 4,
-            knees=(direction,direction),foot_dirs=(direction,direction),arm_dirs=((.35,.15,.12),(.35,-.15,.12)))
-    center=pose(0); beats=[(0,center),(.07,center)]; t=.10; current=0
-    for angle in (-90,0,90,0):
-        source=pose(current)
-        beats.extend([(t,source),(t+.035,pose(angle,True)),(t+.075,pose(angle,False))])
-        t+=.18; current=angle
-    beats.append((.97,center))
-    return dict(seconds=4.2,keys=_army_hop_keys(beats),cam_az=30,cam_el=14,props=[])
+    def pose(a,b,u,h,load):
+        yaw=a+(b-a)*u
+        t=math.radians(yaw)
+        c,s=math.cos(t),math.sin(t)
+        feet=tuple([-.13*side*s,.13*side*c,.08+h] for side in (1,-1))
+        d=[c,s,0]
+        pitch=5+12*load
+        p=_army_hop((-.1*c*load,-.1*s*load,.92+h-.255*load),feet,p1=pitch,p2=pitch,
+                    yaw=yaw,knees=(d,d),foot_dirs=(d,d))
+        # Counter-rotate the chest; set arm targets in the fixed chest frame.
+        p['thoracic_twist']=-yaw
+        j=solve(p,{})
+        for side,sign in [('l',1),('r',-1)]:
+            sh=j['shoulder_'+side]
+            p['wrist_'+side]=[sh[0]+.38,sh[1]+sign*.08,sh[2]-.05]
+            p['hand_'+side]=[1,0,.55]
+            p['elbow_'+side]=[-1,.23*sign,-1]
+        return p
+    return dict(_bounds([0,-90,0,90,0],.84,.31,pose),cam_az=53,cam_el=18)
 
 
-def criss_cross_jump():
-    def pose(which,air=False,load=False):
-        z=.16 if air else .08
-        if which=='L': ankles=([.07,-.055,z],[-.07,.055,z])
-        else: ankles=([-.07,-.055,z],[.07,.055,z])
-        return _army_hop((0,0,.90 if load else (.99 if air else .94)),ankles,p1=2 if not load else 8,p2=3 if not load else 10,
-                         arm_dirs=((.06,.04,-.55),(.06,-.04,-.55)))
-    start=pose('L'); beats=[(0,start),(.08,start)]; t=.12; current='L'
-    for which in ('R','L','R','L'):
-        push=pose(current,load=True)  # exact source landing coordinates
-        flight=pose(which,air=True)
-        land=pose(which)
-        beats.extend([(t,push),(t+.035,flight),(t+.075,land)])
-        t+=.18; current=which
-    beats.append((.97,start))
-    return dict(seconds=3.4,keys=_army_hop_keys(beats),cam_az=28,cam_el=14,props=[])
+def _switch_jump(cross):
+    def pose(a,b,u,h,load):
+        s=a+(b-a)*u
+        y=.13-.19*s*s if cross else .12
+        x=(.112 if cross else .185)*s
+        feet=([x,y,.08+h],[-x,-y,.08+h])
+        return _army_hop((-.045*load,0,.948+h-.097*load),feet,p1=4+7*load,p2=5+7*load,
+                         yaw=0 if cross else -19*s,
+                         arm_dirs=((.12,.075,-.50),(.12,-.075,-.50)))
+    return dict(_bounds([1,-1,1,-1,1],.46 if cross else .54,.23,pose),
+                cam_az=59 if cross else 32,cam_el=15)
 
 
-def alternate_twist_jump():
-    # Short flight between staggered landings; modest shared yaw shows hip rotation.
-    def stance(front,air=False,load=False):
-        z=.15 if air else .08
-        if front=='L': ankles=([.17,.12,z],[-.17,-.12,z]); yaw=-12
-        else: ankles=([-.17,.12,z],[.17,-.12,z]); yaw=12
-        return _army_hop((0,0,.90 if load else (.99 if air else .94)),ankles,p1=8 if load else 2,p2=10 if load else 4,yaw=yaw,
-                         arm_dirs=((.20,.20,.10),(.20,-.20,.10)))
-    first=stance('L'); beats=[(0,first),(.08,first)]; t=.12; current='L'
-    for side in ('R','L','R','L'):
-        push=stance(current,load=True)
-        air=stance(side,air=True)
-        land=stance(side)
-        beats.extend([(t,push),(t+.035,air),(t+.075,land)])
-        t+=.18; current=side
-    beats.append((.97,first))
-    return dict(seconds=3.8,keys=_army_hop_keys(beats),cam_az=30,cam_el=12,props=[])
+def criss_cross_jump(): return _switch_jump(True)
+def alternate_twist_jump(): return _switch_jump(False)
 
 
 def _army_shoulders(p):

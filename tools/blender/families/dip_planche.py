@@ -113,20 +113,22 @@ def dip_straight_bar():
 
 
 def dip_l_sit():
-    bars=_bars()
     def k(t):
-        pz=1.14-.27*t;p1=4+8*t
-        p=_bar_dip(pz,p1=p1,p2=p1,wx=-.03,ankle_rel=[.87,.02,0],knee=(1,0,0))
+        p=_bar_dip(1.142-.34*t,px=-.04+.185*t,p1=0,p2=0,wx=0,
+                   ankle_rel=[.8695,0,0],knee=(0,0,1))
+        p.update(both(foot=[1,0,0]))
         return p
-    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),48),cam_az=28,cam_el=12,props=bars)
+    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),72),cam_az=21,cam_el=8,props=_bars())
 
 
 def dip_forward_lean():
-    bars=_bars()
     def k(t):
-        pz=1.12-.27*t;lean=42
-        return _bar_dip(pz,p1=lean,p2=lean,wx=-.06,ankle_rel=[-.02,.02,-.60],knee=(0,0,1))
-    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),48),cam_az=28,cam_el=12,props=bars)
+        # Keep the shoulders forward and heels behind, knees flexing forward.
+        p=_bar_dip(1.2-.229*t,px=-.052,p1=42,p2=42,wx=0,
+                   ankle_rel=[-.55,.015,-.565],knee=(1,0,-1))
+        p.update(both(foot=[-.35,0,-1]))
+        return p
+    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),72),cam_az=24,cam_el=9,props=_bars())
 
 
 def dip_russian():
@@ -165,9 +167,9 @@ def dip_korean():
     bar=[dict(kind='bar',z=1.02,half=.65,r=.017,x=-.12)]
     def k(pz,pitch):
         return base_pose(pelvis=[.04,0,pz],p1=pitch,p2=pitch,hp=0,
-            **both(wrist=[-.12,.25,1.02],elbow=[1,.2,0],hand=[1,0,0],palm=[0,0,1],grip=.9,
+            **both(wrist=[-.16,.25,1.067],elbow=[-1,.2,0],hand=[0,0,-1],palm=[1,0,0],grip=.95,
                    ankle_rel=[.40,.02,-.58],knee=[1,0,0],foot=[1,0,0]))
-    return dict(seconds=3.5,keys=rep(k(1.08,2),k(.90,8)),cam_az=28,cam_el=12,props=bar)
+    return dict(seconds=3.5,keys=rep(k(1.118,2),k(.93,8)),cam_az=18,cam_el=10,props=bar)
 
 
 def _folded(pelvis, pitch, knee_dir, shin_y, shin_z, elbow):
@@ -201,7 +203,8 @@ def _planche_hold(straddle):
     def k(breath):
         return base_pose(pelvis=[-.035,0,.40+breath],p1=90,p2=90,hp=0,
             **both(wrist=[0,.20,.035],elbow=[-.2,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0,
-                   ankle_rel=[-.8164 if straddle else -.8697,.30 if straddle else .005,0],knee=[0,0,1],foot=[1,0,0]))
+                   ankle_rel=[-.781 if straddle else -.868,.38 if straddle else -.045,0],
+                   knee=[0,0,-1],foot=[-1,.49 if straddle else 0,0]))
     return dict(seconds=3,keys=rep(k(0),k(.002)),cam_az=28,cam_el=18,props=[])
 
 
