@@ -84,49 +84,44 @@ def pushup_single_leg():
     return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[])
 
 def pushup_hindu():
-    def dog():
-        return base_pose(pelvis=[-.60,0,.755],p1=160,p2=160,hp=-60,
-            **both(ankle=[-1.1,.12,.08],foot=[1,0,-.3],knee=[0,0,1],wrist=[.05,.24,.035],elbow=[-.5,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0))
-    def dive(u):
-        # sweep pelvis toward the hands while the spine lowers from an inverted V to horizontal
-        return base_pose(pelvis=[-.60+.28*u,0,.755-.42*u],p1=160-70*u,p2=160-70*u,hp=-60*(1-u),
-            **both(ankle=[-1.1,.12,.08],foot=[1,0,-.3],knee=[0,0,1],wrist=[.05,.24,.035],elbow=[-.5,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0))
-    def cobra(u):
-        return base_pose(pelvis=[-.32+.04*u,0,.34],p1=90,p2=30+5*u,hp=0,
-            **both(ankle=[-1.1,.12,.08],foot=[1,0,-.3],knee=[0,0,1],wrist=[.05,.24,.035],elbow=[-.5,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0))
-    def key(t):
-        if t<.25: return dog()
-        if t<.50: return dive((t-.25)/.25)
-        if t<.68: return cobra((t-.50)/.18)
-        return dive(1-(t-.68)/.32)
-    return dict(seconds=3.6,keys=dense(key,[(0,{'t':0}),(1,{'t':1})],48),cam_az=28,cam_el=18,props=[])
+    def key(z,lower,upper):
+        # Solve hip position from the planted toes, keeping both knees extended.
+        a = math.radians(lower)
+        x = math.sqrt(.8696**2-(z-.03*math.cos(a)-.225)**2)+.03*math.sin(a)
+        return base_pose(pelvis=[x,0,z],p1=lower,p2=upper,hp=-12,
+            **both(ankle=[0,.09,.225],foot=[0,0,-1],knee=[0,0,-1],
+                   wrist=[1.29,.23,.035],elbow=[-1,.48,.5],hand=[1,0,0],palm=[0,0,-1],grip=0))
+    path=[(0,.826,135,135),(.27,.53,130,126),(.42,.235,104,85),
+          (.62,.275,60,30),(.69,.275,60,30),(.82,.55,94,95),(.98,.826,135,135)]
+    keys=dense(key,[(t,dict(z=z,lower=l,upper=u)) for t,z,l,u in path],144)
+    return dict(seconds=4,keys=keys,interpolation='continuous',cam_az=19,cam_el=14,props=[])
+
 
 def pushup_pop_up_incline():
-    box=dict(kind='box',center=[.35,0,.485],size=[.5,1.2,.97])
-    def k(a,release=False):
-        p=line(a,ankle_x=-1.1,wrist_x=.21,wrist_z=.97)
-        if release: p['wrist_l']=[.28,.27,1.07];p['wrist_r']=[.28,-.27,1.07]
-        return p
-    return dict(seconds=2.4,keys=[(0,k(53)),(.18,k(33)),(.36,k(53,True)),(.46,k(53)),(.63,k(53)),(.80,k(53,True)),(.9,k(53)),(1,k(53))],cam_az=28,cam_el=18,props=[box])
+    box=dict(kind='box',center=[1.38,0,.45],size=[.5,.84,.90])
+    def k(a,lift):
+        return line(a,ankle_x=0,ankle_z=.225,foot=(0,0,-1),wrist_x=1.20-.1*lift,
+                    wrist_z=.935+.13*lift,wy=.23,elbows=(-1,.6,.2))
+    path=[(0,50,0),(.34,36,0),(.53,54,0),(.69,59,1),(.85,54,0),(.97,50,0)]
+    keys=dense(k,[(t,dict(a=a,lift=l)) for t,a,l in path],96)
+    return dict(seconds=1.6,keys=keys,cam_az=-20,cam_el=14,props=[box])
+
 
 def pushup_kneeling_push_off():
-    mat=dict(kind='box',center=[-.1,0,.015],size=[1.4,.8,.03])
+    mat=dict(kind='box',center=[.18,0,.005],size=[1.82,.8,.01])
     def pose(a):
-        ar=math.radians(a);d=[math.cos(ar),0,math.sin(ar)]
-        pelvis=add([-.75,0,.06],mul(d,.47)); pitch=90-a
-        wz=.035+.585*max(0,min(1,(a-20)/70))
-        wx=-.20 if a<65 else -.48
-        return base_pose(pelvis=pelvis,p1=pitch,p2=pitch,hp=-8,
-          **both(ankle=[-1.18,.08,.07],foot=[-1,0,0],knee=[0,0,-1],wrist=[wx,.27,wz],elbow=[-.6,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0))
-    def key(t):
-        if t<.18: a=90
-        elif t<.42: a=90-(t-.18)/.24*70
-        elif t<.58: a=20
-        elif t<.84: a=20+(t-.58)/.26*70
-        else: a=90
-        return pose(a)
-    keyed=[(0,{'t':0}),(.18,{'t':.18}),(.42,{'t':.42}),(.58,{'t':.58}),(.84,{'t':.84}),(1,{'t':1})]
-    return dict(seconds=2.4,keys=dense(key,keyed,48),cam_az=28,cam_el=18,props=[mat])
+        ar=math.radians(a)
+        pelvis=[.47*math.cos(ar),0,.065+.47*math.sin(ar)]
+        # Plant before absorbing the fall; the shins never move.
+        u=max(0,(a-34)/56)
+        return base_pose(pelvis=pelvis,p1=90-a,p2=90-a,hp=-5,
+          **both(ankle=[-.4295,.09,.085],foot=[-1,0,0],knee=[0,0,-1],
+                 wrist=[.76-.38*u,.235,.045+.73*u],elbow=[-1,.5,.3],
+                 hand=[1,0,0],palm=[0,0,-1],grip=0))
+    path=[(0,90),(.12,90),(.45,34),(.55,13),(.68,34),(.91,90)]
+    return dict(seconds=2.4,keys=dense(pose,[(t,dict(a=a)) for t,a in path],120),
+                interpolation='continuous',cam_az=24,cam_el=12,props=[mat])
+
 
 def _explosive(kind):
     # Fixed toes. Only change the support width while the hands are clear.
@@ -169,15 +164,17 @@ def pushup_clap(): return _explosive('clap')
 def pushup_chest_strike(): return _explosive('chest')
 
 def pushup_wall_push_away():
-    wall=dict(kind='box',center=[.125,0,1.2],size=[.05,1.6,2.4])
-    def k(a):
-        ar=math.radians(a);d=[math.cos(ar),0,math.sin(ar)];pelvis=add([-1.15,0,.08],mul(d,.898));pitch=90-a
-        return base_pose(pelvis=pelvis,p1=pitch,p2=pitch,hp=-8,
-          ankle_l=[-1.15,.10,.08],ankle_r=[-1.15,-.10,.08],foot_l=[.95,0,-.3],foot_r=[.95,0,-.3],knee_l=[0,0,-1],knee_r=[0,0,-1],
-          wrist_r=[.10,-.27,1.25],elbow_r=[-.6,-.7,1],hand_r=[1,0,0],palm_r=[0,0,-1],grip_r=0,
-          wrist_l_rel=[.12,.28,-.20],elbow_l=[-.6,.7,1],hand_l=[1,0,0],palm_l=[0,0,1],grip_l=0)
-    top=k(60);bottom=k(44)
-    return dict(seconds=2.7,keys=rep(top,bottom),cam_az=-25,cam_el=10,props=[wall])
+    wall=dict(kind='box',center=[.665,0,1.2],size=[.05,1.3,2.4])
+    def k(p):
+        a=math.radians(p)
+        return base_pose(pelvis=[.899*math.sin(a),0,.08+.899*math.cos(a)],p1=p,p2=p,
+            **both(ankle=[0,.09,.08],foot=[1,0,0],knee=[1,0,0],grip=0),
+            wrist_r=[.605-.20*max(0,1-p/2),-.21,1.405],elbow_r=[-.2,-.6,-1],
+            hand_r=[0,0,1],palm_r=[1,0,0],wrist_l_rel=[-.16,.04,-.49],
+            elbow_l=[-1,.2,0],hand_l=[0,0,-1],palm_l=[0,-1,0])
+    keys=dense(k,[(t,dict(p=p)) for t,p in [(0,0),(.22,2),(.53,17),(.72,2),(.86,0)]],96)
+    return dict(seconds=2.4,keys=keys,cam_az=-18,cam_el=9,props=[wall])
+
 
 EXERCISES={
  'pushup-uneven':pushup_uneven,'pushup-half-one-arm':pushup_half_one_arm,
