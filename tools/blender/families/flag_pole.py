@@ -152,42 +152,35 @@ def flag_press_hang():
 
 
 def flag_kick_press():
-    # Kick from standing contact; grips and pelvis are shifted together to keep the start at floor level.
-    def kick_pose(p, legs="straight"):
-        k = _straight_press(p)
-        k["pelvis"] = [k["pelvis"][0], k["pelvis"][1], k["pelvis"][2] - 0.42]
-        k["wrist_r"] = [k["wrist_r"][0], k["wrist_r"][1], k["wrist_r"][2] - 0.42]
-        k["wrist_l"] = [k["wrist_l"][0], k["wrist_l"][1], k["wrist_l"][2] - 0.42]
-        # Feet point sideways in the body's local frame: flat at the start, aligned through the kick.
-        r = math.radians(p)
-        foot = [math.cos(r), 0.0, -math.sin(r)]
-        k["foot_r"] = foot; k["foot_l"] = foot
-        # World targets make the floor contacts explicit and let the loop interpolate the kick path.
+    def kick_pose(p):
+        # Keep the vertical press's out-of-plane shoulder offset, but seat
+        # the wrists on the near side of the pole for the kick grip.
+        k = _press_pose(p)
+        for name in ('pelvis', 'wrist_l', 'wrist_r'):
+            k[name][0] += .053
+            k[name][2] -= .38
+        for side in 'lr':
+            k['elbow_'+side] = [0, 1, 0]
+            k['foot_'+side] = [0, -1, 0]  # anatomical forward with roll -90
         joints = solve(k, {})
-        k["ankle_r"] = joints["ankle_r"]
-        k["ankle_l"] = joints["ankle_l"]
-        k.pop("ankle_r_rel", None); k.pop("ankle_l_rel", None)
+        for side in 'lr':
+            del k['ankle_'+side+'_rel']
+            k['ankle_'+side] = joints['ankle_'+side]
         return k
 
-    # Densely follow the pole-grip arc so interpolated shoulders stay within arm reach.
-    # Keep enough source samples along the kick arc that the continuous
-    # sampler interpolates between nearby IK solutions without stretching a
-    # leg at the fast reversal.
-    angles = list(range(0, 181, 5)) + list(range(175, -1, -5))
+    # Slow angular progression near vertical where the fixed-grip triangle
+    # moves fastest. Reverse immediately at the top, with no hold.
     keys = []
-    kick_span = 0.75  # one full kick and return, with no flat apex interval
-    for i, p in enumerate(angles):
-        # Keep the two legs together and long through the kick. The previous
-        # binary straight-to-tuck switch at 135 degrees changed both ankle
-        # targets at once and created a sharp limb-speed spike.
-        keys.append((kick_span * i / (len(angles) - 1), kick_pose(p, "straight")))
+    for i in range(59):
+        u = min(i, 58-i) / 29
+        p = 180 * (u - .4 * math.sin(math.tau*u) / math.tau)
+        keys.append((i/77, kick_pose(p)))
     landing = kick_pose(0)
-    # Keep both feet planted while the pelvis absorbs the return. The old
-    # landing stayed at near-lockout with only a 3 cm pelvis drop; a small
-    # forward shift lets the knees flex without losing either pole hand.
-    landing["pelvis"] = [landing["pelvis"][0] + 0.10, landing["pelvis"][1], landing["pelvis"][2] - 0.02]
-    keys.extend([(0.77, landing), (0.87, kick_pose(0)), (0.97, kick_pose(0))])
-    return dict(seconds=3.2, keys=keys, interpolation="continuous", cam_az=26, cam_el=12, props=[POLE])
+    landing['pelvis'][0] += .061
+    landing['pelvis'][2] -= .014
+    keys.extend([(59/77, landing), (70/77, kick_pose(0))])
+    return dict(seconds=3.2, keys=keys, interpolation="continuous", cam_az=46, cam_el=12, props=[POLE])
+
 
 def flag_vertical_chamber_press():
     return _hold(_press_pose(180, "tuck"), cam=37)

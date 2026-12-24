@@ -132,35 +132,36 @@ def dip_forward_lean():
 
 
 def dip_russian():
-    bars=_bars()
-    # The elbows settle onto the bars, then the athlete rolls forward and presses back to straight-arm support.
-    def k(t):
-        def blend(a,b,u): return a+(b-a)*u
-        def smooth(u): return u*u*(3-2*u)
-        top=(1.136,14,-.025,[-1,.2,0],[.03,.07,-.84])
-        forearm=(.65,45,-.20,[.5,.2,0],[.20,.02,-.40])
-        press=(.94,55,.01,[-1,.2,0],[.10,.02,-.60])
-        if t<.18: vals=top
-        elif t<.48:
-            u=smooth((t-.18)/.30)
-            vals=(blend(top[0],forearm[0],u),blend(top[1],forearm[1],u),blend(top[2],forearm[2],u),
-                  [blend(top[3][i],forearm[3][i],u) for i in range(3)],
-                  [blend(top[4][i],forearm[4][i],u) for i in range(3)])
-        elif t<.56: vals=forearm
-        elif t<.82:
-            u=smooth((t-.56)/.26)
-            vals=(blend(forearm[0],press[0],u),blend(forearm[1],press[1],u),blend(forearm[2],press[2],u),
-                  [blend(forearm[3][i],press[3][i],u) for i in range(3)],
-                  [blend(forearm[4][i],press[4][i],u) for i in range(3)])
-        else:
-            u=smooth((t-.82)/.18)
-            vals=(blend(press[0],top[0],u),blend(press[1],top[1],u),blend(press[2],top[2],u),
-                  [blend(press[3][i],top[3][i],u) for i in range(3)],
-                  [blend(press[4][i],top[4][i],u) for i in range(3)])
-        pz,pitch,wx,ep,legs=vals
-        return _bar_dip(pz,p1=pitch,p2=pitch,wx=wx,wz=1.04,ankle_rel=legs,elbow=ep)
-    return dict(seconds=4,keys=dense(k,[(0,{'t':0}),(1,{'t':1})],64),
-                interpolation='continuous',cam_az=28,cam_el=12,props=bars)
+    # Construct the chain from the fixed grip. Sagittal angles run from
+    # forward (0) through up (90) to the back of the rail (180).
+    def pose(t):
+        def ease(u):
+            u = min(1, max(0, u))
+            return u*u*(3-2*u)
+
+        phase = min(t, 1-t)
+        bend = ease((phase-.015)/.16)
+        roll = ease((phase-.175)/.29)
+        fore = math.radians(90 + 10*bend + 77*roll*(1.6-.6*roll))
+        upper = math.radians(88 - 78*bend + 159*roll)
+        pitch = 6 + 21*bend - 37*roll
+        # At lockout the elbow shares the lateral wrist/shoulder offset;
+        # as it lowers it aligns directly above the rail.
+        dy = .07 * .27/.57 * (1-bend)
+        a = math.sqrt(.27**2 - dy**2)
+        b = math.sqrt(.30**2 - (.07-dy)**2)
+        ex, ez = .10 + a*math.cos(fore), 1.04 + a*math.sin(fore)
+        sx, sz = ex + b*math.cos(upper), ez + b*math.sin(upper)
+        px = sx - .47*math.sin(math.radians(pitch))
+        pz = sz - .47*math.cos(math.radians(pitch))
+        # Feed the actual shoulder-to-elbow vector back to the solver so
+        # the elbow traces the same arc in both directions.
+        return _bar_dip(pz, px, pitch, pitch, wx=.10, wz=1.04,
+                        elbow=(ex-sx, .07-dy, ez-sz),
+                        ankle_rel=(.10+.40*roll, .01, -.82+.18*bend+.18*roll))
+
+    return dict(seconds=5, keys=[(i/120, pose(i/120)) for i in range(120)],
+                interpolation='continuous', cam_az=22, cam_el=12, props=_bars())
 
 
 def dip_korean():
