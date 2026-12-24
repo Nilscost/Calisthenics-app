@@ -48,46 +48,61 @@ def _running_cycle(t, mode):
         elbow_l=[-1,.3,0],elbow_r=[-1,-.3,0],hand_l=[1,0,0],hand_r=[1,0,0])
 
 
-def squat_thrust_step_back():
-    stand,crouch,air,top=_thrust_stages()
-    lower=_conditioning_stage([-.15,0,.72],40,[[0,-.10,.08],[0,.10,.08]],[[.25,-.23,.75],[.25,.23,.75]],hp=-4)
-    hands=[[.25,-.23,.035],[.25,.23,.035]]
-    r_swing=_conditioning_stage([-.25,0,.50],80,[[-.40,-.10,.24],[0,.10,.08]],hands,hp=-8)
-    r_plant=_conditioning_stage([-.20,0,.45],75,[[-.80,-.10,.08],[0,.10,.08]],hands,hp=-8)
-    l_swing=_conditioning_stage([-.05,0,.42],72,[[-.80,-.10,.08],[-.40,.10,.24]],hands,hp=-8)
-    return dict(seconds=5.5,keys=[(0,stand),(.05,lower),(.10,crouch),(.18,r_swing),(.26,r_plant),(.34,l_swing),(.42,top),
-      (.50,top),(.58,l_swing),(.66,r_plant),(.74,r_swing),(.82,crouch),(.89,lower),(.96,stand)],cam_az=30,cam_el=20,props=[])
+def _thrust(style):
+    def stage(x, z, pitch, right, left, wx=.25, wz=.035):
+        p = base_pose(pelvis=[x, 0, z], p1=pitch, p2=pitch, hp=-.09*pitch,
+                      **both(wrist=[wx, .225, wz], elbow=[-1, .45, .3],
+                             hand=[1, 0, 0], palm=[0, 0, -1], grip=0))
+        a = math.radians(pitch)
+        for side, sign, (ax, az, toe) in (('r', -1, right), ('l', 1, left)):
+            p['ankle_'+side] = [ax, sign*.10, az]
+            p['foot_'+side] = [1-.55*toe, 0, -toe]
+            p['knee_'+side] = [z-.03*math.cos(a)-az, 0, ax-x+.03*math.sin(a)]
+        return p
 
-
-def _jump_thrust(sprawl=False,pushup=False,clap=False):
-    stand,crouch,air,top=_thrust_stages()
-    lower=_conditioning_stage([-.15,0,.72],40,[[0,-.10,.08],[0,.10,.08]],[[.25,-.23,.75],[.25,.23,.75]],hp=-4)
-    keys=[(0,stand),(.07,lower),(.14,crouch),(.20,air),(.26,top)]
-    if pushup:
-        bottom=_pushup_line(8,(0,0,1))
-        keys.extend([(.34,bottom),(.40,bottom),(.48,top)])
-    elif sprawl:
-        sunk=_conditioning_stage([.09,0,.18],90,[[-.80,-.10,.08],[-.80,.10,.08]],[[.25,-.23,.035],[.25,.23,.035]])
-        sunk['p2']=55
-        keys.extend([(.34,sunk),(.42,sunk),(.48,top)])
+    flat, air, back = (0, .08, 0), (-.55, .285, .8), (-1.065, .195, 1)
+    stand = stage(0, .975, 0, flat, flat, .035, .88)
+    stand.update(both(hand=[0, 0, -1], palm=[0, -1, 0]))
+    low = stage(-.17, .73, 45, flat, flat, .25, .58)
+    crouch = stage(-.245, .525, 82, flat, flat)
+    top = stage(-.206, .462, 72.7, back, back)
+    out = [stand, low, crouch]
+    if style == 'step':
+        out.extend([stage(-.23, .545, 84, air, flat), stage(-.235, .525, 82, back, flat),
+                    stage(-.235, .531, 82, back, air)])
     else:
-        keys.append((.48,top))
-    keys.extend([(.54,air),(.60,crouch),(.67,lower),(.74,stand)])
-    if clap or pushup:
-        launch=dict(stand)
-        apex=_conditioning_stage([0,0,1.155],0,[[0,-.10,.30],[0,.10,.30]],[[.15,-.20,1.25],[.15,.20,1.25]],knee=(1,0,0))
-        landing=_conditioning_stage([0,0,.82],8,[[0,-.10,.08],[0,.10,.08]],[[.18,-.20,1.05],[.18,.20,1.05]],knee=(1,0,0))
-        if clap:
-            launch=dict(stand,wrist_r=[0,-.02,1.985],wrist_l=[0,.02,1.985])
-            apex.update(wrist_r=[0,-.02,2.165],wrist_l=[0,.02,2.165])
-        keys.extend([(.80,launch),(.86,apex),(.92,landing)])
-    keys.append((.98,stand))
-    return dict(seconds=6 if pushup else 5,keys=keys,cam_az=30,cam_el=20,props=[])
+        out.append(stage(-.23, .545, 84, air, air))
+    poses = out + [top]
+    if style == 'sprawl':
+        sunk = stage(-.17, .16, 89, back, back)
+        sunk.update(p2=44, hp=-15)
+        poses.extend([sunk, top])
+    elif style == 'tee':
+        prone = stage(-.17, .115, 90, back, back)
+        spread = dict(prone, **both(wrist=[.30, .747, .16], hand=[0, 1, 0]))
+        poses.extend([prone, spread, spread, prone, top])
+    else:
+        poses.append(top)
+    poses.extend(reversed(out[1:]))
+    if style == 'clap':
+        def overhead(h):
+            p = stage(0, .975+h, 0, (0, .08+h, 0), (0, .08+h, 0), 0, 1.979+h)
+            p.update(both(wrist=[0, .022, 1.979+h], hand=[0, 0, 1], palm=[0, -1, 0]))
+            return p
+        swing = stage(-.06, .89, 14, flat, flat, .57, 1.44)
+        swing.update(both(hand=[1, 0, .3], palm=[0, -1, 0], elbow=[0, .4, -1]))
+        poses.extend([swing, overhead(0), overhead(.14), overhead(0), swing])
+    seconds = dict(step=5.5, jump=3.1, sprawl=3.2, tee=6, clap=3.65)[style]
+    return dict(seconds=seconds, keys=[(i/len(poses), p) for i, p in enumerate(poses)],
+                cam_az=23, cam_el=29 if style == 'tee' else 14, props=[])
 
 
-def squat_thrust(): return _jump_thrust()
-def sprawl(): return _jump_thrust(sprawl=True)
-def burpee(): return _jump_thrust(clap=True)
+def squat_thrust_step_back(): return _thrust('step')
+def squat_thrust(): return _thrust('jump')
+def sprawl(): return _thrust('sprawl')
+def burpee(): return _thrust('clap')
+
+
 def _burpee_pushup_cycle():
     """Full burpee with planted push-up, foot return, loaded jump and landing."""
     stand, crouch, _air, high = _thrust_stages()
@@ -267,13 +282,7 @@ def _burpee_pushup_cycle():
 def burpee_pushup(): return _burpee_pushup_cycle()
 
 
-def eight_count_t_pushup():
-    stand,crouch,air,top=_thrust_stages()
-    lower=_conditioning_stage([-.15,0,.72],40,[[0,-.10,.08],[0,.10,.08]],[[.25,-.23,.75],[.25,.23,.75]],hp=-4)
-    prone=_conditioning_stage([.10,0,.11],90,[[-.80,-.10,.08],[-.80,.10,.08]],[[.25,-.23,.035],[.25,.23,.035]],knee=(0,0,-1))
-    lifted=dict(prone,wrist_r=[.57,-.746,.16],wrist_l=[.57,.746,.16],hand_r=[0,-1,0],hand_l=[0,1,0])
-    return dict(seconds=8,keys=[(0,stand),(.05,lower),(.10,crouch),(.16,air),(.22,top),(.34,prone),
-      (.42,lifted),(.52,lifted),(.60,prone),(.72,top),(.80,air),(.86,crouch),(.915,lower),(.97,stand)],cam_az=30,cam_el=22,props=[])
+def eight_count_t_pushup(): return _thrust('tee')
 
 
 def _mountain(kind):
