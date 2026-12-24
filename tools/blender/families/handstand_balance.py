@@ -76,17 +76,13 @@ def hspu_free():
 
 
 def handstand_wall_plank():
-    # Straight body line from feet at hip-height on the wall to hands on the floor.
-    p=-120; ux=math.sin(math.radians(p)); uz=math.cos(math.radians(p))
-    pelvis=[.90*ux,0,1.02+.90*uz]
-    shoulder_x=pelvis[0]+.47*ux; shoulder_z=pelvis[2]+.47*uz
-    wx=shoulder_x-math.sqrt(.565**2-(shoulder_z-.035)**2)
-    def key(dz):
-        return base_pose(pelvis=[pelvis[0],0,pelvis[2]+dz],p1=p,p2=p,hp=0,
-          ankle_l=[0,.09,1.02],ankle_r=[0,-.09,1.02],knee_l=[0,1,0],knee_r=[0,-1,0],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[wx,.18,.035],wrist_r=[wx,-.18,.035],elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[-1,0,0],hand_r=[-1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    wall=[dict(kind="box",center=[.04,0,1.2],size=[.05,1.6,2.4])]
-    return dict(seconds=3,keys=rep(key(0),key(.005)),cam_az=-30,cam_el=12,props=wall)
+    wall=[dict(kind='box',center=[-.025,0,1.10],size=[.05,1.2,2.20])]
+    def key(q):
+        a=math.radians(17+q*.16)
+        return base_pose(pelvis=[.20+.899*math.cos(a),0,1-.899*math.sin(a)],
+            p1=107+.16*q,p2=107+.16*q,hp=-17,
+            **both(ankle=[.20,.09,1],knee=[0,0,-1],foot=[-1,0,0]),**_arms(1.51,.18))
+    return dict(seconds=3,keys=rep(key(0),key(1)),cam_az=20,cam_el=12,props=wall)
 
 
 def handstand_wall_walk_up():
@@ -164,50 +160,70 @@ def handstand_wall_walk_up():
     return dict(seconds=9,keys=keys,interpolation='continuous',cam_az=-30,cam_el=12,props=wall)
 
 
+def _stack(kind):
+    props=[] if kind=='free' else [dict(kind='box',center=[-.025,0,1.15],size=[.05,.68,2.30])]
+    def key(left,right):
+        px=.248 if kind!='free' else 0
+        tilt=math.radians(2*(left+right-1)) if kind=='pull' else 0
+        k=base_pose(pelvis=[px+.47*math.sin(tilt),0,1.074-.47*(1-math.cos(tilt))],
+            p1=180+math.degrees(tilt),p2=180+math.degrees(tilt),
+            **_arms(px,.18,hand=(-1,0,0)))
+        for name,sg,q in [('l',1,left),('r',-1,right)]:
+            x=.20+.125*q if kind!='free' else .012*q
+            dx=x-px-.5*math.sin(tilt)
+            z=.604+.50*math.cos(tilt)+math.sqrt(.8697**2-dx**2-.035**2)
+            k['ankle_'+name]=[x,sg*.055,z]
+            k['knee_'+name]=[-1,0,0]
+            k['foot_'+name]=[-1,0,1.5 if kind=='free' else 0]
+        return k
+    path={'pull':[(0,0,0),(.37,1,1),(.58,1,1),(.93,0,0)],
+          'switch':[(0,0,0),(.15,0,1),(.34,0,1),(.48,0,0),(.64,1,0),(.83,1,0),(.98,0,0)],
+          'free':[(0,-1,-1),(.5,1,1)]}[kind]
+    keys=dense(key,[(t,dict(left=l,right=r)) for t,l,r in path],120)
+    return dict(seconds=4 if kind=='switch' else 3,keys=keys,cam_az=17,cam_el=6,props=props)
+
+
 def handstand_toe_pulls():
-    a=_inv(1.07,-.22,180,[[-.22,.095,1.965],[-.22,-.095,1.965]],-.22,.18)
-    b=_inv(1.07,-.22,180,[[-.33,.005,1.94],[-.33,-.005,1.94]],-.22,.18)
-    c=_inv(1.07,-.22,180,[[-.22,.095,1.965],[-.22,-.095,1.965]],-.22,.18)
-    return dict(seconds=3,keys=[(0,a),(.4,b),(.55,b),(.95,c)],cam_az=-30,cam_el=12,props=WALL)
+    return _stack('pull')
 
 
 def handstand_wall_one_foot():
-    a=_inv(1.07,-.22,180,[[-.22,.095,1.965],[-.22,-.095,1.965]],-.22,.18)
-    b=_inv(1.07,-.22,180,[[-.22,.095,1.97],[-.245,-.095,1.965]],-.22,.18)
-    c=_inv(1.07,-.22,180,[[-.27,.095,1.965],[-.22,-.095,1.965]],-.22,.18)
-    d=_inv(1.07,-.22,180,[[-.22,.095,1.965],[-.22,-.095,1.965]],-.22,.18)
-    return dict(seconds=3,keys=[(0,a),(.25,b),(.5,c),(.75,d)],cam_az=-30,cam_el=12,props=WALL)
+    return _stack('switch')
 
 
 def handstand_kick_up():
-    from poses import L, trunk_frame
-    mat=MAT
-    def k(pel,pitch,ankles,wx=-.20):
-        pelvis=list(pel)
-        up,left=trunk_frame(pitch)
-        def knee_pole(ankle,side):
-            hip=[pelvis[i]+left[i]*(side*L["hip_w"])-.03*up[i] for i in range(3)]
-            # A fixed +X pole becomes parallel to the leg as it sweeps
-            # through horizontal, which flips the solved knee. Keep the pole
-            # in the sagittal plane and perpendicular to the actual leg axis.
-            v=[ankle[i]-hip[i] for i in range(3)]
-            return [v[2],0,-v[0]]
-        return base_pose(pelvis=list(pel),p1=pitch,p2=pitch,hp=0,
-          ankle_l=list(ankles[0]),ankle_r=list(ankles[1]),knee_l=knee_pole(ankles[0],1),knee_r=knee_pole(ankles[1],-1),foot_l=[1,0,0],foot_r=[1,0,0],**_arms(wx,.18,.035,(0,1,0)))
-    start=k([-.42,0,.70],130,[[-.86,.08,.08],[-.16,-.08,.08]])
-    rise=k([-.34,0,.82],150,[[-.52,.08,.60],[-.18,-.08,1.10]])
-    top=k([-.22,0,1.07],180,[[-.22,.095,1.965],[-.22,-.095,1.965]])
-    keys=[(0,start),(.02,start),(.16,rise),(.46,top),(.55,top),(.85,rise),(.98,start)]
-    return dict(seconds=8,keys=keys,interpolation="continuous",cam_az=30,cam_el=16,props=mat)
+    def smooth(t):
+        t=max(0,min(1,t))
+        return t*t*(3-2*t)
+    def key(t):
+        u=min(t,1-t)
+        rise=smooth((u-.025)/.36)
+        angle=math.radians(116+64*rise)
+        sx=.105*(1-rise)
+        sz=.035+math.sqrt(.568**2-sx**2)-.006*rise
+        px=sx-.47*math.sin(angle)
+        pz=sz-.47*math.cos(angle)
+        k=base_pose(pelvis=[px,0,pz],p1=math.degrees(angle),p2=math.degrees(angle),**_arms(0,.18))
+        for side,sg,start,delay in [('r',-1,-137,.025),('l',1,-79,.115)]:
+            q=smooth((u-delay)/.34)
+            a=math.radians(start+(-270-start)*q)
+            length=.869 if side=='r' else .748+.121*q
+            x,z=length*math.cos(a),length*math.sin(a)
+            k['ankle_'+side]=[px-.03*math.sin(angle)+x,sg*.09,pz-.03*math.cos(angle)+z]
+            if side=='l':
+                plant=1-smooth(q*5)
+                for i,v in enumerate([-.202,.09,.079]):
+                    k['ankle_l'][i]+=plant*(v-k['ankle_l'][i])
+            k['knee_'+side]=[-z,0,x]
+            foot=math.radians((-76 if side=='r' else 0)*(1-q)-240*q)
+            k['foot_'+side]=[math.cos(foot),0,math.sin(foot)]
+        return k
+    return dict(seconds=9,keys=[(i/216,key(i/216)) for i in range(217)],
+                interpolation='continuous',cam_az=26,cam_el=11,props=[])
 
 
 def handstand_free():
-    def key(pz):
-        return base_pose(pelvis=[0,0,pz],p1=180,p2=180,hp=0,
-          ankle_l_rel=[0,.005,.8697],ankle_r_rel=[0,-.005,.8697],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[0,.18,.035],wrist_r=[0,-.18,.035],elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    a=key(1.07); b=key(1.075); c=key(1.07)
-    return dict(seconds=3,keys=[(0,a),(.45,b),(.55,b),(.95,c)],cam_az=30,cam_el=18,props=MAT)
+    return _stack('free')
 
 
 def _wide_press(wall):
