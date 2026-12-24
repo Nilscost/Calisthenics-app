@@ -34,20 +34,17 @@ def _fours(px, ankle_x, roll=0.0, palm=(0, 0, -1), hand=(-1, 0, 0), pz=0.50, **o
 
 # --- 1. standing, one heel on a chair, hinge forward ------------------------------------------------------
 def pike_one_leg():
-    chair = dict(kind="chair", x=0.46, seat=0.45)
-
-    def key(px, pz, p):
-        return base_pose(pelvis=[px, 0.0, pz], p1=p, p2=p, hp=0,
-                         ankle_l=[0.0, 0.10, 0.08], foot_l=[1, 0, 0], knee_l=[1, 0, 0],
-                         ankle_r=[0.70, -0.10, 0.52], foot_r=[0, 0, 1], knee_r=[1, 0, -0.3],
-                         wrist_l_rel=[0.40, 0.10, -0.35], wrist_r_rel=[0.40, -0.10, -0.35],
-                         elbow_l=[0, 0.5, -1], elbow_r=[0, -0.5, -1])
-    a = key(-0.06, 0.965, 0)
-    b = key(-0.03, 0.965, 55)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=10, props=[chair])
+    # Backless seat: no chair uprights through the elevated thigh.
+    seat = dict(kind='box',center=[.74,-.10,.225],size=[.37,.42,.45])
+    def key(p):
+        return base_pose(pelvis=[-.045+.03*_s(p),0,.97],p1=p,p2=p,hp=0,
+            ankle_l=[0,.10,.08], ankle_r=[.705,-.10,.51],
+            foot_l=[1,0,0], foot_r=[0,0,1], knee_r=[1,0,1],
+            wrist_l_rel=[.23,.08,-.50],wrist_r_rel=[.23,-.08,-.50],
+            elbow_l=[-1,.3,0],elbow_r=[-1,-.3,0])
+    return dict(seconds=4,keys=rep(key(0),key(48)),cam_az=20,cam_el=12,props=[seat])
 
 
-# --- 2. kneeling lunge, right knee on the floor, right shin up a wall behind ---------------------------------
 def quad_couch():
     wall = dict(kind="box", center=[-0.40, 0.0, 1.2], size=[0.05, 1.6, 2.4])
 
@@ -116,18 +113,20 @@ def shoulder_backbend():
 
 # --- 7. side-lying on the RIGHT side (right shoulder under the body), left arm presses the right forearm -----
 def sleeper():
-    def key(wl, wr_hand_dir, wrist_r, elbow_pole):
-        return base_pose(pelvis=[0.0, 0.0, 0.26], p1=90, p2=90, roll=90, hp=0,
-                         ankle_r=[-0.55, 0.0, 0.08], foot_r=[-1, 0, 0], knee_r=[0, 1, 0],
-                         ankle_l=[-0.60, 0.22, 0.08], foot_l=[-1, 0, 0], knee_l=[1, 0.3, 1],
-                         wrist_r=wrist_r, elbow_r=elbow_pole, hand_r=wr_hand_dir, palm_r=[1, 0, 0],
-                         wrist_l=wl, elbow_l=[0, 0.5, 1], hand_l=[0, 1, -0.5], palm_l=[0, 0, -1])
-    a = key([0.47, 0.30, 0.25], [0, 0, 1], [0.47, 0.30, 0.32], [0, 1, 0.6])
-    b = key([0.47, 0.40, 0.14], [0, 1, -0.2], [0.47, 0.44, 0.20], [0, 1, 0.6])
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=20, cam_el=25, props=[])
+    def key(a):
+        # Lower arm points into +Y. The top palm presses toward the feet.
+        x = .47-.27*_s(a)
+        z = .05+.27*_c(a)
+        return base_pose(pelvis=[0,0,.19],p1=84,p2=90,roll=90,hp=0,
+            ankle_r=[-.70,.16,.065],ankle_l=[-.70,.16,.20],
+            knee_r=[0,1,0],knee_l=[0,1,0], foot_r=[-1,0,0],foot_l=[-1,0,0],
+            wrist_r=[x,.299,z],elbow_r=[0,.299,-.025],
+            hand_r=[-_s(a),0,_c(a)],palm_r=[-_c(a),0,-_s(a)],
+            wrist_l=[x+.049,.22,z+.035],elbow_l=[.7,1,.1],
+            hand_l=[0,1,-.25],palm_l=[-_c(a),0,-_s(a)])
+    return dict(seconds=4,keys=rep(key(0),key(34)),cam_az=192,cam_el=28,props=[])
 
 
-# --- 8. lying face up, arms out, right knee falls across the body to the left -------------------------------
 def supine_twist():
     arms = dict(wrist_l=[-0.47, 0.73, FLOOR_WRIST_Z], wrist_r=[-0.47, -0.73, FLOOR_WRIST_Z],
                 hand_l=[0, 1, 0], hand_r=[0, -1, 0], palm_l=[0, 0, -1], palm_r=[0, 0, -1],
@@ -177,17 +176,24 @@ def wrist_biceps():
 
 
 # --- 11. all fours, backs of the hands on the floor, fingers toward the knees; hips rock back ----------------
+def _backs_of_hands(distance, azimuth):
+    # Both catalog descriptions specify palms up. Pivot on planted knees.
+    def key(q):
+        x = -distance*q
+        z = .055+math.sqrt(.44**2-x*x)+.03*_c(78)
+        k = _fours(x, -.459, pz=z, palm=(0,0,1))
+        k.update(p1=78,p2=78, hp=0, knee_l=[-x,0,.055-z], knee_r=[-x,0,.055-z],
+                 wrist_l=[.435,.18,.034],wrist_r=[.435,-.18,.034])
+        return k
+    return dict(seconds=4, keys=rep(key(0),key(1)), cam_az=azimuth,cam_el=16,props=[])
+
+
 def wrist_extensor():
-    a = _fours(0.0, ankle_x=-0.46, palm=(0, 0, 1))
-    b = _fours(-0.14, ankle_x=-0.60, palm=(0, 0, 1))
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=20, props=[])
+    return _backs_of_hands(.105, 25)
 
 
-# --- 12. all fours, palms down on the floor, fingers toward the knees; hips rock back a little --------------
 def wrist_flexor():
-    a = _fours(0.0, ankle_x=-0.46, palm=(0, 0, -1))
-    b = _fours(-0.08, ankle_x=-0.54, palm=(0, 0, -1))
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=20, props=[])
+    return _backs_of_hands(.075, 40)
 
 
 EXERCISES = {
