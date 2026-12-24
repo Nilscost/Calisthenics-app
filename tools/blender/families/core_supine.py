@@ -297,21 +297,44 @@ def side_plank_hip_raise():
 
 
 def copenhagen_adduction():
-    chair=dict(kind="chair",x=-.90,seat=.45)
-    # Fixed top-ankle support; the lower ankle swings on a constant-radius arc
-    # from the floor to meet it, keeping the adducting leg straight in flight.
-    hip=[-.03,0,.36]
-    radius=.8695
-    def pose(s):
-        z=.08+.42*s
-        dy=.10
-        dx=math.sqrt(radius**2-(z-hip[2])**2-dy**2)
-        ankle_l=[hip[0]-dx,dy,z]
-        return _side_base(.45,ankle_l,(-.89,-.10,.50))
-    keys=[(0,pose(0)),(.12,pose(0))]
-    keys += _series(pose,.12,.50,72)+[(.62,pose(1))]
-    keys += _series(lambda s:pose(1-s),.62,.94,72)+[(.98,pose(0))]
-    return dict(seconds=3.8,keys=keys,cam_az=32,cam_el=18,props=[chair])
+    # The seat ends at x=.025. Keep both feet between its front posts;
+    # the free foot fits under the lip, not up against the underside.
+    chair = dict(kind="chair", x=-.195, seat=.45)
+    radius, elbow = .868, 1.365
+
+    def pose(q):
+        # Solve trunk inclination with both supports fixed: the upper hip
+        # travels on an ankle-centred circle and the shoulder pivots on the elbow.
+        hz = .29 + .318*q
+        hx = math.sqrt(radius**2 - (hz-.50)**2)
+        lo, hi = -.1, .8
+        for _ in range(32):
+            angle = (lo+hi)/2
+            c, s = math.cos(angle), math.sin(angle)
+            dx = hx + .50*c + .27*s - elbow
+            dz = hz + .50*s - .27*c - .04
+            if dx*dx + dz*dz > .30**2:
+                hi = angle
+            else:
+                lo = angle
+        z = .065 + .29*q
+        x = hx + .18*s - math.sqrt(radius**2 - (hz-.18*c-z)**2)
+        pitch = 90-math.degrees(angle)
+        return base_pose(pelvis=[hx+.03*c+.09*s, .10, hz+.03*s-.09*c],
+                         p1=pitch, p2=pitch, roll=-90,
+                         ankle_r=[0,.10,.50], ankle_l=[x,.10,z],
+                         knee_r=[0,-.65,-1], knee_l=[0,-.65,1],
+                         foot_l=[0,-1,0], foot_r=[0,-1,0],
+                         wrist_l=[elbow,-.17,.04], elbow_l=[-dx,0,-dz],
+                         hand_l=[0,-1,0], palm_l=[0,0,-1], grip_l=0,
+                         wrist_r_rel=[-.45*c,-.055,-.45*s-.04],
+                         elbow_r=[0,0,1], hand_r=[-c,0,-s], palm_r=[0,0,-1])
+
+    keys = [(0,pose(0)), (.07,pose(0))]
+    keys += _series(pose,.07,.44,72) + [(.54,pose(1))]
+    keys += _series(lambda q: pose(1-q),.54,.98,84)
+    return dict(seconds=4, keys=keys, cam_az=15, cam_el=12, props=[chair])
+
 
 
 EXERCISES={
