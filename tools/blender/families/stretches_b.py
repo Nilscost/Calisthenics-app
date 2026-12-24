@@ -46,60 +46,53 @@ def pike_one_leg():
 
 
 def quad_couch():
-    wall = dict(kind="box", center=[-0.40, 0.0, 1.2], size=[0.05, 1.6, 2.4])
+    wall = dict(kind='box',center=[-.45,0,1.2],size=[.05,1.6,2.4])
+    def key(a,p):
+        hx = -.18+.44*_s(a)
+        hz = .055+.44*_c(a)
+        return base_pose(pelvis=[hx+.03*_s(p),0,hz+.03*_c(p)],p1=p,p2=p,
+            ankle_r=[-.38,-.10,.436], foot_r=[0,0,1], knee_r=[-.18-hx,0,.055-hz],
+            ankle_l=[.45,.10,.08], foot_l=[1,0,0], knee_l=[1,0,0],
+            wrist_l=[.30,.16,.59], wrist_r=[.30,.015,.59],
+            hand_l=[1,0,-.25],hand_r=[1,0,-.25],palm_l=[0,0,-1],palm_r=[0,0,-1],
+            elbow_l=[-1,.5,0],elbow_r=[-1,-.5,0])
+    return dict(seconds=4,keys=rep(key(16,14),key(24,4)),cam_az=20,cam_el=9,props=[wall])
 
-    def key(px, pz, p, rear_ankle_z):
-        return base_pose(pelvis=[px, 0.0, pz], p1=p, p2=p, hp=0,
-                         ankle_r=[-0.36, -0.10, rear_ankle_z], foot_r=[0, 0, 1], knee_r=[1, 0, 0],
-                         ankle_l=[0.45, 0.10, 0.08], foot_l=[1, 0, 0], knee_l=[1, 0, 0],
-                         wrist_l_rel=[0.18, 0.08, -0.50], wrist_r_rel=[0.18, -0.08, -0.50],
-                         hand_l=[0, 0, -1], hand_r=[0, 0, -1], elbow_l=[-1, 0, 0], elbow_r=[-1, 0, 0])
-    a = key(-0.06, 0.50, 0, 0.44)
-    b = key(0.02, 0.52, -4, 0.44)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=12, props=[wall])
 
-
-# --- 3. standing, right heel pulled to the seat, hand holds the right ankle ---------------------------------
 def quad_standing():
-    def key(px, pz, p, ankle_z, ankle_x, wrist_z, wrist_x):
-        return base_pose(pelvis=[px, 0.0, pz], p1=p, p2=p, hp=0,
-                         ankle_l=[0.0, 0.10, 0.08], foot_l=[1, 0, 0], knee_l=[1, 0, 0],
-                         ankle_r=[ankle_x, -0.10, ankle_z], foot_r=[-1, 0, 0.3], knee_r=[1, 0, -0.3],
-                         wrist_r=[wrist_x, -0.12, wrist_z], hand_r=[0, 0, 1],
-                         wrist_l_rel=[0.02, 0.04, -0.565], elbow_r=[1, -0.3, 0])
-    a = key(-0.02, 0.975, 5, 0.92, -0.26, 0.94, -0.24)
-    b = key(-0.02, 0.975, 5, 0.94, -0.32, 0.98, -0.30)
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=60, cam_el=10, props=[])
+    def key(a):
+        x = -.065-.43*_s(a)
+        z = .508+.43*_c(a)
+        return base_pose(pelvis=[0,.08,.977],p1=2,p2=2,
+            ankle_l=[0,.115,.08],foot_l=[1,0,0],
+            ankle_r=[x,.014,z],foot_r=[-_s(a),0,_c(a)],knee_r=[-.064,.035,-.439],
+            wrist_r=[x,-.055,z+.071],elbow_r=[-1,-.3,0],
+            hand_r=[0,1,-.3], palm_r=[0,0,-1], grip_r=.68)
+    return dict(seconds=4,keys=rep(key(26),key(21)),cam_az=18,cam_el=9,props=[])
 
 
-# --- 4. standing, towel behind the back (right upper hand, left hand low) ----------------------------------
 def rear_hand_clasp():
-    towel = dict(kind="rod", a=pt("wrist_r"), b=pt("wrist_l"), r=0.02)
-
-    def key(wr, wl):
-        return base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=0, hp=0,
-                         wrist_r=wr, elbow_r=[0, 0, 1], hand_r=[0, 0, -1], palm_r=[-1, 0, 0],
-                         wrist_l=wl, elbow_l=[-0.3, 1, -0.2], hand_l=[0, 0, 1], palm_l=[-1, 0, 0])
-    # The right elbow bends high over the shoulder; the wrist descends to the upper back.
-    # The left hand stays low on the opposite end of the towel.
-    a = key([-0.25, -0.14, 1.30], [-0.15, 0.14, 0.90])
-    b = key([-0.25, -0.14, 1.34], [-0.15, 0.14, 0.94])
-    # Rear three-quarter view makes the towel and both hands visible behind the torso.
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=-45, cam_el=12, props=[towel])
+    towel = dict(kind='rod',a=pt('wrist_r',(0,.045,0)),b=pt('wrist_l',(0,-.045,0)),r=.02)
+    def key(q):
+        return base_pose(pelvis=[0,0,.975],p1=0,p2=0,
+            wrist_r=[-.17,-.06,1.49-.055*q],elbow_r=[0,-.25,1],
+            hand_r=[0,1,0],palm_r=[1,0,0],grip_r=.8,
+            wrist_l=[-.17,.06,1.08+.075*q],elbow_l=[-.3,1,-1],
+            hand_l=[0,-1,0],palm_l=[-1,0,0],grip_l=.8)
+    return dict(seconds=4,keys=rep(key(0),key(1)),cam_az=-72,cam_el=8,props=[towel])
 
 
-# --- 5. standing, right arm across the chest, left hand holds the right upper arm --------------------------
 def shoulder_cross():
-    def key(wr, wl):
-        return base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=0, hp=0,
-                         wrist_r=wr, elbow_r=[1, 0, -1], hand_r=[0, 1, 0], palm_r=[0, 0, -1],
-                         wrist_l=wl, elbow_l=[1, 0, -1], hand_l=[0, -1, 0], palm_l=[0, 0, -1])
-    a = key([0.02, 0.28, 1.34], [0.08, -0.02, 1.33])
-    b = key([0.02, 0.34, 1.38], [0.10, 0.00, 1.36])
-    return dict(seconds=4.0, keys=rep(a, b), cam_az=60, cam_el=8, props=[])
+    def key(q):
+        return base_pose(pelvis=[0,0,.975],p1=0,p2=0,
+            wrist_r=[.24-.06*q,.33+.02*q,1.39], elbow_r=[1,0,0],
+            hand_r=[0,1,0],palm_r=[-1,0,0],
+            wrist_l=[.235-.038*q,.025,1.515],elbow_l=[1,-.2,-1],
+            hand_l=[0,0,1],palm_l=[-1,0,0])
+    return dict(seconds=4,keys=rep(key(0),key(1)),cam_az=55,cam_el=16,props=[],
+                camera_focus=['head','spine','elbow_l','elbow_r','hand_l','hand_r'])
 
 
-# --- 6. standing, both arms straight up, chest opens with a slight backbend ----------------------------------
 def shoulder_backbend():
     def key(p1, p2, pz, wr_x):
         return base_pose(pelvis=[0.0, 0.0, pz], p1=p1, p2=p2, hp=0,
