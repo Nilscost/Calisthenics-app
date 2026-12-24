@@ -120,12 +120,45 @@ def hanging_leg_raise_bent():
     return _hanging_arc(False)
 
 
+def _straight_hang(lift, sweep=0, curl=0):
+    # Pivot both legs about their actual hips. The tangent stays perpendicular
+    # to the leg through horizontal, even when the feet travel sideways.
+    angle, side = math.radians(lift), math.radians(sweep)
+    forward = (math.cos(side), math.sin(side))
+    leg = [math.sin(angle)*v for v in forward] + [-math.cos(angle)]
+    pole = [math.cos(angle)*v for v in forward] + [math.sin(angle)]
+    foot = [v + .25*n for v, n in zip(leg, pole)]
+
+    # Set the shoulders back under load. The pelvis follows the sweep while
+    # the chest turns the other way; solve each scapula height from the grip.
+    setback = .12*math.sin(angle)
+    sx = -.045 - setback
+    sz = WRIST_Z - math.sqrt(.5699**2 - .06**2 - setback**2)
+    up, left = trunk_frame(curl, roll=.5*sweep)
+    _, chest_left = trunk_frame(0, roll=-.3*sweep)
+    pelvis = [sx - .24*up[0], 0, sz + .012 - .23 - .24*up[2]]
+    pose = base_pose(pelvis=pelvis, p1=curl, p2=0, roll=.5*sweep,
+                     thoracic_twist=-.8*sweep, **_hands())
+    for s, sign in (('l', 1), ('r', -1)):
+        dx = setback - sign*.18*chest_left[0]
+        dy = .24 - .18*chest_left[1]
+        height = WRIST_Z - math.sqrt(.5699**2 - dx**2 - dy**2)
+        pose['shoulder_offset_'+s] = [0, 0, height - sz - .012]
+        pose['ankle_'+s] = [pelvis[i] - .03*up[i] + sign*.09*left[i] + .8699*leg[i]
+                            for i in range(3)]
+        pose['knee_'+s] = pole
+        pose['foot_'+s] = foot
+    return pose
+
+
 def hanging_leg_raise():
-    hang=_hang_pose()
-    top=_hang_pose(1.32,-.22,-8,-12,([.58,.10,1.18],[.58,-.10,1.18]),
-                   ((1,0,0),(1,0,0)),feet=((1,0,0),(1,0,0)))
-    return dict(seconds=4.0,keys=[(0,hang),(.15,hang),(.48,top),(.62,top),(.90,hang),(.98,hang)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    def pose(q):
+        return _straight_hang(105*q, curl=-10*q**3)
+
+    # Two seconds up, half a second still, then a three-second negative.
+    phases = [(0, dict(q=0)), (.25/6, dict(q=0)), (2.25/6, dict(q=1)),
+              (2.75/6, dict(q=1)), (5.75/6, dict(q=0))]
+    return dict(seconds=6, keys=dense(pose, phases, 144), cam_az=18, cam_el=5, props=[_bar()])
 
 
 def toes_to_bar():
@@ -189,50 +222,15 @@ def heel_hook():
                 cam_az=35,cam_el=14,props=[_bar()])
 
 
-def _wiper_pose(elevation, side_angle):
-    """Straight-leg pose on a .869 m sphere around a steady, bar-supported hip."""
-    pz, px, reach = 1.21, -.04, .869
-    e, b = math.radians(elevation), math.radians(side_angle)
-    dx = reach * math.cos(e) * math.cos(b)
-    dy = reach * math.cos(e) * math.sin(b)
-    dz = reach * math.sin(e)
-    hipx, hipz = px + .004, pz - .03 * math.cos(math.radians(8))
-    ankles=([hipx+dx,.09+dy,hipz+dz],[hipx+dx,-.09+dy,hipz+dz])
-    return _hang_pose(pz,px,-8,-12,ankles,((1,0,0),(1,0,0)),
-                      feet=((0,0,1),(0,0,1)))
-
-
-def _wiper_keys(full):
-    # Densely sample the elevation and lateral sweep so linear key interpolation
-    # does not shorten the working legs at the middle of the arc.
-    top_elevation = 71 if full else 0
-    side_limit = 43 if full else 23
-    keys=[(0,_wiper_pose(-90,0)),(.12,_wiper_pose(-90,0))]
-
-    def path(t0,t1,e0,b0,e1,b1):
-        span=max(abs(e1-e0),abs(b1-b0))
-        steps=max(1,int(math.ceil(span/3.0)))
-        for i in range(1,steps+1):
-            q=i/steps
-            e=e0+(e1-e0)*q
-            b=b0+(b1-b0)*q
-            if full and abs(b)>0:
-                e=71-17*abs(b)/side_limit
-            t=t0+(t1-t0)*q
-            keys.append((t,_wiper_pose(e,b)))
-
-    path(.12,.30,-90,0,top_elevation,0)
-    keys.append((.30,_wiper_pose(top_elevation,0)))
-    path(.30,.43,top_elevation,0,top_elevation,-side_limit)
-    path(.43,.56,top_elevation,-side_limit,top_elevation,0)
-    path(.56,.69,top_elevation,0,top_elevation,side_limit)
-    path(.69,.82,top_elevation,side_limit,top_elevation,0)
-    path(.82,.98,top_elevation,0,-90,0)
-    return dict(seconds=5.0 if full else 4.8,keys=keys,cam_az=35,cam_el=16,props=[_bar()])
-
-
 def hanging_windshield_wiper_half():
-    return _wiper_keys(False)
+    # One continuous crossing between the two extremes; settle at the L
+    # before starting the sweep and again before lowering.
+    phases = [(t/8.5, dict(lift=lift, sweep=sweep)) for t, lift, sweep in (
+        (0, 0, 0), (.25, 0, 0), (2, 90, 0), (2.25, 90, 0),
+        (3.25, 90, -34), (5.25, 90, 34), (6.25, 90, 0),
+        (6.5, 90, 0), (8.25, 0, 0))]
+    return dict(seconds=8.5, keys=dense(_straight_hang, phases, 204),
+                cam_az=69, cam_el=19, props=[_bar()])
 
 
 def _wiper_full_pose(elevation, side_angle):

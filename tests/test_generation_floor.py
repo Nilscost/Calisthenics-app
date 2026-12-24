@@ -15,8 +15,8 @@ from generation_checks.floor import audit
 
 
 SIBLING_HASHES = {
-    "hanging-windshield-wiper-half": "6b6182a50234738a938a48d3c141713104aa08117c1f1c2f424544251d0e224c",
-    "hanging-leg-raise": "13112eb63581fe2e269bfaa16effd23b411ffca395f3551eab17f952ffb607bf",
+    "hanging-windshield-wiper-half": "e87f680ff58075f544baa590b631579ce6823759ecd70cdaaca637c815518b32",
+    "hanging-leg-raise": "54c217ad4a00b66beee6a30775ceeb2187a6f5d9ecbeefaba83e4a87669e21b9",
     "pilates-seal": "a8d4dac3f037128d5b25ba0b426ec5776860cdacfdd26174aa300a37bbc8b621",
     "pilates-open-leg-rocker": "47c0a9fd7a85d64668ea20a1e7c4101f4cae0b6efc5df4a8916af169817d4af0",
 }
