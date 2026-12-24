@@ -48,9 +48,24 @@ def _side_forearm_base(pz, top_ankle, bottom_ankle=(-0.867, 0.0, 0.08)):
 
 
 def side_plank_leg_raise():
-    a = _side_forearm_base(0.390, (-0.867, 0.0, 0.26))
-    b = _side_forearm_base(0.390, (-0.895, 0.0, 0.566))
-    return dict(seconds=3.5, keys=rep(a, b, down_end=0.5), cam_az=30, cam_el=10, props=[])
+    # Tilt the entire support line: the lower shoulder is over the elbow,
+    # the outer edge of the lower foot bears the other end.
+    a = 16
+    z = .345+.18*_c(a)-.47*_s(a)
+    sx = .47*_c(a)+.18*_s(a)
+    def key(lift):
+        b = a-lift
+        return base_pose(pelvis=[0,0,z],p1=90-a,p2=90-a,roll=-90,
+                         wrist_l=[sx,-.27,.04],elbow_l=[0,0,-1],
+                         palm_l=[0,0,-1], hand_l=[0,-1,0], grip_l=0,
+                         wrist_r_rel=[-.568*_s(a),0,.568*_c(a)],
+                         hand_r=[-_s(a),0,_c(a)],palm_r=[0,-1,0],grip_r=0,
+                         ankle_l_rel=[-.869*_c(a),0,-.869*_s(a)],
+                         ankle_r_rel=[-.869*_c(b),0,-.869*_s(b)],
+                         foot_l=[0,-1,0],foot_r=[0,-1,0],
+                         knee_l=[0,-1,0],knee_r=[0,-1,0])
+    keys = [(i/84,key(13-13*_c(360*i/84))) for i in range(84)]
+    return dict(seconds=3.5,keys=keys,cam_az=18,cam_el=10,props=[])
 
 
 def _copenhagen(short):
@@ -112,38 +127,39 @@ def dead_bug():
     return alternating_bug(True)
 
 
+def _hollow(kind):
+    rocking = kind == 'rock'
+    def key(t):
+        # Rotate shoulders and legs in opposition about the lower back.
+        a = (7 if rocking else .65)*_c(360*t)
+        leg = (11 if rocking else 5)-a
+        fields = both(wrist_rel=[-.569*_c(8+a),0,.569*_s(8+a)],
+                      hand=[-_c(8+a),0,_s(8+a)], palm=[0,-1,0],
+                      grip=0, elbow=[0,.5,1], knee=[0,0,1],
+                      ankle_rel=[.8698*_c(leg),0,.8698*_s(leg)],
+                      foot=[_c(leg),0,_s(leg)])
+        for side in ('lr' if kind == 'tuck' else 'l' if kind == 'one' else ''):
+            fields['ankle_'+side+'_rel'] = [.43,0,.44]
+            fields['foot_'+side] = [.7,0,.7]
+        return _lie(p1=-90+a,p2=-74+a,pz=.108+max(0,-.24*_s(a)),hp=10,**fields)
+    return dict(seconds=3 if not rocking else 2.6,keys=[(i/72,key(i/72)) for i in range(72)],
+                cam_az=17,cam_el=9,props=[])
+
+
 def hollow_hold():
-    a = _lie(p2=-80, pz=0.115, **ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.12], ankle_r_rel=[0.85, 0.0, 0.12],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    b = _lie(p2=-80, pz=0.105, **ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.12], ankle_r_rel=[0.85, 0.0, 0.12],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    return _hollow('long')
 
 
 def hollow_tuck():
-    a = _lie(p2=-80, pz=0.115, **ARMS_BY_EARS, ankle_l_rel=[0.12, 0.0, 0.42], ankle_r_rel=[0.12, 0.0, 0.42],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    b = _lie(p2=-80, pz=0.105, **ARMS_BY_EARS, ankle_l_rel=[0.12, 0.0, 0.42], ankle_r_rel=[0.12, 0.0, 0.42],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    return _hollow('tuck')
 
 
 def hollow_one_leg():
-    # Right leg straight a few cm above the floor, left knee tucked.
-    a = _lie(p2=-80, pz=0.115, **ARMS_BY_EARS, ankle_l_rel=[0.12, 0.0, 0.42], ankle_r_rel=[0.85, 0.0, 0.12],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    b = _lie(p2=-80, pz=0.105, **ARMS_BY_EARS, ankle_l_rel=[0.12, 0.0, 0.42], ankle_r_rel=[0.85, 0.0, 0.12],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    return _hollow('one')
 
 
 def hollow_rocks():
-    # Rock like a boat: the hollow body (a) and the rocked-back position with arms and legs lower (b).
-    a = _lie(p2=-80, pz=0.115, **ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.12], ankle_r_rel=[0.85, 0.0, 0.12],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    b = _lie(p2=-88, pz=0.11, **ARMS_BY_EARS, ankle_l_rel=[0.85, 0.0, 0.04], ankle_r_rel=[0.85, 0.0, 0.04],
-             knee_l=[0, 0, 1], knee_r=[0, 0, 1])
-    return dict(seconds=3.5, keys=rep(a, b, down_end=0.5), cam_az=30, cam_el=10, props=[])
+    return _hollow('rock')
 
 
 def leg_raise_lying():
@@ -159,121 +175,75 @@ def v_up():
 # --- L-sits: hands on the floor beside the hips, arms straight ---
 
 
-def _sit(p, legs_l, legs_r, bump=0.0):
-    """legs_*: ('rel', [dx, dy, dz], knee_pole) offset from the hip, or ('w', [x, y, z], knee_pole) world."""
-    pz = 0.60 - L_SH * _c(p) + bump
-    sx = L_SH * _s(p)
-    hip_x = -0.03 * _s(p)
-    k = dict(p1=p, p2=p, hp=0,
-             wrist_l=[sx - 0.10, 0.18, 0.035], wrist_r=[sx - 0.10, -0.18, 0.035],
-             elbow_l=[-1.0, 0.2, 0.0], elbow_r=[-1.0, -0.2, 0.0], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-             palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=0.0, grip_r=0.0)
-    for side, spec, sg in (("l", legs_l, 1), ("r", legs_r, -1)):
-        kind, v, knee = spec
-        if kind == "rel":
-            k["ankle_" + side + "_rel"] = list(v)
-        else:
-            k["ankle_" + side] = list(v)
-        k["knee_" + side] = list(knee)
-        k["foot_" + side] = [1, 0, 0]
-    return base_pose(pelvis=[0.0, 0.0, pz], **k)
-
-
-def _heels(p, side):
-    # Heel on the floor, leg straight forward from the hip.
-    sg = 1 if side == "l" else -1
-    hip_x = -0.03 * _s(p)
-    return ("w", [hip_x + 0.86, 0.09 * sg, 0.08], [0, 0, 1])
-
-
-STRAIGHT = ("rel", [0.85, 0.0, 0.0], [0, 0, 1])
-STRAIGHT_FULL = ("rel", [0.868, 0.0, 0.0], [0, 0, 1])
-LIFT_FULL = ("rel", [0.665, 0.0, 0.557], [0, 0, 1])
-PARA_WRIST_Z = 0.145  # hand on a parallette, top 0.11 m
-PARA_SH_Z = 0.715     # shoulder height with straight arms (wrist -> shoulder 0.57)
-
-
-def _para(sx, sy):
-    return dict(kind="box", center=[sx, sy, 0.055], size=[0.10, 0.04, 0.11])
-
-
-def _sit_para(p, legs_l, legs_r, bump=0.0):
-    """L-sit with the hands on two parallettes (top 0.11 m), straight arms, pelvis ~0.24 m."""
-    s = math.radians(p)
-    pz = PARA_SH_Z - L_SH * math.cos(s) + bump
-    sx = L_SH * math.sin(s)
-    k = dict(p1=p, p2=p, hp=0,
-             wrist_l=[sx, 0.18, PARA_WRIST_Z], wrist_r=[sx, -0.18, PARA_WRIST_Z],
-             elbow_l=[-1.0, 0.2, 0.0], elbow_r=[-1.0, -0.2, 0.0], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-             palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=0.9, grip_r=0.9)
-    for side, spec in (("l", legs_l), ("r", legs_r)):
-        kind, v, knee = spec
-        k["ankle_" + side + ("_rel" if kind == "rel" else "")] = list(v)
-        k["knee_" + side] = list(knee)
-        k["foot_" + side] = [1, 0, 0]
-    return base_pose(pelvis=[0.0, 0.0, pz], **k)
-
-
-def _para_props(p):
-    sx = L_SH * math.sin(math.radians(p))
-    return [_para(sx, 0.18), _para(sx, -0.18)]
-TUCK = ("rel", [0.36, 0.0, 0.17], [1, 0, 1])
-ADV_TUCK = ("rel", [0.613, 0.0, -0.046], [0.5, 0, 1])
-
-
-def l_sit_floor():
-    a = _sit_para(0, STRAIGHT_FULL, STRAIGHT_FULL)
-    b = _sit_para(0, STRAIGHT_FULL, STRAIGHT_FULL, bump=-0.003)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=_para_props(0))
+def _floor_sit(pitch, left, right):
+    # Depress the shoulder girdle without moving the planted palms. A
+    # small change in depression supplies breathing without elbow flexion.
+    sx = .44*_s(pitch)
+    wx = .055
+    z = .035+math.sqrt(.569**2-(wx-sx)**2-.03**2)-.44*_c(pitch)
+    def key(breath):
+        fields = both(wrist=[wx,.21,.035], elbow=[-1,.2,0], hand=[1,0,0],
+                      palm=[0,0,-1], grip=0, shoulder_offset=[0,0,-.03+breath],
+                      knee=[0,0,1], foot=[1,0,0])
+        for s, mode, sign in [('l',left,1), ('r',right,-1)]:
+            if mode == 'heel':
+                dz = z-.03*_c(pitch)-.065
+                fields['ankle_'+s] = [math.sqrt(.8698**2-dz**2)-.03*_s(pitch),sign*.09,.065]
+                fields['foot_'+s] = [.3,0,.954]
+            elif mode == 'tuck':
+                fields['ankle_'+s+'_rel'] = [.33,0,.035]
+            elif mode == 'open':
+                fields['ankle_'+s+'_rel'] = [.80,0,-.025]
+                fields['foot_'+s] = [.9,0,.4]
+            else:
+                fields['ankle_'+s+'_rel'] = [.8699*_c(mode),0,.8699*_s(mode)]
+                fields['foot_'+s] = [_c(mode),0,_s(mode)]
+        return base_pose(pelvis=[0,0,z-breath],p1=pitch,p2=pitch,**fields)
+    return dict(seconds=3,keys=rep(key(0),key(.004)),cam_az=18,cam_el=7,props=[])
 
 
 def l_sit_foot_supported():
-    a = _sit(30, _heels(30, "l"), _heels(30, "r"))
-    b = _sit(30, _heels(30, "l"), _heels(30, "r"), bump=-0.005)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    return _floor_sit(7,'heel','heel')
 
 
 def l_sit_one_foot():
-    straight_r = ("rel", [0.85, 0.0, 0.0], [0, 0, 1])
-    a = _sit(30, _heels(30, "l"), straight_r)
-    b = _sit(30, _heels(30, "l"), straight_r, bump=-0.005)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    return _floor_sit(7,'heel',5)
 
 
 def l_sit_tuck():
-    a = _sit_para(10, TUCK, TUCK)
-    b = _sit_para(10, TUCK, TUCK, bump=-0.003)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=_para_props(10))
+    return _floor_sit(6,'tuck','tuck')
+
+
+def l_sit_floor():
+    return _floor_sit(0,0,0)
 
 
 def l_sit_advanced_tuck():
-    a = _sit(35, ADV_TUCK, ADV_TUCK)
-    b = _sit(35, ADV_TUCK, ADV_TUCK, bump=-0.005)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    # With floor support the lower leg must slope forward to clear the floor.
+    return _floor_sit(3,'open','open')
 
 
 def l_sit_one_leg():
-    # Right leg straight in front, left leg advanced-tucked.
-    a = _sit(35, ADV_TUCK, STRAIGHT)
-    b = _sit(35, ADV_TUCK, STRAIGHT, bump=-0.005)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    return _floor_sit(3,'tuck',2)
 
 
 def v_sit_floor():
-    # Leaning back slightly, straight legs lifted 40 deg above horizontal.
-    a = _sit_para(-10, LIFT_FULL, LIFT_FULL)
-    b = _sit_para(-10, LIFT_FULL, LIFT_FULL, bump=-0.003)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=_para_props(-10))
+    return _floor_sit(-11,43,43)
 
 
 # --- carry and pallof (standing, band at chest height on the right side) -----------------------
 def suitcase_carry():
-    kb = [dict(kind="weight", type="kettlebell", joint="wrist_r", off=[0, 0, 0])]
-
-    def key(bump):
-        return base_pose(pelvis=[0.0, 0.0, 0.980 + bump], hand_r=[0, 0, -1], grip_r=0.9,
-                         ankle_l=[0.0, 0.10, 0.08], ankle_r=[0.0, -0.10, 0.08])
-    return dict(seconds=3.0, keys=rep(key(0.002), key(-0.002)), cam_az=30, cam_el=8, props=kb)
+    kb = [dict(kind='weight', type='kettlebell', joint='wrist_r', off=[0,0,0])]
+    def step(shift, left=0, right=0):
+        return base_pose(pelvis=[.02,shift,.966],p1=0,p2=0,
+                         wrist_r_rel=[0,-.13,-.554],hand_r=[0,0,-1],grip_r=.9,
+                         ankle_l=[.10*left,.078,.08+.15*left],
+                         ankle_r=[.10*right,-.078,.08+.15*right],
+                         foot_l=[1,0,0],foot_r=[1,0,0])
+    keys = [(0,step(.016)),(.11,step(-.048)),(.25,step(-.048,left=1)),
+            (.39,step(-.048)),(.5,step(.016)),(.61,step(.105)),
+            (.75,step(.105,right=1)),(.89,step(.105))]
+    return dict(seconds=2.4,keys=keys,cam_az=39,cam_el=9,props=kb)
 
 
 PALLOF_BAND = dict(kind="rod", a=[0.0, -1.4, 1.25], b=pt("wrist_r"), r=0.010)
@@ -292,10 +262,11 @@ def _pallof(hx, bump=0.0, sway=0.0):
 
 
 def pallof_hold():
-    # Arms pressed straight out and held; the band pulls the hands toward the anchor (a small sideways give), the body resists.
-    a = _pallof(0.53, 0.003, 0.0)
-    b = _pallof(0.53, -0.003, -0.012)
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=58, cam_el=10, props=[PALLOF_BAND])
+    start, out = _pallof(.2), _pallof(.534)
+    post = dict(kind='box',center=[0,-1.43,.85],size=[.08,.06,1.7])
+    return dict(seconds=5,keys=[(0,start),(.16,out),(.5,_pallof(.534,-.003,-.006)),
+                                (.83,out),(.99,start)],cam_az=54,cam_el=14,
+                props=[post,PALLOF_BAND])
 
 
 def pallof_press():

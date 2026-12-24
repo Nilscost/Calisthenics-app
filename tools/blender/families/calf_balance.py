@@ -66,26 +66,20 @@ def calf_raise_step_single():
 
 
 def _balance(eyes_closed=False, cushion=False):
-    pz = .89 if not cushion else .97
-    support_z = .08 if not cushion else .16
-    # Right leg is the stance leg; left foot is lifted with a comfortable bend.
-    dx = -.20
-    reach = .85
-    pz = support_z + math.sqrt(reach * reach - dx * dx - .01 ** 2) + .03
-    arm_span = .43 if not eyes_closed else .52
-    def pose(s):
-        return base_pose(pelvis=[.01 * math.sin(s * math.pi), 0, pz + .008 * math.sin(s * math.pi)],
-                         p1=0, p2=0,
-                         ankle_r=[0, -.10, support_z], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
-                         ankle_l_rel=[.25, 0, .55], foot_l=[1, 0, -.15], knee_l=[1, 0, 0],
-                         wrist_l_rel=[0, arm_span, -.04], wrist_r_rel=[0, -arm_span, -.04],
-                         elbow_l=[-1, 0, 0], elbow_r=[-1, 0, 0],
-                         hand_l=[0, 1, 0], hand_r=[0, -1, 0], grip_l=0, grip_r=0)
-    keys=[(0,pose(0)),(.12,pose(0)),(.5,pose(1)),(.62,pose(1)),(.94,pose(0))]
-    props=[]
-    if cushion:
-        props=[dict(kind="box",center=[0,-.10,.04],size=[.46,.46,.08])]
-    return dict(seconds=3.5,keys=keys,cam_az=28,cam_el=12,props=props)
+    support = .08 if cushion else 0
+    span = .52 if eyes_closed else .45
+    def pose(shift):
+        return base_pose(pelvis=[.025, -.012+shift, .969+support], p1=0, p2=0,
+                         ankle_r=[0,0,.08+support], foot_r=[1,0,0], knee_r=[1,0,0],
+                         ankle_l_rel=[-.21,.05,-.59], foot_l=[.8,0,-.6], knee_l=[1,0,0],
+                         wrist_l_rel=[.04,span,-.16], wrist_r_rel=[.04,-span,-.16],
+                         elbow_l=[-1,0,0], elbow_r=[-1,0,0],
+                         palm_l=[0,0,-1], palm_r=[0,0,-1],
+                         hand_l=[0,1,0], hand_r=[0,-1,0], grip_l=0, grip_r=0)
+    props = ([dict(kind='box',center=[.06,0,.04],size=[.46,.38,.08])] if cushion else
+             [dict(kind='box',center=[0,.945,.88],size=[.60,.05,1.76])])
+    return dict(seconds=3.5, keys=rep(pose(-.008),pose(.008)),
+                cam_az=52,cam_el=9,props=props)
 
 
 def balance_single_leg(): return _balance()
@@ -100,7 +94,7 @@ def short_foot():
             knee_r=[1,0,0],knee_l=[1,0,0],wrist_r=[.27,-.18,.64],wrist_l=[.27,.18,.64],
             elbow_r=[1,-1,-1],elbow_l=[1,1,-1],hand_r=[1,0,0],hand_l=[1,0,0],grip_r=0,grip_l=0,
             foot_arch_r=.018*q,foot_arch_l=0)
-    return dict(seconds=6,keys=[(0,pose(0)),(.12,pose(0)),(.35,pose(1)),(.72,pose(1)),(.92,pose(0))],
+    return dict(seconds=8,keys=[(0,pose(0)),(.06,pose(0)),(.19,pose(1)),(.815,pose(1)),(.96,pose(0))],
                 cam_az=6,cam_el=10,props=[dict(kind='chair',x=0,seat=.45)],
                 camera_focus=['ankle_r','toe_r'])
 

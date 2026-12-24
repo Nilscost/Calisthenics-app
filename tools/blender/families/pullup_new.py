@@ -61,188 +61,247 @@ def pullup_jumping():
                 cam_az=26,cam_el=8,props=[bar(1.93)])
 
 
+def _strict(z, x=-.115, pitch=-6, legs=None, towel=False):
+    hands = _hands(elbows=((-1,.45,-1),(-1,-.45,-1)))
+    if towel:
+        hands.update(wrist_l=[-.065,.365,1.94], hand_l=[1,0,0],
+                     palm_l=[0,1,0], grip_l=.92)
+    return _pose(z,x,0,pitch,pitch,hands,legs)
+
+
 def pullup_partial():
-    # Top-half only: never drops below the 90-degree elbow position.
-    top=_top(pz=1.74,px=0.16)
-    mid=_top(pz=1.40,p1=-4,p2=-8)
-    return dict(seconds=3.0,keys=[(0,top),(0.16,top),(0.50,mid),(0.84,top),(0.98,top)],cam_az=35,cam_el=10,props=[_bar()])
+    # 40.4 cm shoulder-wrist distance gives a right angle at the elbow.
+    return _rep(_strict(1.78), _strict(1.389))
 
 
 def pullup_false_grip_hang():
-    # Bent wrists roll over the bar into the heel of each palm; active straight-arm hang.
-    a=_hang(p1=-5,p2=-8,hands=_hands(palms=(0,0,1),hand=(1,0,0)))
-    b=_hang(pz=1.21,p1=-5,p2=-7,hands=_hands(palms=(0,0.25,0.97),hand=(1,0,0)))
-    return dict(seconds=3.0,keys=rep(a,b),cam_az=35,cam_el=12,props=[_bar()])
+    # Heel rests just above the rail, fingers folded down the far side.
+    hands = _hands(x=-.037, z=BAR_Z+.036, palms=(0,0,-1), hand=(1,0,0))
+    a = _hang(pz=1.305, px=-.025, p1=-4, p2=-6, hands=hands)
+    b = _hang(pz=1.31, px=-.025, p1=-4, p2=-6, hands=hands)
+    return dict(seconds=3, keys=rep(a,b), cam_az=19, cam_el=5, props=[_bar()])
 
 
 def pullup_sternum():
-    legs=_legs()
-    hang=_hang(legs=legs)
-    # Raise the lower chest to the bar and recline the torso through the finish.
-    top=_top(pz=1.88,px=0.19,p1=-24,p2=-38,legs=legs)
-    return _rep(hang,top,3.8)
+    return _rep(_strict(1.214), _strict(1.935,.045,-25), 3.8)
+
+
+def _turnover(negative):
+    # Describe the shoulder path relative to the rail. Roll the wrist around
+    # the same contact, rather than blending two grips through the wood.
+    from poses import sample_continuous
+
+    hang = (-.085, -.569, -3, 0, 4)
+    hollow = (-.195, -.544, -8, 0, 21)
+    arch = (.083, -.55, 10, 0, -16)
+    pull = (-.30, -.24, -19, 12, 25)
+    high = (-.19, .08, -24, 32, 23)
+    over = (-.035, .25, 26, 62, 15)
+    dip = (.085, .385, 28, 87, 7)
+    lock = (-.066, .630, 7, 110, 0)
+    if negative:
+        phases = [(0, lock), (.06, lock), (.24, dip), (.34, over),
+                  (.47, high), (.61, pull), (.79, hang), (.82, hang),
+                  (.86, pull), (.90, high), (.92, over), (.95, dip), (1, lock)]
+    else:
+        phases = [(0, hang), (.10, arch), (.21, hollow), (.29, pull),
+                  (.36, high), (.41, over), (.47, dip), (.58, lock),
+                  (.66, lock), (.75, dip), (.81, over), (.86, high), (.92, pull), (1, hang)]
+    seconds = 8 if negative else 5
+    path = [(t, dict(v=list(v))) for t, v in phases]
+    keys = []
+    for i in range(seconds*24+1):
+        t = i/(seconds*24)
+        x, z, pitch, roll, lift = sample_continuous(path, t)['v']
+        a, b, c = map(math.radians, (pitch, roll, lift))
+        u, v = math.sin(b), math.cos(b)
+        hands = _hands(x=-.045*v-.065*u, z=BAR_Z+.045*u-.065*v,
+                       palms=(v,0,-u), hand=(u,0,v),
+                       elbows=((-1,.47,-.65),(-1,-.47,-.65)))
+        legs = _legs(.869*math.sin(c), .865-.869*math.cos(c))
+        keys.append((t, _pose(BAR_Z+z-.47*math.cos(a), x-.47*math.sin(a),
+                              0, pitch, pitch, hands, legs)))
+    return dict(seconds=seconds, keys=keys, interpolation='continuous',
+                props=[_bar()], cam_az=18, cam_el=7,
+                bar_grip=dict(z=BAR_Z, r=.017, rotate_with_hand=True))
 
 
 def muscle_up_negative():
-    # Slow reverse sequence: straight-arm support, dip, turnover, pull-up, then dead hang.
-    def support():
-        h=_hands(z=BAR_Z+0.06,palms=(0,0,-1),hand=(1,0,0),elbows=((0,1,0),(0,-1,0)))
-        return _pose(2.45,-0.10,0,0,0,h,_legs(tuck=0.12))
-    def transition(t):
-        # Arms move from above-bar support toward a close chest-to-bar turnover.
-        z=(BAR_Z+0.06)*(1-t)+(HANG_Z*t)
-        h=_hands(z=z,x=-0.02,palms=(1,0,0),hand=(0,0,1),elbows=((0.15,1,-0.2),(0.15,-1,-0.2)))
-        return _pose(2.45-1.24*t,-0.10+0.05*t,0,30*t,25*t,h,_legs(tuck=0.12*(1-t)))
-    s=support(); low=_hang()
-    keys=[(0,s),(0.10,s),(0.30,transition(.30)),(0.48,transition(.62)),(0.68,transition(.83)),(0.88,low),(0.98,low)]
-    return dict(seconds=7.0,keys=dense(lambda t: transition(t),[(0.30,{"t":0.30}),(0.48,{"t":0.62}),(0.68,{"t":0.83})],steps=28) if False else keys,
-                cam_az=35,cam_el=10,props=[_bar()])
+    return _turnover(True)
 
 
 def muscle_up_kipping():
-    # A broad hollow-to-arch kip visibly swings hips and legs before the pull.
-    def swing(phase):
-        a=2*math.pi*phase
-        p2=24.0*math.cos(a); p1=.78*p2
-        px=-.045-.24*math.sin(math.radians(p1))-.23*math.sin(math.radians(p2))
-        return _hang(pz=1.255+.045*math.sin(a),px=px,p1=p1,p2=p2,
-                     hands=_hands(grip=.18,z=BAR_Z-.060),legs=_legs(fwd=.30*math.cos(a),tuck=.14+.10*math.sin(a)))
-    arch=swing(.5); hollow=swing(0)
-    pull=_top(pz=1.56,p1=-8,p2=-12,legs=_legs(fwd=.10,tuck=0.16))
-    turn=_pose(1.82,-0.03,0,22,20,_hands(z=BAR_Z+0.01,palms=(0,0,-1),hand=(1,0,0)),_legs(tuck=0.20))
-    support=_pose(2.45,-0.10,0,0,0,_hands(grip=0.18,z=BAR_Z+0.06,palms=(0,0,-1),hand=(1,0,0),elbows=((0,1,0),(0,-1,0))),_legs(tuck=0.10))
-    keys=[(0,arch),(.10,hollow),(.19,arch),(.28,hollow),(.36,pull),(.47,turn),(.60,support),(.70,support),(.80,turn),(.90,arch),(.98,hollow)]
-    return dict(seconds=4.5,keys=keys,cam_az=35,cam_el=10,props=[_bar()])
+    return _turnover(False)
 
 
 def pullup_l_sit():
-    def legs(zlift=0):
-        return dict(ankle_l_rel=[0.868,0.005,-0.03+zlift],ankle_r_rel=[0.868,-0.005,-0.03+zlift],
-                    knee_l=[0,0,1],knee_r=[0,0,1],foot_l=[1,0,0],foot_r=[1,0,0])
-    bottom=_hang(legs=legs())
-    top=_top(pz=1.74,px=0.16,p1=-2,p2=-8,legs=legs())
-    return _rep(bottom,top,3.8)
+    from poses import both
+    legs = both(ankle_rel=[.869,0,0], knee=[0,0,1], foot=[1,0,0])
+    return _rep(_strict(1.214,legs=legs), _strict(1.797,-.085,legs=legs), 3.8)
+
+
+def _wide(shift, height):
+    hands = _hands(wide=.46, elbows=((-.45,.15,-1),(-.45,-.15,-1)))
+    return _pose(height, -.145, shift, -3, -6, hands)
 
 
 def pullup_archer():
-    def pose(pz,py=0,work=True):
-        # Right hand is the near-side working arm; left arm stays long on the bar.
-        h=_hands(wide=0.43,elbows=((0.2,1,-0.2),(0.2,-1,-0.2)))
-        return _pose(pz,-0.04,py,-2,-8,h,_legs())
-    bottom=pose(1.26); top=pose(1.74,-0.08)
-    return _rep(bottom,top,3.8)
+    return dict(seconds=3.8, keys=rep(_wide(0,1.293), _wide(-.27,1.78)),
+                cam_az=63, cam_el=7, props=[_bar()])
 
 
 def pullup_typewriter():
-    def at(py,pz):
-        return _pose(pz,-0.04,py,-2,-8,_hands(wide=0.43),_legs())
-    hang=at(0,1.26)
-    right=at(-0.12,1.74); left=at(0.12,1.74)
-    keys=[(0,hang),(0.15,hang),(0.34,right),(0.48,left),(0.62,right),(0.78,hang),(0.98,hang)]
-    return dict(seconds=4.5,keys=keys,cam_az=35,cam_el=10,props=[_bar()])
+    hang, center = _wide(0,1.293), _wide(0,1.78)
+    right, left = _wide(-.27,1.78), _wide(.27,1.78)
+    return dict(seconds=6, keys=[(0,hang),(.05,hang),(.25,center),(.38,right),
+                                 (.42,right),(.65,left),(.69,left),(.80,center)],
+                cam_az=70, cam_el=6, props=[_bar()])
 
 
 def pullup_uneven():
-    # Right bar hand bears most of the load; the left hand holds a lower towel loop.
-    towel_z=1.84
-    hands=_hands(grip=0.24,left=[-0.045,0.43,towel_z],right=[-0.045,-0.24,HANG_Z],elbows=((0.2,1,-0.2),(0.2,-1,-0.2)))
-    top_hands=_hands(grip=0.24,left=[-0.045,0.43,towel_z],right=[-0.045,-0.24,HANG_Z],elbows=((0.2,1,-0.2),(0.2,-1,-0.2)))
-    hang=_pose(1.205,-0.04,0,-3,-6,hands,_legs())
-    top=_pose(1.74,0.17,-0.04,-2,-8,top_hands,_legs())
-    towel=dict(kind="rod",a=[0,0.43,BAR_Z],b=pt("wrist_l"),r=0.02)
-    return _rep(hang,top,3.8,[_bar(),towel])
+    towel = dict(kind='rod', a=[0,.405,BAR_Z], b=[0,.405,1.81], r=.022)
+    return _rep(_strict(1.214,towel=True), _strict(1.78,towel=True), 3.8, [_bar(),towel])
+
+
+def _single(z, helper='free'):
+    # Center the working hand over the suspended body, not outside the hip.
+    hands = _hands(right=[-.045,-.045,HANG_Z], elbows=((-1,.5,-1),(-.6,-.25,-1)))
+    if helper == 'free':
+        del hands['wrist_l']
+        hands.update(wrist_l_rel=[.055,.11,-.54], hand_l=[0,0,-1],
+                     palm_l=[0,-1,0], grip_l=.12)
+    elif helper == 'wrist':
+        hands.update(wrist_l=[-.045,.046,HANG_Z-.048], hand_l=[0,-1,0],
+                     palm_l=[0,0,1], grip_l=.72)
+    elif helper == 'reach':
+        hands.update(wrist_l=[-.16,.32,2.02], grip_l=.15)
+    return _pose(z,-.11-.045*(z-1.23)/.55,0,-3,-6,hands)
 
 
 def pullup_one_arm_flex_hang():
-    # Hold at the top on the working right arm; released left arm hangs beside the body.
-    h=_hands()
-    def key(pz,px=0.16):
-        released=_hands(left=[-0.15,0.30,1.84],elbows=((-1,0.4,0),(0.25,-1,-0.2)))
-        released["grip_l"]=0
-        released["wrist_l"][0]=px-0.11
-        return _pose(pz,px,0,-3,-8,released,_legs())
-    return dict(seconds=3.0,keys=rep(key(1.74),key(1.76)),cam_az=35,cam_el=10,props=[_bar()])
+    return dict(seconds=3, keys=rep(_single(1.78),_single(1.771)),
+                cam_az=54, cam_el=6, props=[_bar()])
 
 
 def pullup_one_arm_assisted():
-    def key(pz):
-        # Left helper remains cupped around the right working wrist for the full rep.
-        lh=[-0.02,-0.06,HANG_Z-0.07]
-        h=_hands(left=lh,right=[-0.02,-0.04,HANG_Z],hand=(0,0,1),elbows=((0.2,1,-0.2),(0.2,-1,-0.2)))
-        return _pose(pz,-0.04,0,-3,-7,h,_legs(),yaw=90,grip_l=0.35)
-    return _rep(key(1.22),key(1.74),3.8)
+    clip = _rep(_single(1.226,'wrist'), _single(1.78,'wrist'), 3.8)
+    clip['cam_az'] = 60
+    return clip
 
 
 def pullup_one_arm_negative():
-    # Begin at the top; only the right hand remains on the bar during the slow eccentric.
-    def key(pz,progress,px=-0.04):
-        free=[px-0.14,0.33,1.86+0.34*progress]
-        h=_hands(left=free,right=[-0.045,-0.24,HANG_Z],elbows=((0.2,1,-0.2),(0.2,-1,-0.2)))
-        return _pose(pz,px,0,-3,-7,h,_legs(),grip_l=0)
-    top=key(1.74,0,0.16); bottom=key(1.24,1)
-    keys=[(0,top),(0.12,top),(0.84,bottom),(0.98,bottom)]
-    return dict(seconds=7.0,keys=dense(lambda s:key(1.62-0.415*s,s),[(0.12,{"s":0}),(0.84,{"s":1})],steps=32) if False else keys,
-                cam_az=35,cam_el=10,props=[_bar()])
+    # Regrip at the bottom for a two-arm reset; no fast loop jump.
+    top, low = _single(1.78,'both'), _single(1.226,'both')
+    def ready(z):
+        k = _single(z, 'reach')
+        k['wrist_l'] = [-.125,.3,z+.28]
+        k.update(hand_l=[.9,0,.1], palm_l=[0,-1,0])
+        return k
+    def free(z):
+        k = ready(z)
+        k['wrist_l'] = [-.11,.3,z-.07]
+        k['hand_l'] = [0,0,-1]
+        return k
+    return dict(seconds=10, keys=[(0,top),(.05,ready(1.78)),(.1,free(1.78)),
+                (.74,free(1.226)),(.79,ready(1.226)),(.84,low),(.98,top)],
+                cam_az=55,cam_el=8,props=[_bar()])
 
 
 def pullup_one_arm():
-    # Strict single right-arm pull-up with the left arm free and torso rotation controlled.
-    def key(pz,yaw,px=-0.04):
-        h=_hands(left=[px-0.12,0.24,1.78],right=[-0.045,-0.18,HANG_Z],elbows=((0,1,0),(0,-1,-0.2)))
-        return _pose(pz,px,0,-3,-7,h,_legs(),yaw=yaw,grip_l=0)
-    return _rep(key(1.205,0),key(1.74,5,0.16),4.0)
+    clip = _rep(_single(1.226), _single(1.78), 4)
+    clip['cam_az'] = 55
+    return clip
 
 
 def pullup_commando():
-    # Alternating staggered hands, with the head passing to either side of the bar.
-    def pose(pz,py,xoff):
-        h=_hands(left=[xoff+0.04,0.18,HANG_Z],right=[xoff-0.04,-0.18,HANG_Z],elbows=((0.2,1,-0.2),(0.2,-1,-0.2)))
-        return _pose(pz,-0.04,py,-3,-8,h,_legs(),yaw=12)
-    hang=pose(1.25,0,0); side1=pose(1.74,-0.12,-0.02); side2=pose(1.74,0.12,0.02)
-    return dict(seconds=4.2,keys=[(0,hang),(0.15,hang),(0.38,side1),(0.56,side2),(0.75,hang),(0.98,hang)],cam_az=24,cam_el=10,props=[_bar()])
+    # Face down the rail. Opposed palms; the head changes sides only below it.
+    def key(x, z):
+        hands = _hands(left=[-.045,.074,HANG_Z], right=[.045,-.074,HANG_Z],
+                       elbows=((-1,-.35,-1),(1,-.35,-1)))
+        hands['palm_r'] = [-1,0,0]
+        legs = _legs(0)
+        for s in 'lr':
+            legs['foot_'+s] = [0,.5,-1]
+            legs['knee_'+s] = [0,1,0]
+        return _pose(z,x,-.15*(z-1.22)/.56,-2,-3,hands,legs,yaw=90)
+
+    hang = key(0,1.22)
+    return dict(seconds=5.8, keys=[(0,hang),(.12,key(.16,1.45)),(.22,key(.17,1.78)),
+                (.27,key(.17,1.78)),(.38,key(.16,1.45)),(.5,hang),
+                (.62,key(-.16,1.45)),(.72,key(-.17,1.78)),(.77,key(-.17,1.78)),
+                (.88,key(-.16,1.45))], cam_az=-24,cam_el=8,props=[_bar()])
 
 
-def _swing_pose(phase):
-    # Keep both hands fixed to the bar while shoulder/body angle drives a compact hollow-to-arch.
-    theta=12.0*math.cos(2*math.pi*phase)
-    p1=0.75*theta
-    px=-0.045-0.24*math.sin(math.radians(p1))-0.23*math.sin(math.radians(theta))
-    legs=_legs(fwd=0.12*math.cos(2*math.pi*phase),tuck=0.06)
-    return _hang(pz=1.205,px=px,p1=p1,p2=theta,hands=_hands(grip=0.18,z=BAR_Z-0.060),legs=legs)
+def _swing_pose(q):
+    # Positive phase is hollow. Move the shoulders behind the rail as
+    # the straight legs sweep forward; preserve the shoulder-wrist radius.
+    a, b = math.radians(-10*q), math.radians(19*q)
+    x = -.045-.15*q
+    z = HANG_Z-math.sqrt(.568**2-(.15*q)**2)
+    legs = _legs(.869*math.sin(b), .865-.869*math.cos(b))
+    return _pose(z-.47*math.cos(a), x-.47*math.sin(a), 0, -10*q, -10*q,
+                 _hands(grip=.18, elbows=((-1,.45,-1),(-1,-.45,-1))), legs)
 
 
 def pullup_kip_swing():
-    keys=[(i/48,_swing_pose(i/48)) for i in range(48)]
-    return dict(seconds=3.5,keys=keys,cam_az=35,cam_el=10,props=[_bar()])
+    keys = [(i/72,_swing_pose(math.cos(math.tau*i/72))) for i in range(72)]
+    return dict(seconds=3,keys=keys,cam_az=15,cam_el=6,props=[_bar()])
 
 
 def pullup_kipping():
-    top=_top(pz=1.74,px=0.14,p1=-6,p2=-10,legs=_legs(tuck=0.15))
-    keys=[(0.0,_swing_pose(0.0)),(0.12,_swing_pose(0.25)),(0.24,_swing_pose(0.50)),
-          (0.34,_swing_pose(0.75)),(0.44,top),(0.53,top),(0.62,top),
-          (0.72,_swing_pose(0.50)),(0.82,_swing_pose(0.75)),(0.92,_swing_pose(0.0)),(0.98,_swing_pose(0.0))]
-    return dict(seconds=4.0,keys=keys,cam_az=35,cam_el=10,props=[_bar()])
+    hang, arch, hollow = map(_swing_pose, (0,-1,1))
+    top = _pose(1.785,-.105,0,-7,-7,_hands(grip=.18, elbows=((-1,.45,-1),(-1,-.45,-1))))
+    away = _pose(1.49,-.23,0,-10,-10,_hands(grip=.18, elbows=((-1,.45,-1),(-1,-.45,-1))))
+    keys = [(0,hang),(.14,arch),(.28,_swing_pose(0)),(.41,hollow),
+            (.56,top),(.61,top),(.74,away),(.87,hollow),(1,hang)]
+    return dict(seconds=3.6,keys=keys,interpolation='continuous',cam_az=17,cam_el=6,props=[_bar()])
 
 
 def pullup_pullover_jumping():
-    # Low bar (about chest height): jump from bent knees, bring hips over, and finish in support.
-    z=1.0; wh=z+0.06
-    def key(pelvis,p1,p2,ankles,wrz,palm=(1,0,0),elbows=((0.25,1,-0.2),(0.25,-1,-0.2)),hands=(0,0,1),px=-0.08,handx=0.0):
-        h=_hands(grip=0.18,x=handx,z=wrz,palms=palm,hand=hands,elbows=elbows)
-        return _pose(pelvis, px,0,p1,p2,h,ankles)
-    prelegs=dict(ankle_l=[-0.12,0.10,0.08],ankle_r=[-0.12,-0.10,0.08],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0])
-    start=key(0.90,0,0,dict(ankle_l=[-0.12,0.10,0.08],ankle_r=[-0.12,-0.10,0.08],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0]),wh)
-    def orbit(angle):
-        a=math.radians(angle); x=-0.08-0.36*math.sin(a); pz=1.0-0.36*math.cos(a)
-        ankles=dict(ankle_l=[x-0.50*math.sin(a),0.10,pz-0.50*math.cos(a)],
-                    ankle_r=[x-0.50*math.sin(a),-0.10,pz-0.50*math.cos(a)],
-                    knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0])
-        return key(pz,angle,angle,ankles,wh,(1,0,0),((0.1,1,0),(0.1,-1,0)),(0,0,1),px=x)
-    gathered=orbit(0)
-    a90=orbit(90); a180=orbit(180); a270=orbit(270); a360=orbit(360)
-    support=key(1.16,360,360,dict(ankle_l=[0.12,0.10,0.35],ankle_r=[0.12,-0.10,0.35],knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0]),wh,(0,0,-1),((0,1,0),(0,-1,0)),(1,0,0),px=0.0)
-    keys=[(0,start),(.08,start),(.18,gathered),(.30,a90),(.40,a180),(.48,a270),(.58,a360),(.66,support),(.74,support),(.80,a360),(.86,a270),(.92,a180),(.96,a90),(.98,gathered),(.995,start)]
-    return dict(seconds=4.2,keys=keys,cam_az=35,cam_el=12,props=[_bar(z)])
+    from bar_pullover import pose
+    from poses import both
+
+    z = 1.4
+    def standing(height):
+        return base_pose(pelvis=[-.31,0,height], p1=0, p2=0,
+                         **_hands(z=z-.065, elbows=((-1,.3,-1),(-1,-.3,-1))),
+                         **both(ankle=[-.27,.09,.08], knee=[1,0,0], foot=[1,0,0]))
+
+    def orbit(q):
+        k = pose(q)
+        k['pelvis'][2] -= BAR_Z-z
+        for s in 'lr':
+            k['wrist_'+s][2] -= BAR_Z-z
+            a = math.radians(k['p1'])
+            dx, _, dz = k.pop('ankle_'+s+'_rel')
+            k['ankle_'+s] = [k['pelvis'][0]-.03*math.sin(a)+dx,
+                             .09 if s=='l' else -.09,
+                             k['pelvis'][2]-.03*math.cos(a)+dz]
+        return k
+
+    # Join the tangent hip roll after the jump, before inversion. Unwrap
+    # the same path slowly on the way down, landing on the planted feet.
+    def airborne(height, dx, dz, pitch):
+        k = standing(height)
+        k.update(p1=pitch, p2=pitch)
+        for s in 'lr':
+            k['ankle_'+s][0] = -.31+dx
+            k['ankle_'+s][2] = height-.03+dz
+        return k
+
+    start, dip = standing(.977), standing(.80)
+    kick = airborne(1.01, .48, -.62, -12)
+    path = [(0,start), (.055,dip), (.095,start), (.13,kick)]
+    for i in range(61):
+        u = i/60
+        path.append((.17+.30*u, orbit(.23+.77*u)))
+    for i in range(61):
+        u = i/60
+        path.append((.54+.34*u, orbit(1-.77*u)))
+    path.extend([(.915,kick), (.94,start), (.965,dip), (1,start)])
+    return dict(seconds=7, keys=path, interpolation='continuous',
+                cam_az=20, cam_el=8, props=[_bar(z)],
+                bar_grip=dict(z=z, r=.017, rotate_with_hand=True))
 
 
 def pullup_pullover():
