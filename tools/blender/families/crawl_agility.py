@@ -319,64 +319,123 @@ def _mat():
 
 
 def shoulder_roll():
-    def key(P,p1,p2,feet,hands,*,hp=0,yaw=0,roll=0,knee=(0,0,1)):
-        return base_pose(pelvis=P,p1=p1,p2=p2,hp=hp,yaw=yaw,roll=roll,
-          ankle_r=feet[0],ankle_l=feet[1],knee_r=list(knee),knee_l=list(knee),
-          foot_r=[1,0,0],foot_l=[1,0,0],wrist_r=hands[0],wrist_l=hands[1],
-          elbow_r=[0,-1,4],elbow_l=[0,1,4],hand_r=[-1,0,0],hand_l=[1,0,0],
-          palm_r=[0,0,-1],palm_l=[0,0,-1],grip_r=0,grip_l=0)
-    def anchored(C,p1,p2,feet,hands,*,hp=65,yaw=20,roll=0):
-        u1,_=trunk_frame(p1,yaw,roll);u2,_=trunk_frame(p2,yaw,roll)
-        P=[C[i]-.24*u1[i]-.26*u2[i] for i in range(3)]
-        return key(P,p1,p2,feet,hands,hp=hp,yaw=yaw,roll=roll)
-    start=key([-.70,0,.975],0,0,[[-.70,-.10,.08],[-.70,.10,.08]], [[-.55,-.20,1.02],[-.55,.20,1.02]],knee=(1,0,0))
-    crouch=anchored([-.15,0,.40],70,85,[[-.40,-.10,.08],[-.40,.10,.08]], [[0,-.22,.035],[0,.22,.035]],hp=10,yaw=0)
-    shoulder=anchored([.02,-.10,.31],115,135,[[-.32,-.15,.48],[-.24,.08,.50]], [[.02,-.30,.035],[.15,.10,.035]],roll=35)
-    inverted=anchored([.18,0,.29],165,185,[[.10,-.05,.92],[.12,.15,.90]], [[.02,-.30,.035],[.15,.10,.035]],roll=22)
-    back=anchored([.35,.10,.11],225,245,[[.53,.10,.67],[.55,.30,.65]], [[.10,-.35,.25],[.05,.55,.25]],roll=0)
-    seat=anchored([.60,.20,.48],300,315,[[.75,.10,.08],[.75,.30,.08]], [[.82,.02,.38],[.82,.38,.38]],hp=35,roll=0)
-    stand=key([1.05,.30,.975],360,360,[[1.05,.20,.08],[1.05,.40,.08]], [[1.20,.10,1.02],[1.20,.50,1.02]],knee=(1,0,0))
-    keys=[(0,start),(.08,crouch),(.17,shoulder),(.25,inverted),(.35,back),(.43,seat),(.54,stand)]
-    # The full turn has ended. Reset the angle without changing its orientation.
-    reset=dict(stand,p1=0,p2=0)
-    # Lift each foot in turn while walking backward around the short diagonal path.
-    right=[1.05,.20,.08];left=[1.05,.40,.08]
-    keys.append((.56,reset))
-    steps=6
-    for n in range(steps):
-        for side in (0,1):
-            progress=(n+(side+1)/2)/steps
-            x=1.05-1.75*progress;y=.30*(1-progress)
-            target=[x,y+(-.10 if side==0 else .10),.08]
-            before=[right[:],left[:]];after=[right[:],left[:]];after[side]=target
-            lifted=[before[0][:],before[1][:]];lifted[side]=[target[0],target[1],.22]
-            time=.57+.40*(n*2+side)/(steps*2)
-            P=[(before[0][0]+before[1][0]+target[0])/3,(before[0][1]+before[1][1]+target[1])/3,.78]
-            hands=[[P[0]+.15,P[1]-.20,1.0],[P[0]+.15,P[1]+.20,1.0]]
-            keys.append((time,key(P,0,0,lifted,hands,knee=(1,0,0))))
-            P=[(after[0][0]+after[1][0])/2,(after[0][1]+after[1][1])/2,.78]
-            hands=[[P[0]+.15,P[1]-.20,1.0],[P[0]+.15,P[1]+.20,1.0]]
-            keys.append((time+.015,key(P,0,0,after,hands,knee=(1,0,0))))
-            right,left=after
-    keys.append((.99,start))
-    # Keep the completed turn through the reset. An explicit t=1 key avoids
-    # interpolating 360 back through 0 before the playback loop wraps.
-    keys=[(t,dict(k,p1=k['p1']+360,p2=k['p2']+360) if .56<=t<.99 else k) for t,k in keys]
-    keys[-1]=(.99,dict(start,p1=360,p2=360))
-    keys.append((1.0,dict(start,p1=360,p2=360)))
-    for t,k in keys:
-        if .08 <= t <= .17:
-            k['hand_r']=[-1,0,0]
-    # Preserve head clearance between the keyed shoulder/back contacts too.
-    arc=[]
-    for i in range(136):
-        t=.54*i/135
-        k=sample(keys,t)
-        joints=solve(k,{})
-        k['pelvis'][2]+=max(0,.145-joints['head'][2])
-        arc.append((t,k))
-    keys=arc+[(t,k) for t,k in keys if t>.54]
-    return dict(seconds=9,keys=keys,cam_az=30,cam_el=22,props=[dict(kind='box',center=[.2,.1,-.025],size=[3,1.5,.05])])
+    from poses import add, sub, mul, cross, unit, sample_continuous, ease
+
+    # One 108-frame pass; reflect the entire path for the other shoulder.
+    # Specify the chest during the inversion so rounding the two segments
+    # does not change the back's contact with the mat.
+    body = []
+    def key(i, x, y, z, p, t, roll=0, twist=0, chin=0, tilt=0, shrug=0, chest=False):
+        P = [x,y,z]
+        if chest:
+            P = sub(sub(P, mul(trunk_frame(p)[0],.24)), mul(trunk_frame(t)[0],.26))
+        body.append((i/108, dict(pelvis=P, p1=p, p2=t, roll=roll,
+                    thoracic_twist=twist, hp=chin, head_side_tilt=tilt,
+                    shoulder_offset_l=[0,0,0], shoulder_offset_r=[0,0,shrug])))
+
+    key(0, -.79,0,.973, 0,0)
+    key(10,-.65,0,.88, 15,20)
+    key(18,-.55,0,.57, 48,65, 0,10,5)
+    key(24,-.5,0,.425, 74,94, 0,22,15)
+    key(29,-.44,0,.48, 90,112, 4,38,32,15)
+    key(34, .04,0,.20, 110,137, 8,51,78,45,.065,True)
+    key(38, .14,.015,.16, 138,166, 8,45,83,39,.075,True)
+    key(42, .22,.04,.125, 170,201, 5,10,77,14,.04,True)
+    key(47, .28,.08,.105, 211,245, 0,0,60,0,0,True)
+    key(52, .31,.11,.17, 249,284, 14,0,42,0,0,True)
+    key(56, .80,.12,.122, 283,317, 24,0,30)
+    key(61, .88,.12,.24, 334,364, 9,0,20)
+    key(66, 1.01,.12,.43, 384,401, 0,0,5)
+    key(74, 1.11,.12,.845, 375,380)
+    key(79, 1.13,.12,.973, 360,360)
+    key(108,1.13,.12,.973,360,360)
+
+    # Independent footfall times: the trailing foot pushes off last.
+    feet = [(i/108,dict(ankle_r=r, ankle_l=l, pitch=angle)) for i,r,l,angle in [
+        (0,[-.79,-.11,.08],[-.79,.11,.08],0),
+        (5,[-.61,-.13,.17],[-.79,.11,.08],0),
+        (10,[-.43,-.15,.08],[-.79,.11,.08],0),
+        (25,[-.43,-.15,.08],[-.79,.11,.08],0),
+        (30,[-.6,-.16,.22],[-.79,.11,.08],0),
+        (34,[-.77,-.15,.49],[-.86,.12,.32],32),
+        (38,[-.64,-.14,.93],[-.76,.13,.76],82),
+        (42,[-.18,-.12,1.18],[-.36,.15,1.13],145),
+        (47,[.63,-.07,1.07],[.48,.18,1.12],212),
+        (52,[1.16,-.03,.64],[1.06,.21,.76],288),
+        (56,[1.24,0,.24],[1.14,.23,.32],342),
+        (59,[1.2,.01,.08],[1.06,.23,.12],360),
+        (61,[1.2,.01,.08],[1.06,.23,.08],360),
+        (108,[1.2,.01,.08],[1.06,.23,.08],360)]]
+
+    arms = [(i/108,dict(wrist_r=r,wrist_l=l,er=er,el=el)) for i,r,l,er,el in [
+        (0,[-.70,-.21,.90],[-.70,.21,.90],[-1,-.3,0],[-1,.3,0]),
+        (10,[-.36,-.23,.85],[-.2,.23,.98],[-1,-.4,0],[-1,.4,0]),
+        (18,[.04,-.14,.32],[.13,.22,.36],[-1,-.6,0],[-1,.6,0]),
+        (24,[.06,-.015,.035],[.2,.27,.035],[-1,-1,0],[-1,1,0]),
+        (30,[.06,-.015,.035],[.2,.27,.035],[-1,-1,-.4],[-1,1,0]),
+        (35,[.06,-.015,.035],[.2,.27,.035],[-1,-1,0],[-1,1,.4]),
+        (40,[.02,-.31,.17],[.2,.27,.035],[-1,-1,.2],[-1,1,.4]),
+        (46,[.23,-.43,.40],[.29,.55,.37],[-1,-1,.2],[-1,1,.2]),
+        (52,[.65,-.27,.43],[.69,.50,.42],[-1,-1,.3],[-1,1,.3]),
+        (57,[1,-.17,.56],[1,.41,.51],[-1,-1,-.3],[-1,1,-.3]),
+        (63,[1.38,-.12,.75],[1.38,.36,.75],[-1,-1,-1],[-1,1,-1]),
+        (69,[1.61,-.09,.75],[1.61,.33,.75],[-1,-.5,-.5],[-1,.5,-.5]),
+        (79,[1.22,-.09,.90],[1.22,.33,.90],[-1,-.3,0],[-1,.3,0]),
+        (108,[1.22,-.09,.90],[1.22,.33,.90],[-1,-.3,0],[-1,.3,0])]]
+
+    def pose(i):
+        k = sample_continuous(body,i/108)
+        legs = sample_continuous(feet,i/108)
+        angle = math.radians(legs.pop('pitch'))
+        hands = sample_continuous(arms,i/108)
+        k.update(legs, elbow_r=hands.pop('er'), elbow_l=hands.pop('el'))
+        k.update(hands)
+        if i >= 79:
+            # Four alternating steps back. Only the airborne foot travels.
+            targets = [[1.2,.01,.08],[1.06,.23,.08]]
+            for n,x in enumerate((.50,-.14,-.79,-.79)):
+                u = max(0,min(1,(i-79-7*n)/7))
+                j = n%2
+                dest = [x,.12*(x+.79)/1.92 + (.11 if j else -.11),.08]
+                targets[j] = add(targets[j],mul(sub(dest,targets[j]),ease(u)))
+                targets[j][2] += .10*math.sin(math.pi*u)**2
+            k['ankle_r'],k['ankle_l'] = targets
+            u = (i-79)/28
+            x = 1.13-1.92*min(1,u)
+            y = .12*(x+.79)/1.92
+            z = .973-.07*min(1,max(0,(i-79)/3),max(0,(107-i)/4))
+            k['pelvis'] = [x,y,z]
+            for side,sg in [('r',-1),('l',1)]:
+                k['wrist_'+side] = [x+.09,y+sg*.21,z-.073]
+        up,left = trunk_frame(k['p1'],0,k['roll'])
+        for side,sg in [('r',-1),('l',1)]:
+            hip = add(sub(k['pelvis'],mul(up,.03)),mul(left,.09*sg))
+            # Rotate the flexion plane with the pelvis and shin target.
+            k['knee_'+side] = unit(cross(left,sub(hip,k['ankle_'+side])))
+            k['foot_'+side] = [math.cos(angle),0,-math.sin(angle)]
+            down = ease(max(0,min(1,(i-8)/12,(52-i)/10)))
+            k['hand_'+side] = [sg*down,0,down-1]
+            k['palm_'+side] = [0,sg*(down-1),-down]
+            k['grip_'+side] = 0
+        return base_pose(**k)
+
+    keys = []
+    for i in range(108):
+        k = pose(i)
+        keys.append((i/216,k))
+    for i,(_,k) in enumerate(keys[:]):
+        m = {}
+        for name,v in k.items():
+            if name.endswith(('_r','_l')):
+                name = name[:-1]+('l' if name[-1]=='r' else 'r')
+            if isinstance(v,list):
+                v = [v[0],-v[1],v[2]]
+            elif name in ('roll','thoracic_twist','head_side_tilt'):
+                v = -v
+            m[name] = v
+        keys.append(((108+i)/216,m))
+    return dict(seconds=9, keys=keys, cam_az=22, cam_el=18,
+                props=[dict(kind='box',center=[.25,.06,-.025],size=[3,1.5,.05])])
 
 
 def rolling_sit_up():
