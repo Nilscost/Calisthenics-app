@@ -171,10 +171,41 @@ def _one_arm(a, wx, wy_r=-0.14, elbow_r=(-0.6, -0.7, 1.0), ankle_x=-0.99):
 
 
 def pushup_one_arm_negative():
-    # Slow lowering on one arm (about 4 s); the chest stops just above the floor, then both hands reset.
-    top = _one_arm(16, -0.06)
-    bottom = _one_arm(4, -0.05)
-    return dict(seconds=4.0, keys=rep(top, bottom, down_end=0.80), cam_az=30, cam_el=10, props=[])
+    from poses import ease, lerp
+
+    def pose(f):
+        def phase(start, duration):
+            return ease(max(0, min(1, (f-start)/duration)))
+
+        depth = phase(0, 96) - phase(113, 32)
+        reach = phase(96, 16) - phase(146, 16)
+        a = math.radians(22.35 - 20.35*depth)
+        axis = [math.cos(a), 0, math.sin(a)]
+        back = [-axis[2], 0, axis[0]]
+        pelvis = add([-.99, 0, .08], mul(axis, .87412))
+        pitch = 90 - math.degrees(a)
+        # Sweep outside the ribs, not through them. The two control points
+        # move with the trunk, so the same curve works at both heights.
+        rest = add(add(pelvis, mul(axis, .12)), mul(back, .135))
+        rest[1] = .083
+        outer = add(rest, [0, .55, 0])
+        forward = add(pelvis, [.40, .52, -.07])
+        floor = [.253, .30, .035]
+        curve = [rest, outer, forward, floor]
+        while len(curve) > 1:
+            curve = [lerp(x, y, reach) for x, y in zip(curve, curve[1:])]
+        angle = -1.6*(1-reach)
+        tilt = a*(1-reach)
+        return base_pose(pelvis=pelvis, p1=pitch, p2=pitch, hp=-5,
+            **both(ankle=[-.99, .30, .08], foot=[.95, 0, -.30], knee=[0, 0, -1], grip=0),
+            wrist_r=[.253, -.06, .035], elbow_r=[-.85, -.95, 1.2],
+            hand_r=[1, 0, 0], palm_r=[0, 0, -1],
+            wrist_l=curve[0], elbow_l=[-.85, .58, 1.2],
+            hand_l=[math.cos(angle)*math.cos(tilt), math.sin(angle), math.cos(angle)*math.sin(tilt)],
+            palm_l=[math.sin(tilt), 0, -math.cos(tilt)])
+
+    return dict(seconds=7, keys=[(f/168, pose(f)) for f in range(168)],
+                cam_az=34, cam_el=26, props=[])
 
 
 def pushup_one_arm():
@@ -304,12 +335,56 @@ def _wall_props():
 
 
 def hspu_wall_negative():
-    # Kick up to the wall, then lower slowly (about 4 s) until the head touches the folded mat.
-    top = _inv(-0.20, 1.07, 180, ax=-0.20, az=1.965)
-    bottom = _inv(-0.20, 0.84, 180, ax=-0.20, az=1.735)
-    mat = [dict(kind="box", center=[-0.25, 0, 0.02], size=[0.45, 0.60, 0.04])]
-    return dict(seconds=4.0, keys=rep(top, bottom, down_end=0.80), cam_az=-30, cam_el=10,
-                props=_wall_props() + mat)
+    from poses import ease, lerp
+
+    # A vertical neck puts the crown .138 below the head centre in render.py.
+    # Pivot around it during the dismount. Only lift off once both feet land.
+    def pose(f):
+        def phase(start, end):
+            return ease(max(0, min(1, (f-start)/(end-start))))
+
+        down = phase(0, 96)
+        fold = phase(108, 150)
+        unload = phase(151, 169)
+        climb = phase(174, 211)
+        p1 = 164 - 56*fold - 3*unload + 59*climb
+        p2 = 164 - 19*fold - 23*unload + 42*climb
+        a, b = math.radians(p1), math.radians(p2)
+        # The neck stays upright over the pad; once unloaded it follows the chest.
+        sx = -.10*down - .03*fold + .13*unload
+        sz = lerp(.602, .178+.199+.03*math.cos(b)*-1, down)
+        sz = lerp(sz, .602, unload)
+        px = sx - .23*math.sin(b) - .24*math.sin(a)
+        pz = sz - .23*math.cos(b) - .24*math.cos(a)
+        k = base_pose(pelvis=[px, 0, pz], p1=p1, p2=p2, hp=(180-p2)*down*(1-unload),
+            **both(wrist=[0, .23, .035], elbow=[1, .54, 0], hand=[-1, 0, 0],
+                   palm=[0, 0, -1], grip=0))
+        for side, delay in [('r', 0), ('l', 9)]:
+            sign = 1 if side == 'l' else -1
+            # Alternate toe plants. Lift the moving foot off the wall between
+            # rungs; reverse the foot angle around the corner onto the floor.
+            z = 1.945
+            lift = 0
+            for start, end, target in [(0, 24, 1.887), (48, 72, 1.744),
+                                       (96, 105, 1.22), (114, 123, .70), (132, 141, .21),
+                                       (169, 178, .82), (187, 196, 1.48), (205, 214, 1.945)]:
+                offset = (0 if side == 'r' else 24) if start < 96 else delay
+                if start >= 169:
+                    offset = 9-delay
+                t = phase(start+offset, end+offset)
+                z = lerp(z, target, t)
+                lift += math.sin(math.pi*t)
+            ground = phase(132+delay, 141+delay) - phase(178-delay, 187-delay)
+            angle = math.acos(-.31225)*ground
+            k['ankle_'+side] = [-.39 + .07*lift - .09*ground, sign*(.09+.08*fold*(1-climb)), z]
+            k['foot_'+side] = [-math.cos(angle), 0, -math.sin(angle)]
+            k['knee_'+side] = [-.63 + 1.6*fold*(1-climb), sign, -.15]
+        return k
+
+    props = [dict(kind='box', center=[-.615, 0, 1.07], size=[.05, .80, 2.14]),
+             dict(kind='box', center=[-.09, 0, .02], size=[.30, .27, .04])]
+    return dict(seconds=9, keys=[(f/216, pose(f)) for f in range(216)],
+                cam_az=18, cam_el=7, props=props)
 
 
 def hspu_wall():
