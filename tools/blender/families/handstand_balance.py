@@ -25,13 +25,16 @@ def _pike(pelvis, p, wristx, wristz, anklex=-0.95, anklez=0.08, elbow=(-0.5,0.7,
 
 
 def pike_pushup_hands_elevated():
-    seat=.48
-    chair=[dict(kind="chair",x=.28,seat=seat)]
-    def k(pz,p2,wx):
-        return base_pose(pelvis=[-.35,0,pz],p1=18,p2=p2,hp=0,
-          **both(ankle=[-.82,.10,.08],foot=[1,0,-.3],knee=[0,0,1],wrist=[wx,.22,seat+.04],elbow=[-.4,.6,1],hand=[1,0,0],palm=[0,0,-1],grip=0))
-    a=k(.84,125,.28); b=k(.75,135,.28)
-    return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=18,props=chair)
+    bench=dict(kind='box',center=[1.21,0,.17],size=[.52,.80,.34])
+    def key(q):
+        z=1.034-.134*q
+        a=math.radians(114+15*q)
+        x=math.sqrt(.8696**2-(z-.03*math.cos(a)-.225)**2)+.03*math.sin(a)
+        return base_pose(pelvis=[x,0,z],p1=114+15*q,p2=114+15*q,
+            **both(ankle=[0,.09,.225],knee=[0,0,-1],foot=[0,0,-1]),
+            **_arms(1.065,.22,.375,(-1,.45,.35)))
+    return dict(seconds=3,keys=dense(key,rep(dict(q=0),dict(q=1)),96),
+                cam_az=20,cam_el=16,props=[bench])
 
 
 def _vertical_press(wall=False, mat=False):
@@ -368,31 +371,29 @@ def headstand_forearm():
     return _head_balance('forearm')
 
 
+def _lever(spread, supported=False):
+    def key(q):
+        z=.359+.008*q
+        dz=.225-z if supported else 0
+        dx=math.sqrt(.8697**2-dz**2-spread**2)
+        return base_pose(pelvis=[0,0,z],p1=90,p2=90,hp=-15,
+            **both(ankle_rel=[-dx,spread,dz],knee=[0,0,-1],
+                   foot=[0,0,-1] if supported else [-1,.5*spread,-.35]),
+            **_arms(.155,.122,elbow=(-1,-.18,-.2),hand=(-.65,.76,0)))
+    return dict(seconds=3,keys=rep(key(0),key(1)),cam_az=-32 if spread>0 else 21,
+                cam_el=26 if spread>0 else 16,props=[])
+
+
 def elbow_lever_umbrella():
-    def k(pz):
-        return base_pose(pelvis=[-.02,0,pz],p1=65,p2=65,hp=0,
-          ankle_l=[-.48,.08,.08],ankle_r=[-.48,-.08,.08],knee_l=[0,0,1],knee_r=[0,0,1],foot_l=[1,0,0],foot_r=[1,0,0],
-          wrist_l=[.40,.10,.035],wrist_r=[.40,-.10,.035],elbow_l=[0,.4,1],elbow_r=[0,-.4,1],hand_l=[-1,0,0],hand_r=[-1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    return dict(seconds=3,keys=rep(k(.28),k(.30)),cam_az=30,cam_el=18,props=[])
-
-
-def _lever(pz,ankles,hippitch=90,wrx=.23,wy=.18):
-    return base_pose(pelvis=[0,0,pz-.12],p1=hippitch,p2=hippitch,hp=0,
-      ankle_l_rel=list(ankles[0]),ankle_r_rel=list(ankles[1]),knee_l=[0,0,1],knee_r=[0,0,1],foot_l=[1,0,0],foot_r=[1,0,0],
-      wrist_l=[wrx,wy,.035],wrist_r=[wrx,-wy,.035],elbow_l=[-1,0,0],elbow_r=[-1,0,0],hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
+    return _lever(0,True)
 
 
 def elbow_lever_straddle():
-    legx=math.sqrt(.8697*.8697-.30*.30)
-    a=_lever(.42,[[-legx,.30,0],[-legx,-.30,0]],90)
-    b=_lever(.43,[[-legx,.30,0],[-legx,-.30,0]],90)
-    return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=18,props=[])
+    return _lever(.41)
 
 
 def elbow_lever():
-    a=_lever(.42,[[-.8697,.005,0],[-.8697,-.005,0]],90)
-    b=_lever(.43,[[-.8697,.005,0],[-.8697,-.005,0]],90)
-    return dict(seconds=3,keys=rep(a,b),cam_az=30,cam_el=18,props=[])
+    return _lever(-.035)
 
 
 EXERCISES={
