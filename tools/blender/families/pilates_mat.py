@@ -174,10 +174,19 @@ def open_leg_rocker():
 
 def corkscrew():
     def k(t):
-        a=4*math.pi*(t if t<=.5 else 1-t);r=.8695;th=math.radians(23)
-        x=.03+r*math.sin(th)*math.cos(a);dy=r*math.sin(th)*math.sin(a);z=.11+r*math.cos(th)
-        return _pm_floor_arms(_lying([[x,-.09+dy,z],[x,.09+dy,z]],knees=[[1,0,0],[1,0,0]],feetdir=[[0,0,1],[0,0,1]]))
-    return dict(seconds=5,keys=_dense(k),cam_az=28,cam_el=24,props=MAT)
+        # One loop from vertical out and down; retrace in reverse.
+        u=2*min(t,1-t)
+        a=2*math.pi*u*u*(3-2*u)
+        dx=.24*(1-math.cos(a))
+        dy=.255*math.sin(a)
+        feet=[]
+        for sg in (-1,1):
+            z=math.sqrt(.8696**2-dx**2-(dy-.04*sg)**2)
+            feet.append([.03+dx,.05*sg+dy,.11+z])
+        return _pm_floor_arms(_lying(feet,knees=[[1,0,0],[1,0,0]],
+                                      feetdir=[[dx,dy,.86],[dx,dy,.86]]))
+    return dict(seconds=6,keys=_dense(k,144),cam_az=40,cam_el=22,props=REPAIR_MAT)
+
 
 def saw():
     def k(t):
@@ -344,15 +353,16 @@ def spine_twist():
         side=1.0 if t<.5 else -1.0
         u=(2*t)%1.0
         turn=ease((u-.16)/.18)*(1.0-ease((u-.72)/.16))
-        twist=side*32.0*turn
-        k=_key([0,0,.11],0,0,[[.8695,-.30,.08],[.8695,.30,.08]],yaw=0,
+        pulse=math.sin(math.pi*(u-.34)/.38)**2 if .34<u<.72 else 0
+        twist=side*(36.0-9*pulse)*turn
+        k=_key([0,0,.11],0,0,[[.8695,-.055,.08],[.8695,.055,.08]],yaw=0,
                thoracic_twist=twist,head_turn=side*10.0*turn,
                knees=[[0,0,1],[0,0,1]],feetdir=[[1,0,0],[1,0,0]])
         j=solve(k,{})
         for name,sgn in [('r',-1),('l',1)]:
-            hip=j['hip_'+name];dy=sgn*.30-hip[1]
+            hip=j['hip_'+name];dy=sgn*.055-hip[1]
             dx=math.sqrt(max(0.0,.8695**2-dy**2-(hip[2]-.08)**2))
-            k['ankle_'+name]=[hip[0]+dx,sgn*.30,.08]
+            k['ankle_'+name]=[hip[0]+dx,sgn*.055,.08]
         j=solve(k,{})
         for name,sgn in [('r',-1),('l',1)]:
             d=[sgn*x for x in j['chest_left']];sh=j['shoulder_'+name]
@@ -435,32 +445,24 @@ def double_leg_kick():
     return dict(seconds=8.0,keys=keys,cam_az=25,cam_el=22,props=REPAIR_MAT)
 
 def mermaid():
-    # Side-sit with both feet on +Y, knees folded toward -Y. The right (camera-near)
-    # knee-side arm arcs over the head; the left hand bears on the mat opposite the knees.
-    # Fixed yaw=90 turns pitch into a broad side bend; the rig cannot isolate lateral spine motion.
+    # Yaw and counter-roll keep the chest facing +X as the spine bends in YZ.
     def key(bend):
-        p2=30+25*bend
-        ankles=[[-.15,.30,.08],[-.40,.30,.08]]
-        # right arm reaches overhead and across the head; left wrist stays planted on floor.
-        wrists=[[0,.62,.75],[-.04,.25,.035]]
-        return _key([0,0,.11],0,p2,ankles,wrists,yaw=90,
-            knees=[[0,-1,0],[0,-1,0]],
-            feetdir=[[0,1,0],[0,1,0]],
-            arms=[[0,0,1],[0,0,-1]],
-            hands=[[0,1,0],[1,0,0]])
-    def bend_at(t):
-        # Ease from a held side arc into a deeper reach, hold, then return.
-        if t < .18: return 0.0
-        if t < .48:
-            u=(t-.18)/.30
-            return u*u*(3-2*u)
-        if t < .70: return 1.0
-        if t < .94:
-            u=(t-.70)/.24
-            return 1-u*u*(3-2*u)
-        return 0.0
-    keys=[(i/96,key(bend_at(i/96))) for i in range(97)]
-    return dict(seconds=4,keys=keys,cam_az=35,cam_el=22,props=MAT)
+        k=_key([0,0,.11],7*bend,35*bend,[[-.23,-.53,.08],[-.51,-.18,.08]],
+            yaw=90,roll=-90,knees=[[1,-1,0],[1,-1,0]],
+            feetdir=[[-1,0,0],[-1,0,0]],arms=[[0,-1,0],[0,1,0]])
+        sh=solve(k,{})['shoulder_r']
+        a=math.radians(-9+56*bend)
+        d=[0,math.sin(a),math.cos(a)]
+        k['wrist_r']=[x+.568*y for x,y in zip(sh,d)]
+        k['hand_r']=d
+        k['palm_r']=[0,d[2],-d[1]]
+        k['wrist_l']=[.04,.34,.04]
+        k['hand_l']=[.5,1,0]
+        return k
+    path=[(0,0),(.1,0),(.44,1),(.65,1),(.98,0)]
+    keys=_dense(lambda t:key(sample([(u,dict(b=v)) for u,v in path],t)['b']))
+    return dict(seconds=4,keys=keys,cam_az=71,cam_el=14,props=REPAIR_MAT)
+
 
 def _pm_floor_arms(k):
     from poses import solve
