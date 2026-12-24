@@ -69,14 +69,22 @@ def pullup_chest_to_bar():
 
 
 def muscle_up_bar():
-    # Pull to the bar, transition with the elbows over it, press to straight arms on top.
-    legs = _hang_legs()
-    hang = _pose(*HANG, _hands(), legs)
-    pull = _pose(1.74, -0.04, -10.0, -14.0, _hands(elbow=(-0.4, 1.0, -0.1)), legs)
-    top_hands = _hands(x=0.0, wz=BAR_Z + 0.06, palm=(0, 0, -1), hand=(1, 0, 0), elbow=(0.0, 1.0, 0.0))
-    top = _pose(2.45, 0.0, 2.0, 4.0, top_hands, legs)
-    keys = [(0.0, hang), (0.1, hang), (0.35, pull), (0.5, top), (0.7, top), (0.9, pull)]
-    return dict(seconds=4.0, keys=keys, cam_az=35, cam_el=8, props=[_bar()])
+    # Pull on the near side of the bar, then lean across it only once the
+    # chest is high enough. Keep hips and thighs behind the bar at support.
+    def key(x,z,p,angle):
+        a = math.radians(angle)
+        hands = _hands(x=-.065*math.sin(a),wz=BAR_Z-.065*math.cos(a),
+                       palm=(math.cos(a),0,-math.sin(a)),hand=(math.sin(a),0,math.cos(a)),
+                       elbow=(-1,.45,-.25))
+        return _pose(z,x,p,p,hands,_hang_legs(.015))
+    hang=key(-.045,1.208,-4,12)
+    pull=key(-.13,1.79,-12,30)
+    high=key(-.215,2.002,7,70)
+    turn=key(-.295,2.138,37,121)
+    support=key(-.18,2.478,20,165)
+    keys=[(0,hang),(.06,hang),(.25,pull),(.32,high),(.395,turn),(.55,support),
+          (.62,support),(.745,turn),(.82,high),(.88,pull),(.995,hang)]
+    return dict(seconds=4.5,keys=keys,interpolation='continuous',cam_az=17,cam_el=7,props=[_bar()])
 
 
 def dead_hang():
@@ -87,23 +95,21 @@ def dead_hang():
 
 
 def german_hang():
-    # A shallow, foot-supported shoulder-extension hold; feet remain planted to unload the shoulders.
-    bar_z = 1.72
-    bar_x = -0.62
-    bar = dict(kind="bar", x=bar_x, z=bar_z, half=0.65, r=0.017)
-
-    def key(pz, pitch, px=-0.08):
-        return base_pose(pelvis=[px, 0.0, pz], p1=pitch, p2=pitch - 8, hp=0,
-                         wrist_l=[bar_x, 0.18, bar_z - 0.06], wrist_r=[bar_x, -0.18, bar_z - 0.06],
-                         palm_l=[1, 0, 0], palm_r=[1, 0, 0], hand_l=[0, 0, 1], hand_r=[0, 0, 1],
-                         grip_l=0.95, grip_r=0.95, elbow_l=[0, 1, -0.2], elbow_r=[0, -1, -0.2],
-                         ankle_l=[0.18, 0.10, 0.08], ankle_r=[0.18, -0.10, 0.08],
-                         knee_l=[1, 0, 0.5], knee_r=[1, 0, 0.5], foot_l=[1, 0, 0], foot_r=[1, 0, 0],
-                         yaw=0, roll=0)
-
-    supported = key(0.78, -22)
-    active = key(0.80, -22, -0.05)
-    return dict(seconds=3.0, keys=rep(supported, active), cam_az=35, cam_el=12, props=[bar])
+    # Supported regression: sink forward under a low rail, then unload by
+    # standing back up. Both soles stay planted throughout the shoulder stretch.
+    def key(pitch,height):
+        a=math.radians(pitch)
+        sx=-.35+math.sqrt(.568**2-(1.39-height-.47*math.cos(a))**2)
+        return base_pose(pelvis=[sx-.47*math.sin(a),0,height],p1=pitch,p2=pitch,
+                         **{name+'_'+side:value for side,sign in [('l',1),('r',-1)]
+                            for name,value in dict(wrist=[-.35,.18*sign,1.39],hand=[0,0,1],
+                                palm=[-1,0,0],grip=.95,elbow=[0,sign,0],ankle=[.03,.10*sign,.08],
+                                knee=[1,0,0],foot=[1,0,0]).items()})
+    deep=dict(pitch=39,height=.749)
+    start=dict(pitch=18,height=.89)
+    keys=dense(key,[(0,deep),(.38,deep),(.65,start),(.73,start),(.99,deep)],96)
+    return dict(seconds=4,keys=keys,cam_az=24,cam_el=9,
+                props=[dict(kind='bar',x=-.39,z=1.45,half=.65,r=.017)])
 
 
 def _scapular_rep(arch):
@@ -182,12 +188,12 @@ def chinup_full():
 # --- front levers -------------------------------------------------------------
 # Body horizontal, face up (pitch -90, head toward -X, legs toward +X), arms straight up to the bar.
 
-LEVER_PX = 0.425    # pelvis x so the shoulders sit under the hands (chest toward the ceiling, head toward -X)
-LEVER_PZ = 1.67     # pelvis z so the arms are straight (shoulder to wrist about 0.57)
-
-
 def _lever(legs, hp=0.0):
-    return base_pose(pelvis=[LEVER_PX, 0.0, LEVER_PZ], p1=-90.0, p2=-90.0, hp=hp,
+    # Open the shoulder angle progressively as leg mass moves away from the bar.
+    length = legs['ankle_l_rel'][0]
+    reach = .22 if length < .2 else (.29 if length < .6 else .37)
+    height = WRIST_BAR-math.sqrt(.569**2-reach**2-.07**2)
+    return base_pose(pelvis=[.425-reach,0,height],p1=-90,p2=-90,hp=hp,
                      **_hands(), **legs)
 
 
@@ -372,11 +378,11 @@ def kettlebell_one_arm_row():
                          knee_l=[1, 0, -1], knee_r=[1, 0, 0], foot_l=[-1, 0, 0], foot_r=[1, 0, 0],
                          wrist_l=[0.10, 0.12, 0.485], wrist_r=right_wrist,
                          palm_l=[0, 0, -1], palm_r=[1, 0, 0], hand_l=[1, 0, 0], hand_r=[0, 0, -1],
-                         grip_l=0.1, grip_r=0.9, elbow_l=[0.0, 1.0, 0.0], elbow_r=[-0.3, -1.0, -0.5])
+                         grip_l=0.1, grip_r=0.9, elbow_l=[0.0, 1.0, 0.0], elbow_r=[-1.0, -.20, .60])
 
-    top = key([0.12, -0.18, 0.82])
-    bottom = key([0.42, -0.18, 0.355])
-    return dict(seconds=3.0, keys=rep(top, bottom), cam_az=25, cam_el=10, props=[bench, kb])
+    top = key([0.18, -0.32, 0.84])
+    bottom = key([0.42, -0.22, 0.355])
+    return dict(seconds=3.0, keys=rep(bottom, top, down_end=.4), cam_az=25, cam_el=10, props=[bench, kb])
 
 
 def row_band():

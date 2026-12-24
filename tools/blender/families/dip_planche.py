@@ -26,7 +26,8 @@ def _bench_dip(bent=False, elevated=False):
     chair=[dict(kind='chair',x=-.50,seat=.45)]
     props=list(chair)
     if elevated:
-        props.append(dict(kind='chair',x=.88,seat=.52))
+        # Backless seat: the standard chair back would pass through both heels.
+        props.append(dict(kind='box',center=[.81,0,.26],size=[.46,.48,.52]))
     if bent:
         top=_bench_pose(.50,.22,knee=(1,0,0))
         bottom=_bench_pose(.32,.22,knee=(1,0,0))
@@ -34,10 +35,11 @@ def _bench_dip(bent=False, elevated=False):
         # Arc the pelvis around fixed elevated heels to maintain straight legs.
         def key(t):
             pz=.50-.23*t
-            px=.64-math.sqrt(.8698**2-(pz-.03-.60)**2-.03**2)+.009
-            pitch=24-20*t
+            pitch=20-16*t
+            a=math.radians(pitch)
+            px=.64+.03*math.sin(a)-math.sqrt(.8695**2-(pz-.03*math.cos(a)-.60)**2-.03**2)
             p=base_pose(pelvis=[px,0,pz],p1=pitch,p2=pitch,hp=0,
-                **both(wrist=[-.38,.18,.485],elbow=[-1,.2,0],hand=[1,0,0],palm=[0,0,-1],grip=0,
+                **both(wrist=[-.385,.18,.485],elbow=[-1,.2,0],hand=[1,0,0],palm=[0,0,-1],grip=0,
                        ankle=[.64,.12,.60],knee=[0,0,1],foot=[1,0,0]))
             return p
         return dict(seconds=3,keys=dense(key,rep({'t':0},{'t':1}),48),cam_az=28,cam_el=12,props=props)
@@ -111,20 +113,22 @@ def dip_straight_bar():
 
 
 def dip_l_sit():
-    bars=_bars()
     def k(t):
-        pz=1.14-.27*t;p1=4+8*t
-        p=_bar_dip(pz,p1=p1,p2=p1,wx=-.03,ankle_rel=[.87,.02,0],knee=(1,0,0))
+        p=_bar_dip(1.142-.34*t,px=-.04+.185*t,p1=0,p2=0,wx=0,
+                   ankle_rel=[.8695,0,0],knee=(0,0,1))
+        p.update(both(foot=[1,0,0]))
         return p
-    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),48),cam_az=28,cam_el=12,props=bars)
+    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),72),cam_az=21,cam_el=8,props=_bars())
 
 
 def dip_forward_lean():
-    bars=_bars()
     def k(t):
-        pz=1.12-.27*t;lean=42
-        return _bar_dip(pz,p1=lean,p2=lean,wx=-.06,ankle_rel=[-.02,.02,-.60],knee=(0,0,1))
-    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),48),cam_az=28,cam_el=12,props=bars)
+        # Keep the shoulders forward and heels behind, knees flexing forward.
+        p=_bar_dip(1.2-.229*t,px=-.052,p1=42,p2=42,wx=0,
+                   ankle_rel=[-.55,.015,-.565],knee=(1,0,-1))
+        p.update(both(foot=[-.35,0,-1]))
+        return p
+    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),72),cam_az=24,cam_el=9,props=_bars())
 
 
 def dip_russian():
@@ -163,47 +167,44 @@ def dip_korean():
     bar=[dict(kind='bar',z=1.02,half=.65,r=.017,x=-.12)]
     def k(pz,pitch):
         return base_pose(pelvis=[.04,0,pz],p1=pitch,p2=pitch,hp=0,
-            **both(wrist=[-.12,.25,1.02],elbow=[1,.2,0],hand=[1,0,0],palm=[0,0,1],grip=.9,
+            **both(wrist=[-.16,.25,1.067],elbow=[-1,.2,0],hand=[0,0,-1],palm=[1,0,0],grip=.95,
                    ankle_rel=[.40,.02,-.58],knee=[1,0,0],foot=[1,0,0]))
-    return dict(seconds=3.5,keys=rep(k(1.08,2),k(.90,8)),cam_az=28,cam_el=12,props=bar)
+    return dict(seconds=3.5,keys=rep(k(1.118,2),k(.93,8)),cam_az=18,cam_el=10,props=bar)
 
 
-def _frog(breath):
-    # Knees rest on the upper arms; the bent-arm version holds a compact tuck.
-    pz=.35+breath
-    return base_pose(pelvis=[-.30,0,pz],p1=90,p2=90,hp=-8,
-        **both(wrist=[.05,.20,.035],elbow=[-.3,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0,
-               ankle_rel=[0,.02,-.20],knee=[1,1,-1],foot=[1,0,0]))
+def _folded(pelvis, pitch, knee_dir, shin_y, shin_z, elbow):
+    # Place the knee first, then solve the folded shin back toward the feet.
+    thigh = [v*.44/math.hypot(*knee_dir) for v in knee_dir]
+    shin = [-math.sqrt(.43**2-shin_y**2-shin_z**2), shin_y, shin_z]
+    return base_pose(pelvis=pelvis,p1=pitch,p2=pitch,hp=-10,
+        **both(wrist=[0,.20,.035], elbow=elbow, hand=[1,0,0], palm=[0,0,-1],grip=0,
+               ankle_rel=add(thigh,shin), knee=thigh, foot=[-1,0,-.32]))
 
 
-def planche_frog_stand():
-    a=_frog(0);b=_frog(.001)
-    # Deeply bent arms; hips high and knees folded around the upper arms.
-    return dict(seconds=3,keys=rep(a,b),cam_az=28,cam_el=18,props=[])
+def _frog(locked):
+    def key(lift):
+        if locked:
+            return _folded([-.17,0,.648+lift],105,[.29,.16,-.28],-.14,-.12,[-1,.2,0])
+        return _folded([-.19,0,.54+lift],105,[.24,.23,-.29],-.21,-.08,[-1,.35,0])
+    return dict(seconds=3,keys=rep(key(0),key(.001)),cam_az=37,cam_el=14,props=[])
 
 
-def planche_frog_stand_straight_arm():
-    def k(pz):
-        return base_pose(pelvis=[-.173985,0,pz],p1=105,p2=105,hp=-15,
-            **both(wrist=[0,.20,.035],elbow=[-1,.2,0],hand=[1,0,0],palm=[0,0,-1],grip=0,
-                   ankle_rel=[0,.08,-.40],knee=[1,0,1],foot=[-1,0,0]))
-    return dict(seconds=3,keys=rep(k(.648128),k(.649128)),cam_az=28,cam_el=18,props=[])
+def planche_frog_stand(): return _frog(False)
+def planche_frog_stand_straight_arm(): return _frog(True)
 
 
 def planche_tuck_pushup():
     def k(t):
-        pz=.48-.16*t
-        return base_pose(pelvis=[-.25,0,pz],p1=90,p2=90,hp=0,
-            **both(wrist=[-.14,.20,.035],elbow=[-.2,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0,
-                   ankle_rel=[.18,.02,-.12],knee=[1,0,0],foot=[1,0,0]))
-    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),48),cam_az=28,cam_el=18,props=[])
+        return _folded([-.17+.025*t,0,.603-.075*t],100,[.28,.01,-.34],-.01,.015,[-1,.15,0])
+    return dict(seconds=3,keys=dense(k,rep({'t':0},{'t':1}),48),cam_az=25,cam_el=12,props=[])
 
 
 def _planche_hold(straddle):
     def k(breath):
         return base_pose(pelvis=[-.035,0,.40+breath],p1=90,p2=90,hp=0,
             **both(wrist=[0,.20,.035],elbow=[-.2,.7,1],hand=[1,0,0],palm=[0,0,-1],grip=0,
-                   ankle_rel=[-.8164 if straddle else -.8697,.30 if straddle else .005,0],knee=[0,0,1],foot=[1,0,0]))
+                   ankle_rel=[-.781 if straddle else -.868,.38 if straddle else -.045,0],
+                   knee=[0,0,-1],foot=[-1,.49 if straddle else 0,0]))
     return dict(seconds=3,keys=rep(k(0),k(.002)),cam_az=28,cam_el=18,props=[])
 
 
