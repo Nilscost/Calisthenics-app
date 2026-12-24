@@ -312,11 +312,20 @@ def handstand_press_bent_arm():
         sz=.305+.299*q
         px=sx+.47*math.sin(tilt)
         pz=sz+.47*math.cos(tilt)
-        extend=q*q
+        # Rotate the folded leg instead of pulling the ankle through the hip;
+        # the latter makes the knee pole singular halfway up.
+        a=math.radians(154*(1-q**1.4))
+        b=math.radians(-12*(1-q)+27*math.sin(math.pi*q))
+        y=.226*(1-q)-.018*q
+        thigh=math.sqrt(.44**2-y*y)
+        pole=[-thigh*math.sin(a),y,thigh*math.cos(a)]
+        dy=-.085*(1-q)-.018*q
+        shin=math.sqrt(.4297**2-dy*dy)
+        ankle=[pole[0]+shin*math.sin(b),y+dy,pole[2]+shin*math.cos(b)]
         return base_pose(pelvis=[px,0,pz],p1=180+math.degrees(tilt),p2=180+math.degrees(tilt),
-            **both(ankle_rel=[.23*(1-q),.115-.15*q,-.20+1.068*extend],
-                   knee=[-1,.52*(1-q),-.8*(1-q)],foot=[-1,0,q]),
+            **both(ankle_rel=ankle,knee=pole,foot=[-1,0,q]),
             **_arms(0,.20,elbow=(1,.4,.6),hand=(-1,0,0)))
+
     return dict(seconds=5,keys=dense(key,rep(dict(q=0),dict(q=1)),144),
                 interpolation='continuous',cam_az=-25,cam_el=12,props=[])
 

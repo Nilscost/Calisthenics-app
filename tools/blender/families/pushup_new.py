@@ -59,29 +59,41 @@ def pushup_one_arm_elevated():
 
 
 def pushup_one_arm_straight_body():
-    keys=dense(lambda a: one_arm(a,wide=False),rep({'a':17},{'a':4}),48)
-    return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[])
+    def key(a):
+        k=_supported_plank(a)
+        d=math.radians(a)
+        k['pelvis']=[.898*math.cos(d),0,.225+.898*math.sin(d)]
+        k.update(both(ankle=[0,.055,.225],foot=[0,0,-1]))
+        k['wrist_r']=[1.235,-.09,.035]
+        return k
+    keys=dense(key,rep(dict(a=15.5),dict(a=-1)),96)
+    return dict(seconds=3,keys=keys,cam_az=32,cam_el=17,props=[])
+
 
 def pushup_pseudo_planche():
-    chair=dict(kind='chair',x=-1.10,seat=.90)
-    def k(a,wx):
-        p=line(a,ankle_x=-1.20,ankle_z=.98,wrist_x=wx,wy=.27,elbows=(-.4,.7,1))
-        # feet elevated, hands shifted behind shoulder line, fingers turned outward
-        p['ankle_l']=[-1.20,.08,.98];p['ankle_r']=[-1.20,-.08,.98]
-        p['foot_l']=[1,0,0];p['foot_r']=[1,0,0]
-        p['wrist_l']=[wx,.27,.035];p['wrist_r']=[wx,-.27,.035]
-        p['hand_l']=[0,1,0];p['hand_r']=[0,-1,0]
-        return p
-    return dict(seconds=3.3,keys=rep(k(-19,-.16),k(-25,-.16)),cam_az=28,cam_el=18,props=[chair])
+    box=dict(kind='box',center=[-.10,0,.265],size=[.50,.66,.53])
+    def key(a):
+        k=line(a,ankle_x=0,ankle_z=.755,foot=(0,0,-1),wrist_x=1.04,wy=.225,elbows=(-1,.4,.5))
+        k.update(both(hand=[.18,1,0]))
+        return k
+    keys=dense(key,rep(dict(a=-10.4),dict(a=-22)),96)
+    return dict(seconds=3.3,keys=keys,cam_az=26,cam_el=14,props=[box])
+
 
 def pushup_single_leg():
-    def k(a,u):
-        p=line(a,wrist_x=-.13)
-        p['ankle_r']=[-1.12+.02*u,-.08,.14+.04*u]
-        p['wrist_l']=[-.13,.27,.035];p['wrist_r']=[-.13,-.27,.035]
-        return p
-    keys=dense(k,rep({'a':17,'u':0},{'a':4,'u':1}),48)
-    return dict(seconds=3,keys=keys,cam_az=28,cam_el=18,props=[])
+    def key(a,side):
+        k=line(a,ankle_x=0,ankle_y=.06,ankle_z=.225,foot=(0,0,-1),
+               wrist_x=1.26,wy=.23,elbows=(-1,.55,.55))
+        # Swing around the hip, not straight up through a fixed ankle X.
+        d=math.radians(a)
+        for name,sg in [('l',1),('r',-1)]:
+            b=d-.234*max(0,sg*side)
+            k['ankle_'+name]=[.8698*(math.cos(d)-math.cos(b)),sg*.06,.225+.8698*(math.sin(d)-math.sin(b))]
+        return k
+    path=[(0,15.8,0),(.22,-1,-1),(.46,15.8,0),(.5,15.8,0),(.72,-1,1),(.96,15.8,0)]
+    keys=dense(key,[(t,dict(a=a,side=s)) for t,a,s in path],144)
+    return dict(seconds=5,keys=keys,interpolation='continuous',cam_az=23,cam_el=13,props=[])
+
 
 def pushup_hindu():
     def key(z,lower,upper):
