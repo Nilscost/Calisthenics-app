@@ -129,22 +129,39 @@ def pushup_kneeling_push_off():
     return dict(seconds=2.4,keys=dense(key,keyed,48),cam_az=28,cam_el=18,props=[mat])
 
 def _explosive(kind):
-    def k(a,lift,width):
-        p=line(a,ankle_x=-1.1,wrist_x=-.13,wy=width)
-        for side,sgn in (('l',1),('r',-1)):
-            start=[-.13,sgn*width,.035]
-            if kind=='clap': target=[.03,sgn*.04,.32]
-            elif kind=='chest': target=[-.12,sgn*.18,.38]
-            else: target=[-.13,sgn*width,.18]
-            p['wrist_'+side]=[start[i]+(target[i]-start[i])*lift for i in range(3)]
+    # Fixed toes. Only change the support width while the hands are clear.
+    def key(t):
+        second = t >= .5
+        u = (2*t) % 1
+        wide = kind == 'wideclose'
+        start, end = (.21,.32) if wide else (.235,.235)
+        if second:
+            start, end = end, start
+        def lock(width):
+            return math.degrees(math.asin((math.sqrt(.568**2-(width-.18)**2-.045**2)-.19)/1.3698))
+        dip = 10 if kind in ('pop','wideclose') else 4
+        apex = {'chest':25,'clap':23}.get(kind,20)
+        angles = [(0,lock(start)-2),(.32,dip),(.49,lock(start)),(.65,apex),
+                    (.81,lock(end)),(.92,lock(end)-3),(1,lock(end)-2)]
+        a = sample([(t0,dict(a=v)) for t0,v in angles],u)['a']
+        lift = math.sin(math.pi*(u-.49)/(1/3+.02))**2 if .49<u<.843333 else 0
+        width = start+(end-start)*(.5-.5*math.cos(math.pi*max(0,min(1,(u-.52)/.26))))
+        wx = 1.28
+        p = line(a,ankle_x=0,ankle_z=.225,foot=(0,0,-1),wrist_x=wx,wy=width,elbows=(-1,.5,.4))
+        for side,sg in (('l',1),('r',-1)):
+            x,y,z = wx,width,.17
+            if kind=='clap':
+                x,y,z = 1.27,.026,.44
+                p['palm_'+side] = [0,-sg*lift,lift-1]
+            elif kind=='chest':
+                x,y,z = 1.09,.10,.615
+                p['palm_'+side] = [-.42*lift,-sg*math.sin(math.pi*lift),1.91*lift-1]
+                p['hand_'+side] = [1,-sg*.28*lift,.46*lift]
+            p['wrist_'+side] = [wx+(x-wx)*lift,sg*(width+(y-width)*lift),.035+(z-.035)*lift]
         return p
-    close_width=.18 if kind=='wideclose' else .27
-    events=[(0,{'a':17,'lift':0,'width':.27}),(.2,{'a':4,'lift':0,'width':close_width}),
-            (.4,{'a':17,'lift':1,'width':.27}),(.52,{'a':17,'lift':0,'width':.27}),
-            (.72,{'a':4,'lift':0,'width':close_width}),(.88,{'a':17,'lift':1,'width':.27}),
-            (1,{'a':17,'lift':0,'width':.27})]
-    keys=dense(k,events,48)
-    return dict(seconds=2.4,keys=keys,cam_az=28,cam_el=18,props=[])
+    return dict(seconds=2.5,keys=[(i/240,key(i/240)) for i in range(241)],
+                interpolation='continuous',cam_az=62 if kind!='pop' else 21,cam_el=10,props=[])
+
 
 def pushup_pop_up(): return _explosive('pop')
 def pushup_pop_up_wide_close(): return _explosive('wideclose')
