@@ -251,7 +251,8 @@ def _wall_slide(q):
 
 def wall_slide():
     wall=dict(kind="box",center=[-0.13,0,1.2],size=[0.06,1.2,2.4])
-    return dict(seconds=4.0,keys=_wave(_wall_slide),cam_az=20,cam_el=12,props=[wall])
+    return dict(seconds=4.0,keys=_wave(_wall_slide),cam_az=73,cam_el=6,props=[wall],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def _floor_angel(q):
@@ -311,15 +312,16 @@ def _standing(side_y=0):
 
 def external_rotation_band():
     def pose(q):
-        a=math.radians(80*q)
+        a=math.radians(-12+66*q)
         p=_standing()
         sh=_shoulder([0,0,0.955],side="r")
         e=[sh[0],sh[1],sh[2]-0.30]
         w=[e[0]+0.27*math.cos(a),e[1]-0.27*math.sin(a),e[2]]
         p.update(wrist_r=w,elbow_r=[0,0,-1],hand_r=[math.cos(a),-math.sin(a),0],palm_r=[0,0,-1],grip_r=.55)
         return p
-    band=dict(kind="rod",a=[0,.85,1.125],b=pt("wrist_r"),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=30,cam_el=15,props=[band])
+    band=dict(kind="rod",a=[.34,.85,1.125],b=pt("wrist_r",(.04,-.025,0)),r=.008)
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=58,cam_el=32,props=[band],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def external_rotation_band_90():
@@ -332,24 +334,26 @@ def external_rotation_band_90():
         p.update(wrist_r=w,elbow_r=[0,-1,0],hand_r=[math.cos(a),0,math.sin(a)],palm_r=[-math.sin(a),0,math.cos(a)],grip_r=.55)
         return p
     band=dict(kind="rod",a=[0.72,-0.48,1.425],b=pt("wrist_r"),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=30,cam_el=15,props=[band])
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=52,cam_el=22,props=[band],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def band_pull_apart():
     def pose(q):
         # Straight wrists follow a shoulder-radius arc from in front to wide;
         # the band crosses the chest at the open end of the rep.
-        a=math.radians(7+68*q)
+        a=math.radians(80*q)
         x=0.568*math.cos(a)
         span=0.568*math.sin(a)
         return base_pose(pelvis=[0,0,0.955],p1=0,p2=0,hp=0,
           ankle_l=[0,0.10,0.08],ankle_r=[0,-0.10,0.08],
           knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
           wrist_l_rel=[x,span,0.0],wrist_r_rel=[x,-span,0.0],
-          elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[math.cos(a),math.sin(a),0],hand_r=[math.cos(a),-math.sin(a),0],
-          palm_l=[0,0,1],palm_r=[0,0,1],grip_l=.3,grip_r=.3)
+          elbow_l=[0,0,-1],elbow_r=[0,0,-1],hand_l=[math.cos(a),math.sin(a),0],hand_r=[math.cos(a),-math.sin(a),0],
+          palm_l=[0,0,1],palm_r=[0,0,1],grip_l=.8,grip_r=.8)
     band=dict(kind="rod",a=pt("wrist_l"),b=pt("wrist_r"),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=30,cam_el=15,props=[band])
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=54,cam_el=26,props=[band],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def face_pull():
