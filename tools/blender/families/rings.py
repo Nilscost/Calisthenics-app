@@ -116,20 +116,44 @@ def _push_props():
     return [dict(kind="rod",a=[0,.25,BAR_Z],b=pt("wrist_l"),r=.015),dict(kind="rod",a=[0,-.25,BAR_Z],b=pt("wrist_r"),r=.015)]
 
 
-def ring_pushup_wide():
-    keys=dense(lambda a,w:_push(a,wide=.10*w),rep({'a':17,'w':0},{'a':4,'w':1}),48)
-    return dict(seconds=3.2,keys=keys,cam_az=28,cam_el=18,props=_push_props())
+def _plank(q, turn=0, width=0, side=0, lean=0):
+    # Rotate the entire plank around planted toes. Use the arm projection
+    # for the lockout angle rather than pitching the spine forward.
+    span = math.sqrt(.567**2-.105**2)
+    radians = math.radians(lean)
+    high = .17 + span*math.cos(radians)
+    low = .213
+    z = high+(low-high)*q
+    a = math.asin((z-.20)/1.369)
+    yaw = math.radians(6*side)
+    x = 1.369*math.cos(a)*math.cos(yaw)
+    y = 1.369*math.cos(a)*math.sin(yaw)
+    back = span*math.sin(radians)*(1-.18*q)+(.115*q if not lean else 0)
+    k = base_pose(pelvis=[-1.36+x*.899/1.369,y*.899/1.369,.20+.899*math.sin(a)],
+                  yaw=6*side,p1=90-math.degrees(a),p2=90-math.degrees(a),hp=-3,
+                  ankle_l=[-1.36,.09,.20], ankle_r=[-1.36,-.09,.20],
+                  knee_l=[0,0,-1], knee_r=[0,0,-1],
+                  foot_l=[-.4,0,-.92], foot_r=[-.4,0,-.92],
+                  elbow_l=[-1,.6,1], elbow_r=[-1,-.6,1])
+    for name, sign in [('l',1), ('r',-1)]:
+        sx = x-1.36-sign*.18*math.sin(yaw)
+        sy = y+sign*.18*math.cos(yaw)
+        wy = sign*(.285+width)
+        if sign*side < 0:
+            # Keep the opposite elbow extended all the way down.
+            wy = sy+sign*math.sqrt(.567**2-back**2-(z-.17)**2)
+        k['wrist_'+name] = [sx-back,wy,.17]
+    return _grasp(k,turn)
 
 
-def ring_pushup():
-    keys=dense(lambda a:_push(a),rep({'a':17},{'a':4}),48)
-    return dict(seconds=3.2,keys=keys,cam_az=28,cam_el=18,props=_push_props())
+def _press(pose, az=28, anchor=-.1):
+    return dict(seconds=3.4, keys=dense(pose,rep(dict(q=0),dict(q=1)),96),
+                cam_az=az, cam_el=17, props=_hoops(1.42,anchor), ring_grip=True)
 
 
-def ring_pushup_rto():
-    def pose(a,turn): return _push(a,rto=turn)
-    events=[(0,{'a':17,'turn':1}),(.18,{'a':17,'turn':1}),(.48,{'a':4,'turn':0}),(.72,{'a':4,'turn':0}),(.90,{'a':17,'turn':1}),(1,{'a':17,'turn':1})]
-    return dict(seconds=3.2,keys=dense(pose,events,48),cam_az=28,cam_el=18,props=_push_props())
+def ring_pushup_wide(): return _press(lambda q:_plank(q,width=.17*q),56)
+def ring_pushup(): return _press(_plank)
+def ring_pushup_rto(): return _press(lambda q:_plank(q,turn=1-q),42)
 
 
 def ring_pushup_rto_archer():
