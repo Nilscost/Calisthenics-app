@@ -161,54 +161,52 @@ def curl_up_mcgill():
     return dict(seconds=16, keys=keys, cam_az=18, cam_el=13, props=[])
 
 
+def _temples(k):
+    from poses import solve
+    j = solve(k,{})
+    for side, sign in [('l',1), ('r',-1)]:
+        axis = j['chest_left']
+        k['wrist_'+side] = [x+.125*sign*y-.045*z for x,y,z in zip(j['head'],axis,j['chest_up'])]
+        k['elbow_'+side] = [sign*x+.42*z for x,z in zip(axis,j['chest_up'])]
+        k['hand_'+side] = j['chest_up']
+        k['palm_'+side] = [-sign*x for x in axis]
+    return k
+
+
 def crunch():
-    arms=dict(wrist_l_rel=[-.20,.28,.00],wrist_r_rel=[-.20,-.28,.00],
-              elbow_l=[-1,1,0],elbow_r=[-1,-1,0],hand_l=[-1,0,0],hand_r=[-1,0,0],
-              palm_l=[0,0,1],palm_r=[0,0,1],grip_l=0,grip_r=0)
-    legs=_legs((.02,0,.61),knee_l=(0,1,0),knee_r=(0,1,0))
-    a=_lie(**arms,**legs); b=_lie(.13,-90,-68,**arms,**legs)
-    return dict(seconds=3.2,keys=_rep(a,b),cam_az=32,cam_el=18,props=[])
+    def pose(q):
+        return _temples(_lie(.11,-90,-90+29*q,4*q,
+                         ankle_l=[.46,.1,.08], ankle_r=[.46,-.1,.08],
+                         knee_l=[0,0,1], knee_r=[0,0,1]))
+    return _controlled(pose)
 
 
 def bicycle_crunch():
-    arms=dict(wrist_l_rel=[-.12,.20,.03],wrist_r_rel=[-.12,-.20,.03],
-              elbow_l=[-1,1,0],elbow_r=[-1,-1,0],hand_l=[-1,0,0],hand_r=[-1,0,0],
-              palm_l=[0,0,1],palm_r=[0,0,1],grip_l=0,grip_r=0)
-    def pose(right=True, center=False):
-        yaw=0 if center else (-22 if right else 22)
-        legs=(_legs((.13,0,.58),(.85,0,.02),knee_l=(0,1,0),knee_r=(0,1,0)) if right else
-              _legs((.85,0,.02),(.13,0,.58),knee_l=(0,1,0),knee_r=(0,1,0)))
-        return _lie(.12,-90,-76 if not center else -90,0,**arms,**legs,yaw=yaw)
-    keys=[(0,pose(True)),(.15,pose(True)),(.32,pose(True,True)),(.42,pose(False)),(.57,pose(False,True)),(.70,pose(True)),(.85,pose(True,True)),(.98,pose(True))]
-    return dict(seconds=4.0,keys=keys,cam_az=32,cam_el=20,props=[])
+    def pose(q):
+        k = _lie(.115,-90,-78+16*abs(q),4,thoracic_twist=26*q)
+        for side, sign in [('l',1), ('r',-1)]:
+            a = math.radians(90 + 24*max(0,sign*q) - 76*max(0,-sign*q))
+            b = a - math.radians(90 - 88*max(0,-sign*q))
+            del k['ankle_'+side]
+            k['ankle_'+side+'_rel'] = [.44*math.cos(a)+.43*math.cos(b),0,
+                                        .44*math.sin(a)+.43*math.sin(b)]
+            k['knee_'+side] = [-math.sin(b),0,math.cos(b)]
+        return _temples(k)
+    events = [(t,dict(q=q)) for t,q in [(0,0),(.05,0),(.23,-1),(.28,-1),(.46,0),
+                                         (.55,0),(.73,1),(.78,1),(.96,0)]]
+    return dict(seconds=5, keys=dense(pose,events,120), cam_az=41, cam_el=32, props=[])
 
 
-def _situp_pose(phase, rower=False):
-    p1=-90+70*phase
-    p2=-90+87*phase
-    pz=.11+.37*phase
-    arms=(_overhead_arms() if phase<.5 else
-          dict(wrist_l_rel=[.45,.12,-.05],wrist_r_rel=[.45,-.12,-.05],elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0))
-    if rower:
-        legs=_legs((.30,0,.30) if phase else (.62,0,.05),knee_l=(0,1,0),knee_r=(0,1,0))
-        if phase:
-            arms=dict(wrist_l_rel=[.50,.12,.00],wrist_r_rel=[.50,-.12,.00],elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    else:
-        legs=_legs((.62,0,.02),knee_l=(0,1,0),knee_r=(0,1,0))
-    arms.update(hand_l=[-1,0,0],hand_r=[-1,0,0])
-    ankles={} if rower else dict(ankle_l=[.75,.10,.08],ankle_r=[.75,-.10,.08])
-    return base_pose(pelvis=[.13*phase,0,pz],p1=p1,p2=p2,hp=0,**arms,**legs,**ankles)
+def sit_up():
+    def pose(q):
+        return _lie(.11+.015*q,-90+82*q,-90+90*q+12*math.sin(math.pi*q),
+                    ankle_l=[.46,.10,.08], ankle_r=[.46,-.10,.08],
+                    knee_l=[0,0,1], knee_r=[0,0,1],
+                    wrist_l_rel=[.46,.06,-.055], wrist_r_rel=[.46,-.06,-.055],
+                    elbow_l=[0,1,1], elbow_r=[0,-1,1],hand_l=[1,0,0],hand_r=[1,0,0])
+    return _controlled(pose,4)
 
 
-def _situp(rower=False):
-    keys=[(0,_situp_pose(0,rower)),(.12,_situp_pose(0,rower))]
-    keys+=_series(lambda s:_situp_pose(s,rower),.12,.50,18)
-    keys += [(.62,_situp_pose(1,rower))]
-    keys += _series(lambda s:_situp_pose(1-s,rower),.62,.94,18)+[(.98,_situp_pose(0,rower))]
-    return dict(seconds=4.0,keys=keys,cam_az=32,cam_el=18,props=[])
-
-
-def sit_up(): return _situp(False)
 def rower_situp():
     # Deliberately keep the glutes low: this is a seated rower tuck, not a
     # sit-up with the pelvis lifted into the air. The knees tuck as the trunk
