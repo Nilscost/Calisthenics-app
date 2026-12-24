@@ -1,7 +1,7 @@
 """R8 grip, arm strength and unilateral low-row poses."""
 import math
 
-from poses import base_pose, pt, rep
+from poses import base_pose, both, pt, rep
 
 BAR_Z = 2.30
 BAR_W = BAR_Z - 0.065
@@ -56,99 +56,53 @@ def _cyclic_pose(pose_at, steps=96):
     return [(i/steps, pose_at(0.5-0.5*math.cos(2*math.pi*i/steps))) for i in range(steps)]
 
 
-def row_archer_arm_in():
-    ankles=(1.287,0.08)
-    # Right hand rows at the bar; left arm stays straight and sweeps out sideways.
-    right=[-0.045,-0.22,LOW_W]
-    def pose(angle, sy, sweep):
-        p=_lowrow(ankles,angle,wrists=[right,right],sy=sy)
-        p.pop("wrist_l")
-        a=math.pi*0.5*sweep
-        p["wrist_l_rel"]=[0.569*math.cos(a),0.569*math.sin(a),0.0]
-        p["elbow_l"]=[0.0,1.0,0.0]
-        # Keep left hand open and straight as it moves from beside the torso to wide.
-        p["grip_l"]=0.1
+def _row(style):
+    wide = style == 'wide'
+    width = .38 if wide else .065
+    length = math.sqrt(.8698**2-(width-.09)**2)
+    ax = .944 if wide else .993
+
+    def pose(q):
+        angle = (16.7 if wide else 16.2)+(18.3 if wide else 17.8)*q
+        a = math.radians(angle)
+        p = _lowrow((ax, .08), -angle)
+        p['pelvis'] = [ax-(length+.03)*math.cos(a), 0, .08+(length+.03)*math.sin(a)]
+        p.update(wrist_r=[-.045, -.04, LOW_W], ankle_r=[ax, -width, .08], ankle_l=[ax, width, .08],
+                 foot_r=[.45, 0, 1], foot_l=[.45, 0, 1], elbow_r=[1, -.36, -1])
+        del p['wrist_l']
+        # Free arm opens beside the body on the pull, not on the descent.
+        b = math.radians(14+76*q if style == 'archer' else 22)
+        reach = [math.cos(b)*math.cos(a), math.sin(b), -math.cos(b)*math.sin(a)]
+        p.update(wrist_l_rel=[.5698*v for v in reach], hand_l=reach,
+                 grip_l=.08, palm_l=[math.sin(a), 0, math.cos(a)])
         return p
-    keys=_cyclic_pose(lambda q: pose(-34.0+21.9*q,-0.08*q,q))
-    return dict(seconds=3.8,keys=keys,cam_az=28,cam_el=18,props=[LOW_BAR])
+    return dict(seconds=3.8, keys=_cyclic_pose(pose), cam_az=42, cam_el=18, props=[dict(LOW_BAR, half=.98)])
 
 
-def row_one_arm_straddle():
-    ankles=(1.287,0.08)
-    wrists=[[-0.045,0.30,LOW_W],[-0.045,-0.20,LOW_W]]
-    def key(angle):
-        p=_lowrow(ankles,angle,wrists=wrists)
-        # Non-working left arm reaches out for balance; the right arm stays at the bar.
-        p.pop("wrist_l")
-        p["wrist_l_rel"]=[0.12,0.48,-0.02]
-        p["elbow_l"]=[0,1,0]
-        p["ankle_l"]=[ankles[0],0.16,ankles[1]]
-        p["ankle_r"]=[ankles[0],-0.16,ankles[1]]
-        p["knee_l"]=[0,0,1];p["knee_r"]=[0,0,1]
-        return p
-    return dict(seconds=3.8,keys=_cyclic_pose(lambda q:key(-34+21.9*q)),cam_az=28,cam_el=18,props=[LOW_BAR])
+def row_archer_arm_in(): return _row('archer')
+def row_one_arm_straddle(): return _row('wide')
+def row_one_arm(): return _row('close')
 
 
-def row_one_arm():
-    ankles=(1.287,0.08)
-    wrists=[[-0.045,0.34,LOW_W],[-0.045,-0.20,LOW_W]]
-    def key(angle):
-        p=_lowrow(ankles,angle,wrists=wrists)
-        p.pop("wrist_l")
-        p["wrist_l_rel"]=[0.42,0.17,-0.16]
-        p["elbow_l"]=[1,1,0]
-        return p
-    return dict(seconds=3.8,keys=_cyclic_pose(lambda q:key(-34+21.9*q)),cam_az=28,cam_el=18,props=[LOW_BAR])
+def _bar_extension(curl):
+    ax, wx = (1.53, .145) if curl else (-1.46, .055)
+    def pose(q):
+        pitch = -39-15*q if curl else 44.7+23*q
+        a = math.radians(pitch)
+        dx = wx-ax-1.367*math.sin(a)
+        dz = .935-.08-1.367*math.cos(a)
+        return base_pose(pelvis=[ax+.897*math.sin(a), 0, .08+.897*math.cos(a)],
+                         p1=pitch, p2=pitch,
+                         **both(ankle=[ax, .10, .08], knee=[1, 0, 0],
+                                foot=[.45, 0, 1] if curl else [1, 0, 0],
+                                wrist=[wx, .20, .935], hand=[0, 0, 1], grip=.95,
+                                palm=[-1 if curl else 1, 0, 0], elbow=[dz, .04, -dx]))
+    return dict(seconds=3.8, keys=_cyclic_pose(pose), cam_az=17, cam_el=10,
+                props=[dict(kind='bar', x=.10, z=1., half=.65, r=.017)])
 
 
-def _bodyweight_arm_pose(angle, wrist_x=0.10, bar_z=0.95, forward=False, ankle_x=None):
-    """Straight-body lean about planted heels, hands held at a low fixed bar."""
-    # For curls angle<0 means leaning away from the bar; triceps uses a forward lean.
-    theta=math.radians(angle)
-    ankle_x=(1.56 if not forward else -1.30) if ankle_x is None else ankle_x
-    ankle_z=0.08
-    if not forward:
-        shoulder=[ankle_x+1.365*math.sin(theta),0,ankle_z+1.365*math.cos(theta)]
-        pitch=angle
-    else:
-        # Lean toward +X over the bar.
-        shoulder=[ankle_x+1.365*math.sin(theta),0,ankle_z+1.365*math.cos(theta)]
-        pitch=angle
-    up=[math.sin(theta),0,math.cos(theta)]
-    pelvis=[shoulder[0]-0.47*up[0],0,shoulder[2]-0.47*up[2]]
-    # The bar hands stay fixed; elbow poles keep the bend in front of the torso.
-    e=((0,1,0), (0,-1,0))
-    ankle=[ankle_x,0.10,ankle_z]
-    ankle_r=[ankle_x,-0.10,ankle_z]
-    return base_pose(pelvis=pelvis,p1=pitch,p2=pitch,hp=0,
-                     wrist_l=[wrist_x,0.20,bar_z],wrist_r=[wrist_x,-0.20,bar_z],
-                     palm_l=[-1,0,0] if not forward else [0,0,-1],
-                     palm_r=[-1,0,0] if not forward else [0,0,-1],
-                     hand_l=[0,0,1],hand_r=[0,0,1],grip_l=.95,grip_r=.95,
-                     elbow_l=list(e[0]),elbow_r=list(e[1]),
-                     ankle_l=ankle,ankle_r=ankle_r,knee_l=[1,0,0],knee_r=[1,0,0],
-                     foot_l=[1,0,0],foot_r=[1,0,0])
-
-
-def arms_biceps_curl():
-    # The body pivots as a straight unit against fixed underhand hands; elbows flex.
-    extended=_bodyweight_arm_pose(-42,wrist_x=0.10,bar_z=0.95)
-    curled=_bodyweight_arm_pose(-57,wrist_x=0.10,bar_z=0.95)
-    # Underhand grip, palms face the body.
-    for p in (extended,curled):
-        p["palm_l"]=[-1,0,0];p["palm_r"]=[-1,0,0]
-    keys=_cyclic_pose(lambda q:_bodyweight_arm_pose(-42-15*q,wrist_x=0.10,bar_z=0.95))
-    return dict(seconds=3.8,keys=keys,cam_az=30,cam_el=12,
-                props=[dict(kind="bar",x=0.10,z=1.0,half=0.65,r=0.017)])
-
-
-def arms_triceps_extension():
-    # Overhand hands on a hip-height bar; lean toward it and bend/extend at elbows.
-    extended=_bodyweight_arm_pose(39.5,wrist_x=0.10,bar_z=0.95,forward=True,ankle_x=-1.30)
-    bent=_bodyweight_arm_pose(53,wrist_x=0.10,bar_z=0.95,forward=True,ankle_x=-1.30)
-    keys=_cyclic_pose(lambda q:_bodyweight_arm_pose(39.5+13.5*q,wrist_x=0.10,bar_z=0.95,forward=True,ankle_x=-1.30))
-    return dict(seconds=3.8,keys=keys,cam_az=30,cam_el=12,
-                props=[dict(kind="bar",x=0.10,z=1.0,half=0.65,r=0.017)])
+def arms_biceps_curl(): return _bar_extension(True)
+def arms_triceps_extension(): return _bar_extension(False)
 
 
 def grip_eagle_claw():
