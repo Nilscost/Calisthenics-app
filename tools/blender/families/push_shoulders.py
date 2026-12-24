@@ -192,17 +192,24 @@ def _planche(pelvis, p, ankle, knee_pole=(0, 0, 1), foot=(1, 0, -0.3), wrist_x=-
 
 
 def planche_lean():
-    # Push-up position, shoulders forward past the hands, legs straight, toes on the floor.
-    a = _planche([-0.42, 0.0, 0.41], 80, [-1.25, 0.08, 0.08])
-    b = _planche([-0.42, 0.0, 0.405], 80, [-1.25, 0.08, 0.08])
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    def key(lean):
+        z=.035+math.sqrt(.569**2-.02**2-lean**2)
+        a=math.asin((z-.22)/1.369)
+        x=-.30+lean
+        k=_planche([x-.47*math.cos(a),0,z-.47*math.sin(a)],90-math.degrees(a),
+                   [x-1.369*math.cos(a),.08,.22],knee_pole=(0,0,-1),foot=(0,0,-1))
+        toe_dx=(-1.42421-k["ankle_r"][0])/.20
+        k.update(hand_r=[1,-.35,0],hand_l=[1,.35,0],
+                 foot_r=[toe_dx,0,-1],foot_l=[toe_dx,0,-1])
+        return k
+    return dict(seconds=3,keys=rep(key(.20),key(.215)),cam_az=16,cam_el=10,props=[])
 
 
 def planche_tuck():
-    # Feet lifted, knees tucked to the chest (knees about 40, hips about 30), arms straight.
-    a = _planche([-0.42, 0.0, 0.41], 80, [-0.20, 0.08, 0.25], knee_pole=(1, 0, 0.3), foot=(1, 0, 0))
-    b = _planche([-0.42, 0.0, 0.41], 80, [-0.20, 0.08, 0.26], knee_pole=(1, 0, 0.3), foot=(1, 0, 0))
-    return dict(seconds=3.0, keys=rep(a, b), cam_az=30, cam_el=10, props=[])
+    def key(drop):
+        return _planche([-.525,0,.548],90,[-.68,.08,.29+drop],
+                        knee_pole=(1,0,-1),foot=(-1,0,.12))
+    return dict(seconds=3,keys=rep(key(0),key(.012)),cam_az=17,cam_el=12,props=[])
 
 
 def planche_adv_tuck():

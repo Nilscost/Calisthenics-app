@@ -55,146 +55,142 @@ def front_lever():
     return _hold(_front(_legs(x=0.8695, spread=0.004)), _front(_legs(x=0.8685, spread=0.004)))
 
 
-def _skin_pose(angle, shoulder_x=-0.045, shoulder_z=WRIST_Z - 0.565, straighten=0.0):
-    # Rotate about the straight-arm shoulder/grip axis. The shoulder stays 0.565 m
-    # below the bar, while the trunk and tucked legs pass through a full inversion.
-    a = math.radians(angle)
-    up = [math.sin(a), 0.0, math.cos(a)]
-    shoulder = [shoulder_x, 0.0, shoulder_z]
-    pelvis = [shoulder[0] - 0.47*up[0], 0.0, shoulder[2] - 0.47*up[2]]
-    tuck_vec = [0.10*math.cos(a)+0.43*math.sin(a), 0.02,
-                -0.10*math.sin(a)+0.43*math.cos(a)]
-    straight_vec = [-0.8695*math.sin(a), 0.02, -0.8695*math.cos(a)]
-    ankle = [tuck_vec[j]*(1-straighten)+straight_vec[j]*straighten for j in range(3)]
-    legs = dict(ankle_l_rel=list(ankle),
-                ankle_r_rel=[ankle[0],-ankle[1],ankle[2]],
-                knee_l=[-1,0,1] if straighten < 0.5 else [-1,0,0], knee_r=[-1,0,1] if straighten < 0.5 else [-1,0,0],
-                foot_l=[1,0,0], foot_r=[1,0,0])
-    return base_pose(pelvis=pelvis, p1=angle, p2=angle, hp=0,
-                     **_hands(), **legs)
-
-
 def skin_the_cat():
-    # Dense complete backward circle: hang -> inverted tuck -> German hang -> hang.
-    # Brief pause in the stretched German-hang orientation before the return arc.
-    def pose(t):
-        if t < 0.45:
-            q = t / 0.45
-        elif t < 0.55:
-            q = 1.0
-        else:
-            q = 1.0 - (t - 0.55) / 0.45
-        a = 360.0*q
-        shift = max(0.0, min(1.0, (q-0.5)*2.0))
-        shift = shift*shift*(3-2*shift)
-        sx = -0.045 + (0.445+0.045)*shift
-        sz = WRIST_Z - 0.565 + (1.955-(WRIST_Z-0.565))*shift
-        if q < 0.22:
-            straight = 1.0 - q/0.22
-        else:
-            straight = max(0.0, min(1.0, (q-0.82)/0.18))
-        return _skin_pose(a, sx, sz, straight)
-    keys = [(i/96, pose(i/96)) for i in range(96)]
-    return dict(seconds=6.0, keys=keys, cam_az=32, cam_el=15, props=[BAR])
+    # Curl below the bar before passing between the arms. Rotate the knee
+    # poles with the torso; never switch IK branches midway through inversion.
+    def pose(angle, fold, swing):
+        a=math.radians(angle)
+        up=[math.sin(a),0,math.cos(a)]
+        dx=.565*math.sin(math.radians(swing))
+        shoulder=[-.045+dx,0,WRIST_Z-math.sqrt(.5695**2-.06**2-dx**2)]
+        a-=math.radians(55*fold)
+        lower=[math.sin(a),0,math.cos(a)]
+        pelvis=[shoulder[i]-.23*up[i]-.24*lower[i] for i in range(3)]
+        def leg_vector(deg):
+            r=a-math.radians(deg)
+            return [-math.sin(r),0,-math.cos(r)]
+        thigh=leg_vector(158*fold)
+        shin=leg_vector(15*fold)
+        ankle=[.4396*thigh[i]+.43*shin[i] for i in range(3)]
+        legs=_legs(ankle[0],ankle[2],spread=0)
+        for side in ('l','r'):
+            legs['knee_'+side]=leg_vector(90+86.5*fold)
+            legs['foot_'+side]=leg_vector(96*fold)
+        return base_pose(pelvis=pelvis,p1=angle-55*fold,p2=angle,hp=0,**_hands(),**legs)
+    phases=[(0,0,0,0),(.12,-45,1,8),(.25,-180,1,-12),
+            (.36,-265,1,12),(.46,-320,.14,57)]
+    phases += [(1-t,a,f,s) for t,a,f,s in reversed(phases[1:])]
+    keys=dense(pose,[(t,dict(angle=a,fold=f,swing=s)) for t,a,f,s in phases],192)
+    return dict(seconds=8,keys=keys,cam_az=17,cam_el=9,props=[BAR])
+
+
+def _back_sequence(x, z, spread=.006, half=False):
+    # Keep the straight arms on a fixed grip radius. Leave space behind the
+    # bar for the legs in inversion, then move shoulders ahead to counterbalance.
+    def pose(q):
+        angle = -180-90*q
+        a = math.radians(angle)
+        up = [math.sin(a),0,math.cos(a)]
+        dx = -.26 + .46*q
+        shoulder = [-.045+dx,0,WRIST_Z-math.sqrt(.5695**2-.06**2-dx**2)]
+        pelvis = [shoulder[i]-.47*up[i] for i in range(3)]
+        def rotate(long, lateral, down):
+            return [-long*up[0]+down*up[2], lateral, -long*up[2]-down*up[0]]
+        legs = {}
+        for side, sign in [('l',1),('r',-1)]:
+            bent = half and side == 'r'
+            legs['ankle_'+side+'_rel'] = rotate(.44 if bent else x,sign*spread,-.43 if bent else z)
+            legs['knee_'+side] = rotate(0,0,1)
+            legs['foot_'+side] = rotate(.25 if bent else 1,sign*spread,-1 if bent else 0)
+        return base_pose(pelvis=pelvis,p1=angle,p2=angle,hp=0,**_hands(),**legs)
+    keys=dense(pose,rep(dict(q=0),dict(q=1),hold_top=.06,down_end=.32,hold_bottom=.38),144)
+    return dict(seconds=6, keys=keys, cam_az=-18,cam_el=26 if spread>.1 else 9,
+                props=[BAR],camera_focus=['head','wrist_l','wrist_r','hip_r','knee_r','ankle_r','ankle_l','toe_l','toe_r'])
 
 
 def back_lever_tuck():
-    tuck = dict(ankle_l_rel=[-0.10,0.02,-0.43], ankle_r_rel=[-0.10,-0.02,-0.43],
-                knee_l=[1,0,1], knee_r=[1,0,1], foot_l=[1,0,0.2], foot_r=[1,0,0.2])
-    return _hold(_back(tuck), _back({**tuck,"ankle_l_rel":[-0.08,0.02,-0.44],"ankle_r_rel":[-0.08,-0.02,-0.44]}))
+    return _back_sequence(.15,.30)
 
 
 def back_lever_adv_tuck():
-    adv = dict(ankle_l_rel=[-0.35,0.02,-0.43], ankle_r_rel=[-0.35,-0.02,-0.43],
-               knee_l=[1,0,1], knee_r=[1,0,1], foot_l=[1,0,0], foot_r=[1,0,0])
-    return _hold(_back(adv), _back({**adv,"ankle_l_rel":[-0.37,0.02,-0.42],"ankle_r_rel":[-0.37,-0.02,-0.42]}))
+    return _back_sequence(.43,.44)
 
 
 def back_lever_straddle():
-    sx = math.sqrt(0.8695**2 - 0.32**2)
-    legs = dict(ankle_l_rel=[-sx,0.32,0], ankle_r_rel=[-sx,-0.32,0],
-                knee_l=[1,0,0], knee_r=[1,0,0], foot_l=[1,0.2,0], foot_r=[1,-0.2,0])
-    sx2 = math.sqrt(0.8695**2 - 0.30**2)
-    return _hold(_back(legs), _back({**legs,"ankle_l_rel":[-sx2,0.30,0],"ankle_r_rel":[-sx2,-0.30,0]}))
+    return _back_sequence(math.sqrt(.8695**2-.42**2),0,.42)
 
 
 def back_lever_one_leg():
-    # Keep the working thigh along the trunk while folding the shin upward
-    # behind the knee for a clear half-lay shape.
-    legs=dict(ankle_l_rel=[-0.8695,0.02,0], ankle_r_rel=[-0.44,-0.02,0.43],
-              knee_l=[1,0,0], knee_r=[-1,0,0], foot_l=[1,0,0], foot_r=[1,0,0.2])
-    return _hold(_back(legs), _back({**legs,"ankle_r_rel":[-0.44,-0.02,0.42]}))
+    return _back_sequence(.8695,0,half=True)
 
 
 def back_lever():
-    return _hold(_back(_legs(x=-0.8695, spread=0.004)), _back(_legs(x=-0.8685, spread=0.004)))
+    return _back_sequence(.8695,0)
 
 
-def _front_row(legs, pz, bent=False):
-    # Straight-arm lever shoulders sit at x=-.045,z=pz. Bent-arm row raises
-    # shoulders toward the fixed bar; elbow pole curls arms toward torso.
-    elbows = ((-0.7,1,-0.2),(-0.7,-1,-0.2)) if bent else ((0.25,1,-0.2),(0.25,-1,-0.2))
-    return _front(legs, pz=pz, elbow=elbows)
+def _front_row(legs, q):
+    # Shift shoulders headward so the bar meets the lower chest, not the face.
+    return _front(legs, pz=1.67+.50*q, px=.425-.215*q,
+                  elbow=((1,.17,-.65),(1,-.17,-.65)))
+
+
+def _row(legs, elevation=9):
+    return dict(seconds=3.6, keys=rep(_front_row(legs,0),_front_row(legs,1),
+                hold_top=.08,down_end=.42,hold_bottom=.12), cam_az=14,
+                cam_el=elevation,props=[BAR],camera_focus=['head','wrist_r','elbow_r','ankle_l','ankle_r','knee_r','pelvis'])
 
 
 def front_lever_row_tuck():
-    l=_legs(tuck=1)
-    a=_front_row(l,1.67,False); b=_front_row(l,1.82,True)
-    return dict(seconds=3.6,keys=rep(a,b),cam_az=32,cam_el=15,props=[BAR])
+    # Thigh folds toward the chest without passing through the bar.
+    return _row(_legs(x=.25,z=.27))
 
 
 def front_lever_row_adv_tuck():
-    l=dict(ankle_l_rel=[0.43,0.02,0.44],ankle_r_rel=[0.43,-0.02,0.44],knee_l=[-1,0,1],knee_r=[-1,0,1],foot_l=[1,0,0],foot_r=[1,0,0])
-    return dict(seconds=3.6,keys=rep(_front_row(l,1.67),_front_row(l,1.82,True)),cam_az=32,cam_el=15,props=[BAR])
+    return _row(_legs(x=.43,z=.44))
 
 
 def ice_cream_maker():
-    # Pull-up top, rotate backward into a horizontal front lever, then pull back.
-    legs_tuck=_legs(tuck=1)
-    def top():
-        return base_pose(pelvis=[0.16,0,1.72],p1=-2,p2=-6,hp=-5,**_hands(elbows=((-0.5,1,-0.2),(-0.5,-1,-0.2))),**legs_tuck)
-    def lever(t):
-        angle=-90*t
-        rad=math.radians(angle)
-        shoulder=[0.16-0.205*t,0,2.20-0.53*t]
-        up=[math.sin(rad),0,math.cos(rad)]
-        pel=[shoulder[0]-.47*up[0],0,shoulder[2]-.47*up[2]]
-        return base_pose(pelvis=pel,p1=angle,p2=angle,hp=0,**_hands(),**legs_tuck)
-    keys=[(0,top()),(.13,top()),(.30,lever(.35)),(.47,lever(1.0)),(.60,lever(1.0)),(.78,lever(.35)),(.94,top()),(.99,top())]
-    return dict(seconds=4.2,keys=keys,cam_az=32,cam_el=15,props=[BAR])
+    def pose(q):
+        angle=-90*q
+        a=math.radians(angle)
+        up=[math.sin(a),0,math.cos(a)]
+        shoulder=[-.19+.145*q,0,2.245-.575*q]
+        pelvis=[shoulder[i]-.47*up[i] for i in range(3)]
+        legs=_legs(-.8695*up[0],-.8695*up[2],spread=.004)
+        for side in ('l','r'):
+            legs['knee_'+side]=[up[2],0,-up[0]]
+            legs['foot_'+side]=[-up[0],0,-up[2]]
+        return base_pose(pelvis=pelvis,p1=angle,p2=angle,hp=0,
+                         **_hands(elbows=((.15,.48,-1),(.15,-.48,-1))),**legs)
+    return dict(seconds=4.2,keys=dense(pose,rep(dict(q=0),dict(q=1)),100),
+                cam_az=16,cam_el=8,props=[BAR])
 
 
 def front_lever_row_straddle():
     sx=math.sqrt(0.8695**2-0.32**2)
     l=dict(ankle_l_rel=[sx,0.32,0],ankle_r_rel=[sx,-0.32,0],knee_l=[-1,0,0],knee_r=[-1,0,0],foot_l=[1,0.2,0],foot_r=[1,-0.2,0])
-    return dict(seconds=3.6,keys=rep(_front_row(l,1.67),_front_row(l,1.82,True)),cam_az=32,cam_el=15,props=[BAR])
+    return _row(l, 26)
 
 
 def front_lever_row_hang():
     def at(q):
-        # Rotate a straight body from dead hang to a level lever while the hands
-        # remain fixed; shoulders rise slightly for a deep row at the finish.
         angle=-90*q
-        rad=math.radians(angle)
-        up=[math.sin(rad),0,math.cos(rad)]
-        shoulder=[-0.045+0.08*q,0,1.67+0.18*q]
-        pelvis=[shoulder[0]-.47*up[0],0,shoulder[2]-.47*up[2]]
-        legs=dict(ankle_l_rel=[-0.8695*math.sin(rad),0.015,-0.8695*math.cos(rad)],
-                  ankle_r_rel=[-0.8695*math.sin(rad),-0.015,-0.8695*math.cos(rad)],
-                  knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[0.4,0,-1],foot_r=[0.4,0,-1])
-        elbows=((0.25,1,-0.2), (0.25,-1,-0.2)) if q < 0.08 else ((-0.7,1,-0.2),(-0.7,-1,-0.2))
-        return base_pose(pelvis=pelvis,p1=angle,p2=angle,hp=0,**_hands(elbows=elbows),**legs)
-    keys=[]
-    for i in range(96):
-        t=i/96
-        q=0.5-0.5*math.cos(2*math.pi*t)
-        keys.append((t,at(q)))
-    return dict(seconds=4.0,keys=keys,cam_az=32,cam_el=15,props=[BAR])
+        a=math.radians(angle)
+        up=[math.sin(a),0,math.cos(a)]
+        shoulder=[-.045-.215*q,0,1.67+.50*q]
+        pelvis=[shoulder[i]-.47*up[i] for i in range(3)]
+        legs=_legs(-.8695*up[0],-.8695*up[2])
+        for side in ('l','r'):
+            legs['foot_'+side]=[-up[0],0,-up[2]]
+            legs['knee_'+side]=[up[2],0,-up[0]]
+        return base_pose(pelvis=pelvis,p1=angle,p2=angle,hp=0,
+                         **_hands(elbows=((1,.17,-.65),(1,-.17,-.65))),**legs)
+    keys=dense(at,rep(dict(q=0),dict(q=1),hold_top=.06,down_end=.37,hold_bottom=.1),96)
+    return dict(seconds=4,keys=keys,cam_az=14,cam_el=10,props=[BAR])
 
 
 def front_lever_row():
-    l=_legs(x=0.8695,spread=0.004)
-    return dict(seconds=3.6,keys=rep(_front_row(l,1.67),_front_row(l,1.82,True)),cam_az=32,cam_el=15,props=[BAR])
+    return _row(_legs(spread=.004))
 
 
 EXERCISES = {
