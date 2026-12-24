@@ -1,5 +1,6 @@
 """Plyometric bounds, hops and box drills for the R8 pose batch."""
 
+import math
 from poses import base_pose
 
 
@@ -11,401 +12,329 @@ def _pose(pelvis, right, left, *, p1=0, p2=0, arms=None):
                      ankle_l=left[0], foot_l=left[1], knee_l=left[2], **opts)
 
 
-def _arms(swing=0.0, lateral=0.0):
-    # Arms swing freely; symmetric reach makes the takeoff and landing legible.
-    swing = max(-0.40, min(0.40, swing))
-    lateral = max(-0.08, min(0.08, lateral))
-    return dict(wrist_r_rel=[swing, -0.16 + lateral, -0.04],
-                wrist_l_rel=[swing, 0.16 - lateral, -0.04],
-                elbow_r=[0, -0.2, -1], elbow_l=[0, 0.2, -1],
-                hand_r=[1, 0, 0], hand_l=[1, 0, 0])
-
-
-def _two(pelvis_x, z, bend, *, y=0.0, p=0, swing=0.0):
-    # Bent landings use knees pointed forward and toes slightly out.
-    return _pose([pelvis_x, y, z],
-                 ([pelvis_x, y - 0.10, 0.08], [1, 0, 0], [1, -0.15, 0]),
-                 ([pelvis_x, y + 0.10, 0.08], [1, 0, 0], [1, 0.15, 0]),
-                 p1=p, p2=p, arms=_arms(swing))
-
-
-def _air2(x, z=0.30, *, y=0.0, tuck=0.0, swing=0.0):
-    return _pose([x, y, 0.83 + z],
-                 ([x + 0.04, y - 0.10, z], [1, 0, -0.25], [1, -0.15, 0]),
-                 ([x - 0.04, y + 0.10, z], [1, 0, -0.25], [1, 0.15, 0]),
-                 p1=8 + tuck, p2=10 + tuck, arms=_arms(swing))
-
-
-def _single(x, *, y=0.0, z=0.08, knee=0.0, lifted=(0.15, 0.12, 0.38), p=5, swing=0.0):
-    # Right foot is the working/near leg. The free left knee cycles forward or behind.
-    return _pose([x, y, 0.88 if z <= 0.08 else 0.92],
-                 ([x, y - 0.10, z], [1, 0, -0.22], [1, -0.15, 0]),
-                 ([x + lifted[0], y + 0.10, lifted[2]], [1, 0, -0.4], [1, 0, 0]),
-                 p1=p, p2=p, arms=_arms(swing))
-
-
-def _reset(x0, x1, *, y=0.0, axis="x"):
-    """Walk back in short alternating steps, keeping the stance foot planted per key."""
-    distance = x1 - x0
-    steps = max(1, int(abs(distance) / .50 + .999))
-    direction = 1 if distance >= 0 else -1
-    stride = distance / steps
-
-    def target(v, side, z):
-        if axis == "x":
-            return [v, y + side * .10, z]
-        return [y + side * .10, v, z]
-
-    def pelvis(v):
-        return [v, y, .77] if axis == "x" else [y, v, .77]
-
-    # The planted foot stays at its exact world target while the other advances.
-    center = x0
-    right_v = left_v = x0
-    keys = [_pose(pelvis(center), (target(right_v, -1, .08), [1, 0, 0], [1, 0, 0]),
-                  (target(left_v, 1, .08), [1, 0, 0], [1, 0, 0]), arms=_arms(-.12))]
-    for i in range(steps):
-        next_v = x0 + stride * (i + 1)
-        half_a = center + stride * .20
-        half_b = center + stride * .50
-        half_c = center + stride * .80
-        if i % 2 == 0:
-            keys.append(_pose(pelvis(half_a), (target(next_v, -1, .22), [1, 0, -.7], [1, 0, 0]),
-                              (target(left_v, 1, .08), [1, 0, 0], [1, 0, 0]), arms=_arms(.12 * direction)))
-            keys.append(_pose(pelvis(half_b), (target(next_v, -1, .08), [1, 0, 0], [1, 0, 0]),
-                              (target(left_v, 1, .08), [1, 0, 0], [1, 0, 0]), arms=_arms(-.08 * direction)))
-            keys.append(_pose(pelvis(half_c), (target(right_v, -1, .08), [1, 0, 0], [1, 0, 0]),
-                              (target(next_v, 1, .22), [1, 0, -.7], [1, 0, 0]), arms=_arms(-.12 * direction)))
-            right_v = left_v = next_v
-        else:
-            keys.append(_pose(pelvis(half_a), (target(right_v, -1, .08), [1, 0, 0], [1, 0, 0]),
-                              (target(next_v, 1, .22), [1, 0, -.7], [1, 0, 0]), arms=_arms(-.12 * direction)))
-            keys.append(_pose(pelvis(half_b), (target(right_v, -1, .08), [1, 0, 0], [1, 0, 0]),
-                              (target(next_v, 1, .08), [1, 0, 0], [1, 0, 0]), arms=_arms(.08 * direction)))
-            keys.append(_pose(pelvis(half_c), (target(next_v, -1, .22), [1, 0, -.7], [1, 0, 0]),
-                              (target(left_v, 1, .08), [1, 0, 0], [1, 0, 0]), arms=_arms(.12 * direction)))
-            right_v = left_v = next_v
-        center = next_v
-        keys.append(_pose(pelvis(center), (target(right_v, -1, .08), [1, 0, 0], [1, 0, 0]),
-                          (target(left_v, 1, .08), [1, 0, 0], [1, 0, 0]), arms=_arms(.08 * direction)))
-    return keys
-
-
-def _timed_walk(start, end, *, y=0.0, axis="x", t0=.6, t1=.97):
-    poses = _reset(start, end, y=y, axis=axis)
-    return [(t0 + (t1 - t0) * i / (len(poses) - 1), pose) for i, pose in enumerate(poses)]
+def _walk_back(keys, frame, x, count, y=0, stance=.09):
+    # Step-to reset: a raised mid-swing key keeps the other foot planted.
+    feet = [[x,y-stance,.08],[x,y+stance,.08]]
+    stride = x/count
+    keys.append((frame,_athlete(x,y,.94,feet[0][:],feet[1][:])))
+    for j in range(count):
+        for side in (0,1):
+            moving = feet[side]
+            for u in (.5,1):
+                moving[0] = x-(j+u)*stride
+                moving[2] = .225 if u==.5 else .08
+                px = sum(v[0] for v in feet)/2
+                frame += 5
+                keys.append((frame,_athlete(px,y,.94,feet[0][:],feet[1][:])))
+    return frame
 
 
 def jump_lateral():
-    # Side-to-side broad two-foot jumps with a visible stick at each end.
-    keys = [(0.00, _two(0, .94, 0, swing=-.35)), (0.10, _two(0, .56, 28, swing=-.55)),
-            (0.24, _air2(0, .31, y=-.06, swing=.55)), (0.36, _two(0, .52, 30, y=-.46, swing=.48)),
-            (0.46, _two(0, .94, 0, y=-.46, swing=.10)), (0.58, _two(0, .56, 28, y=-.46, swing=-.5)),
-            (0.72, _air2(0, .31, y=-.40, swing=.55)), (0.84, _two(0, .52, 30, y=.0, swing=.48)),
-            (0.94, _two(0, .94, 0, swing=.1))]
-    return dict(seconds=4.0, keys=keys, cam_az=35, cam_el=14, props=[])
+    keys = []
+    for t,y in [(0,-.36),(44,.36)]:
+        keys += [(t,_pair(0,y,stance=.067)),
+                 (t+9,_pair(0,y,bend=.80,swing=-125,stance=.067))]
+        _flight(keys,t+14,10,(0,y,0),(0,-y,0),stance=.067)
+        catch = _pair(0,-y,bend=.80,swing=-18,stance=.067)
+        keys += [(t+28,catch),(t+36,catch)]
+    return _clip(keys,88,68)
 
 
-def jump_broad():
-    # One long forward jump, held, then a stepping walk-back reset.
-    keys = [(0.00, _two(0, .94, 0, swing=-.35)), (0.12, _two(0, .56, 28, p=12, swing=-.60)),
-            (0.25, _air2(.48, .42, swing=.58)), (0.38, _air2(1.02, .32, swing=.42)),
-            (0.49, _two(1.12, .56, 28, p=12, swing=.35)), (0.59, _two(1.12, .56, 26, p=10, swing=.2))]
-    keys += _timed_walk(1.12, 0.0, t0=.64, t1=.98)
-    return dict(seconds=5.0, keys=keys, cam_az=25, cam_el=12, props=[])
+def _forward(count, markers=False):
+    stride = .82 if markers else (1.22 if count==1 else .95)
+    stance = .065 if markers else .10
+    props = [dict(kind='box',center=[i*stride+.3,0,.025],size=[.06,.25,.05])
+             for i in range(count)] if markers else []
+    keys = [(0,_pair(0,stance=stance)), (10,_pair(0,bend=.85,swing=-135,stance=stance))]
+    frame = 16
+    for j in range(count):
+        end = (j+1)*stride
+        n = 9 if markers else 12
+        _flight(keys,frame,n,(end-stride,0,0),(end,0,0),.14 if markers else .08,stance)
+        frame += n
+        if j+1<count:
+            keys.append((frame+3,_pair(end,bend=.50 if markers else .78,swing=-108,stance=stance)))
+            frame += 6 if markers else 8
+    catch = _pair(end,bend=.82,swing=-17,stance=stance)
+    keys += [(frame+5,catch),(frame+21,catch)]
+    finish = _walk_back(keys,frame+31,end,math.ceil(end/.42),stance=stance)
+    return _clip(keys,finish+8,20,props,16)
 
 
-def jump_broad_consecutive():
-    # Three forward contacts are brief and immediately reload into the next bound.
-    keys = [(0.00, _two(0, .56, 26, swing=-.5)), (0.10, _air2(.42, .34, swing=.55)),
-            (0.20, _two(.78, .61, 23, swing=.42)), (0.26, _two(.78, .53, 30, swing=-.38)),
-            (0.37, _air2(1.16, .32, swing=.56)), (0.48, _two(1.53, .61, 23, swing=.42)),
-            (0.54, _two(1.53, .53, 30, swing=-.38)), (0.65, _air2(1.91, .32, swing=.56)),
-            (0.76, _two(2.28, .61, 23, swing=.35)), (0.84, _two(2.28, .61, 23, swing=.22))]
-    keys += _timed_walk(2.28, 0.0, t0=.85, t1=.98)
-    keys.append((.99, _two(0, .56, 26, swing=-.5)))
-    return dict(seconds=7.0, keys=keys, cam_az=24, cam_el=12, props=[])
-
-
-def cone_hops_front():
-    # Small vertical forward hops over five low markers; each contact is quick.
-    markers = [dict(kind="box", center=[x, 0, .025], size=[.07, .20, .05]) for x in (.32, .72, 1.12, 1.52)]
-    keys = [(0.00, _two(0, .94, 0, swing=-.25)), (0.10, _two(0, .72, 18, swing=-.35)),
-            (0.19, _air2(.18, .18, tuck=8, swing=.38)), (0.28, _two(.38, .72, 18, swing=.35)),
-            (0.36, _air2(.58, .18, tuck=8, swing=-.3)), (0.45, _two(.78, .72, 18, swing=.35)),
-            (0.53, _air2(.98, .18, tuck=8, swing=-.3)), (0.62, _two(1.18, .72, 18, swing=.35)),
-            (0.70, _air2(1.38, .18, tuck=8, swing=-.3)), (0.79, _two(1.58, .72, 18, swing=.35))]
-    keys += _timed_walk(1.58, 0.0, t0=.82, t1=.98)
-    return dict(seconds=5.0, keys=keys, cam_az=22, cam_el=17, props=markers)
+def jump_broad(): return _forward(1)
+def jump_broad_consecutive(): return _forward(3)
+def cone_hops_front(): return _forward(4,True)
 
 
 def cone_hops_lateral():
-    # Feet stay paired as the body passes marker to marker sideways.
-    markers = [dict(kind="box", center=[0, y, .025], size=[.20, .07, .05]) for y in (-.48, -.24, 0, .24, .48)]
-    keys = [(0.00, _two(0, .94, 0, y=-.50, swing=-.25)), (0.10, _two(0, .70, 18, y=-.50, swing=-.35)),
-            (0.20, _air2(0, .18, y=-.34, swing=.38)), (0.30, _two(0, .70, 18, y=-.24, swing=.3)),
-            (0.40, _air2(0, .18, y=-.10, swing=-.3)), (0.50, _two(0, .70, 18, y=0, swing=.3)),
-            (0.60, _air2(0, .18, y=.14, swing=-.3)), (0.70, _two(0, .70, 18, y=.24, swing=.3)),
-            (0.78, _air2(0, .18, y=.38, swing=-.3)), (0.85, _two(0, .70, 18, y=.50, swing=.25)),
-            (0.87, _two(0, .94, 0, y=.50, swing=0))]
-    keys += _timed_walk(.50, -.50, axis="y", y=0.0, t0=.88, t1=.99)
-    return dict(seconds=6.0, keys=keys, cam_az=40, cam_el=17, props=markers)
+    props = [dict(kind='box',center=[.07,y,.025],size=[.22,.055,.05])
+             for y in (-.72,-.24,.24,.72)]
+    keys = [(0,_pair(0,-.96,stance=.065))]
+    frame = 0
+    for direction in (1,-1):
+        y = -.96*direction
+        keys.append((frame+6,_pair(0,y,bend=.55,swing=-105,stance=.065)))
+        frame += 10
+        for j in range(4):
+            target = y+.48*direction
+            _flight(keys,frame,8,(0,y,0),(0,target,0),.075,.065)
+            y = target
+            keys.append((frame+11,_pair(0,y,bend=.52,swing=-87,stance=.065)))
+            frame += 14
+        frame += 5
+        keys.append((frame,_pair(0,y,stance=.065)))
+    return _clip(keys,frame+5,70,props,15)
+
+
+def _one(x, y, bend, swing, lead=.14, right=True):
+    # y is the planted foot, not the pelvis centre.
+    sign = 1 if right else -1
+    free = [x+lead,y+.16*sign,.37]
+    support = [x,y,.08]
+    return _athlete(x-.11*bend,y+.045*sign,.955-.17*bend,
+                    support if right else free,free if right else support,
+                    6+19*bend,swing)
 
 
 def skater_bound():
-    # Bounds from one foot to the other; the free leg sweeps behind the landing leg.
-    def landing(x, y, support_right, free_x, free_y, free_z, p):
-        z = .91 if p < 15 else .70
-        if support_right:
-            right = ([x, y - .10, .08], [1, 0, -.2], [1, -.25, 0])
-            left = ([free_x, free_y, free_z], [1, 0, -.45], [1, 0, -1])
-        else:
-            left = ([x, y + .10, .08], [1, 0, -.2], [1, .25, 0])
-            right = ([free_x, free_y, free_z], [1, 0, -.45], [1, 0, -1])
-        return _pose([x, y, z], right, left, p1=p, p2=p, arms=_arms(.36, .12))
-    keys = [(0.00, landing(0, -.32, True, .08, .32, .45, 5)),
-            (0.13, landing(0, -.32, True, .08, .32, .45, 5)),
-            (0.25, _pose([0, 0, 1.18], ([0, -.10, .35], [1, 0, -.35], [1, 0, 0]),
-                         ([.10, .10, .42], [1, 0, -.4], [1, 0, 0]), p1=4, p2=4, arms=_arms(.5, .25))),
-            (0.38, landing(0, .32, False, -.08, -.32, .45, 26)),
-            (0.52, landing(0, .32, False, -.08, -.32, .45, 5)),
-            (0.64, _pose([0, 0, 1.18], ([0, -.10, .35], [1, 0, -.35], [1, 0, 0]),
-                         ([.10, .10, .42], [1, 0, -.4], [1, 0, 0]), p1=4, p2=4, arms=_arms(-.5, -.25))),
-            (0.77, landing(0, -.32, True, .08, .32, .45, 26)),
-            (0.91, landing(0, -.32, True, .08, .32, .45, 5))]
-    return dict(seconds=3.6, keys=keys, cam_az=35, cam_el=14, props=[])
+    keys = []
+    for t,sign in [(0,1),(35,-1)]:
+        y = -.52*sign
+        def catch(bend):
+            back = [-.43,y-.115*sign,.24]
+            stance = [0,y,.08]
+            return _athlete(-.10*bend,y+.06*sign,.94-.21*bend,
+                            stance if sign==1 else back,back if sign==1 else stance,
+                            12+21*bend,-106 if sign==1 else -22,-22 if sign==1 else -106)
+        keys += [(t,catch(.82)),(t+9,catch(.82)),(t+14,catch(1))]
+        for i in range(12):
+            u = i/11
+            rise = 4.905*(11/24)**2*u*(1-u)
+            cy = y*(1-2*u)
+            spread = .105*sign*math.sin(math.pi*u)
+            take = [-.27*u,cy-spread,.08+rise+.22*u]
+            land = [-.27*(1-u),cy+spread,.08+rise+.22*(1-u)]
+            keys.append((t+19+i,_athlete(0,cy+.065*sign*(1-2*u),.94+rise,
+                         take if sign==1 else land,land if sign==1 else take,
+                         10,-65-sign*math.cos(math.pi*u)*43,-65+sign*math.cos(math.pi*u)*43)))
+    return _clip(keys,70,58)
+
+
+def _hop(keys, t, a, b, n, cycle=False):
+    for j in range(n+1):
+        u = j/n
+        x,y = [v+(w-v)*u for v,w in zip(a,b)]
+        rise = 4.905*(n/24)**2*u*(1-u)
+        lift = math.sin(math.pi*u)
+        dx = -.18*math.sin(math.tau*u)*lift if cycle else 0
+        keys.append((t+j,_athlete(x,y+.045,.955+rise,
+                     [x+dx,y,.08+rise+(.24 if cycle else .07)*lift],
+                     [x+.14+.17*lift,y+.16,.37+rise+.10*lift],
+                     8,14-42*u)))
+
+
+def _single_run(points, *, stick=False, cycle=False, props=None):
+    x,y = points[0]
+    keys = [(0,_one(x,y,0,-80)),(9,_one(x,y,.91,-115))]
+    frame = 15
+    for dest in points[1:]:
+        _hop(keys,frame,(x,y),dest,11,cycle)
+        x,y = dest
+        frame += 11
+        keys.append((frame+4,_one(x,y,.87,-78)))
+        if dest!=points[-1]:
+            frame += 9
+    keys.append((frame+4+(48 if stick else 9),_one(x,y,.87,-78)))
+    frame = keys[-1][0]+9
+    keys.append((frame,_one(x,y,0,-80)))
+    # Lower the free leg before the walking reset. The start and end
+    # points share a lane so there is no lateral slide across the seam.
+    frame = _walk_back(keys,frame+9,x,math.ceil(x/.40),y+.09)
+    return _clip(keys,frame+12,41 if props else 23,props,19 if props else 12)
 
 
 def hop_single_leg_stick():
-    # Same right leg takes off and lands; the two-second stick is the long landing hold.
-    keys = [(0.00, _single(0, knee=0, lifted=(.15, .12, .38), swing=-.1)),
-            (0.14, _single(0, z=.08, p=24, lifted=(.42, .12, .34), swing=-.4)),
-            (0.30, _pose([.36, 0, 1.15], ([.36, -.10, .34], [1, 0, -.3], [1, 0, 0]),
-                         ([.62, .10, .46], [1, 0, -.4], [1, 0, 0]), p1=8, p2=8, arms=_arms(.48))),
-            (0.44, _single(.72, p=28, lifted=(.42, .12, .32), swing=.35)),
-            (0.56, _single(.72, p=28, lifted=(.42, .12, .32), swing=.22)),
-            (0.67, _single(.72, p=28, lifted=(.42, .12, .32), swing=.12)),
-            (0.78, _single(.72, p=28, lifted=(.42, .12, .32), swing=.06)),
-            (.80, _pose([.72, 0, .94], ([.72, -.10, .08], [1, 0, 0], [1, 0, 0]),
-                        ([.72, .10, .08], [1, 0, 0], [1, 0, 0]), arms=_arms(-.12)))]
-    keys += _timed_walk(.72, 0.0, t0=.82, t1=.98)
-    keys.append((.99, _single(0, p=5, lifted=(.15, .12, .38), swing=-.1)))
-    return dict(seconds=5.5, keys=keys, cam_az=25, cam_el=13, props=[])
+    return _single_run([(0,-.09),(.76,-.09)],stick=True)
 
 
 def hop_single_leg_lateral():
-    # Repeated small side-to-side contacts on the same right leg, with level hips.
-    keys = [(0.00, _single(0, y=0, p=12, lifted=(.10, .12, .34), swing=-.2)),
-            (0.12, _single(0, y=0, z=.20, p=4, lifted=(.1, .12, .34), swing=.2)),
-            (0.23, _single(0, y=-.23, p=18, lifted=(.12, .12, .35), swing=.35)),
-            (0.34, _single(0, y=-.23, p=8, lifted=(.1, .12, .34), swing=-.2)),
-            (0.45, _single(0, y=0, z=.20, p=4, lifted=(.1, .12, .34), swing=.2)),
-            (0.56, _single(0, y=.23, p=18, lifted=(.12, .12, .35), swing=.35)),
-            (0.67, _single(0, y=.23, p=8, lifted=(.1, .12, .34), swing=-.2)),
-            (0.78, _single(0, y=0, z=.20, p=4, lifted=(.1, .12, .34), swing=.2)),
-            (0.89, _single(0, y=0, p=12, lifted=(.10, .12, .34), swing=-.2))]
-    return dict(seconds=3.5, keys=keys, cam_az=40, cam_el=14, props=[])
+    keys = []
+    for i in range(4):
+        y = -.165 if i%2==0 else .165
+        keys.append((i*16,_one(0,y,.6,-80)))
+        _hop(keys,i*16+4,(0,y),(0,-y),8)
+    line = dict(kind='box',center=[.07,0,.002],size=[.65,.025,.004])
+    return _clip(keys,64,61,[line],17)
 
 
 def zigzag_hop():
-    # Forward diagonal hops cross between two visible marker lanes.
-    markers = [dict(kind="box", center=[x, y, .025], size=[.12, .08, .05])
-               for x, y in ((.30, -.25), (.65, .25), (1.0, -.25), (1.35, .25), (1.70, -.25))]
-    keys = [(0.00, _single(0, y=-.22, p=8, lifted=(.12, .12, .34), swing=-.1)),
-            (0.12, _pose([.18, 0, 1.13], ([.18, -.10, .30], [1, 0, -.3], [1, 0, 0]),
-                         ([.40, .10, .40], [1, 0, -.4], [1, 0, 0]), p1=8, p2=8, arms=_arms(.4))),
-            (0.24, _single(.36, y=.22, p=20, lifted=(.40, .12, .34), swing=.3)),
-            (0.36, _pose([.54, 0, 1.13], ([.54, -.10, .30], [1, 0, -.3], [1, 0, 0]),
-                         ([.76, .10, .40], [1, 0, -.4], [1, 0, 0]), p1=8, p2=8, arms=_arms(-.4))),
-            (0.48, _single(.72, y=-.22, p=20, lifted=(.40, .12, .34), swing=.3)),
-            (0.60, _pose([.90, 0, 1.13], ([.90, -.10, .30], [1, 0, -.3], [1, 0, 0]),
-                         ([1.12, .10, .40], [1, 0, -.4], [1, 0, 0]), p1=8, p2=8, arms=_arms(-.4))),
-            (0.70, _single(1.08, y=.22, p=20, lifted=(.40, .12, .34), swing=.3)),
-            (0.72, _pose([1.26, 0, 1.13], ([1.26, -.10, .30], [1, 0, -.3], [1, 0, 0]),
-                         ([1.48, .10, .40], [1, 0, -.4], [1, 0, 0]), p1=8, p2=8, arms=_arms(-.4))),
-            (0.78, _single(1.44, y=-.22, p=14, lifted=(.20, .12, .36), swing=.2))]
-    keys.append((.80, _pose([1.44, 0, .94], ([1.44, -.10, .08], [1, 0, 0], [1, 0, 0]),
-                            ([1.44, .10, .08], [1, 0, 0], [1, 0, 0]), arms=_arms(-.12))))
-    keys += _timed_walk(1.44, 0.0, t0=.82, t1=.98)
-    keys.append((.99, _single(0, y=-.22, p=8, lifted=(.12, .12, .34), swing=-.1)))
-    return dict(seconds=5.5, keys=keys, cam_az=28, cam_el=16, props=markers)
-
-
-def bounding_alternate():
-    # Long airborne running strides alternate working leg and opposite arm drive.
-    def stride(x, right_forward=True, air=False):
-        lead_x = x + (.34 if air else .25)
-        trail_x = x - (.16 if air else .35)
-        if right_forward:
-            r = ([lead_x, -.10, .33 if air else .08], [1, 0, -.35], [1, 0, 0])
-            l = ([trail_x, .10, .27 if air else .18], [1, 0, -.6], [1, 0, -1])
-            arm = dict(wrist_r_rel=[-.40, -.16, .10], wrist_l_rel=[.40, .16, -.02],
-                       elbow_r=[0, -.2, 1], elbow_l=[0, .2, -1], hand_r=[1, 0, 0], hand_l=[1, 0, 0])
-        else:
-            r = ([trail_x, -.10, .27 if air else .18], [1, 0, -.6], [1, 0, -1])
-            l = ([lead_x, .10, .33 if air else .08], [1, 0, -.35], [1, 0, 0])
-            arm = dict(wrist_r_rel=[.40, -.16, -.02], wrist_l_rel=[-.40, .16, .10],
-                       elbow_r=[0, -.2, -1], elbow_l=[0, .2, 1], hand_r=[1, 0, 0], hand_l=[1, 0, 0])
-        return _pose([x, 0, 1.15 if air else .91], r, l, p1=10, p2=13, arms=arm)
-    keys = [(0.00, _two(0, .94, 0)), (.03, stride(0, True)), (0.08, stride(.25, True, True)),
-            (0.16, stride(.55, False)), (0.24, stride(.80, False, True)),
-            (0.32, stride(1.10, True)), (0.40, stride(1.35, True, True)),
-            (0.48, stride(1.65, False)), (0.56, stride(1.90, False, True)),
-            (0.64, stride(2.20, True)),
-            (.66, _two(2.20, .91, 0, swing=-.12))]
-    keys += _timed_walk(2.20, 0.0, t0=.68, t1=.98)
-    return dict(seconds=6.5, keys=keys, cam_az=25, cam_el=10, props=[])
+    lines = [dict(kind='box',center=[1,y,.002],size=[2.5,.022,.004]) for y in (-.25,.25)]
+    return _single_run([(.5*i,.25 if i%2 else -.25) for i in range(5)],props=lines)
 
 
 def bounding_single_leg():
-    # Repeated forward bounds all land on the right leg; the left leg cycles through.
-    keys = [(0.00, _single(0, p=8, lifted=(.18, .12, .38), swing=-.15)),
-            (0.13, _pose([.20, 0, 1.20], ([.20, -.10, .34], [1, 0, -.3], [1, 0, 0]),
-                         ([.50, .10, .48], [1, 0, -.5], [1, 0, 0]), p1=8, p2=10, arms=_arms(.42))),
-            (0.26, _single(.42, p=22, lifted=(.42, .12, .34), swing=.35)),
-            (0.39, _pose([.62, 0, 1.20], ([.62, -.10, .34], [1, 0, -.3], [1, 0, 0]),
-                         ([.92, .10, .48], [1, 0, -.5], [1, 0, 0]), p1=8, p2=10, arms=_arms(.42))),
-            (0.52, _single(.84, p=22, lifted=(.42, .12, .34), swing=.35)),
-            (0.58, _pose([1.04, 0, 1.20], ([1.04, -.10, .34], [1, 0, -.3], [1, 0, 0]),
-                         ([1.34, .10, .48], [1, 0, -.5], [1, 0, 0]), p1=8, p2=10, arms=_arms(.42))),
-            (0.68, _single(1.26, p=22, lifted=(.42, .12, .34), swing=.35)),
-            (.69, _pose([1.26, 0, .94], ([1.26, -.10, .08], [1, 0, 0], [1, 0, 0]),
-                        ([1.26, .10, .08], [1, 0, 0], [1, 0, 0]), arms=_arms(-.12)))]
-    keys += _timed_walk(1.26, 0.0, t0=.70, t1=.98)
-    keys.append((.99, _single(0, p=8, lifted=(.18, .12, .38), swing=-.15)))
-    return dict(seconds=5.5, keys=keys, cam_az=24, cam_el=12, props=[])
+    return _single_run([(.84*i,-.09) for i in range(4)],cycle=True)
+
+
+def bounding_alternate():
+    # Land on the leg that drove forward; keep that foot planted while
+    # the other knee comes through for the next flight.
+    keys = [(0,_pair(0)),(8,_athlete(-.05,0,.82,[0,-.09,.08],[.08,.09,.25],18,-100))]
+    x,t = .15,14
+    for j in range(4):
+        for i in range(12):
+            u = i/11
+            px = x+.78*u
+            lift = math.sin(math.pi*u)
+            rise = 4.905*(11/24)**2*u*(1-u)
+            front = [px+.15+.17*lift,.09,.08+rise+.30*(1-u)+.19*lift]
+            rear = [px-.15-.20*lift,-.09,.08+rise+.27*u+.08*lift]
+            if j%2:
+                front[1],rear[1] = -.09,.09
+            keys.append((t+i,_athlete(px,0,.946+rise,
+                         front if j%2 else rear,rear if j%2 else front,
+                         10,-109 if j%2 else -12,-12 if j%2 else -109)))
+        x += .93
+        free = [x-.24,.09 if j%2 else -.09,.40]
+        stance = [x,-.09 if j%2 else .09,.08]
+        keys.append((t+14,_athlete(x,0,.852,stance if j%2 else free,
+                                    free if j%2 else stance,16,-67,-67)))
+        x += .15
+        t += 18
+    finish = _walk_back(keys,t+7,x-.15,10)
+    return _clip(keys,finish+8,24)
+
+
+def _athlete(x, y, z, right, left, pitch=6, swing=-80, other=None):
+    # Arm angles are measured from forward, not from the hanging position.
+    arms = {}
+    for side, sign, angle in [('r',-1,swing), ('l',1,swing if other is None else other)]:
+        a = math.radians(angle)
+        arms['wrist_'+side+'_rel'] = [.53*math.cos(a),sign*.10,.53*math.sin(a)]
+        arms['hand_'+side] = [math.cos(a),0,math.sin(a)]
+        arms['elbow_'+side] = [-.55,sign*.25,-.65]
+    return _pose([x,y,z],(right,[1,0,0],[1,-.06,0]),(left,[1,0,0],[1,.06,0]),
+                 p1=pitch,p2=pitch,arms=arms)
+
+
+def _clip(keys, frames, az=26, props=None, el=12):
+    # The takeoff and touchdown samples bracket real flight, not a long
+    # interpolation from the bottom of one squat to the next.
+    from poses import sample, solve
+    timed = [(i/frames,p) for i,p in keys]
+    poses = []
+    for i in range(frames):
+        k = sample(timed,i/frames)
+        # Avoid collapsing the elbow when interpolating a long arm sweep.
+        for side in 'lr':
+            reach = k['wrist_'+side+'_rel']
+            radius = math.hypot(reach[0],reach[2])
+            if radius < .47:
+                for axis in (0,2):
+                    reach[axis] *= .47/radius
+        joints = solve(k,{})
+        for side in 'lr':
+            k['hand_'+side] = [(w-e)/.27 for w,e in zip(joints['wrist_'+side],
+                                                        joints['elbow_'+side])]
+        poses.append((i/frames,k))
+    return dict(seconds=frames/24,keys=poses,cam_az=az,cam_el=el,props=props or [])
+
+
+def _pair(x, y=0, base=0, bend=0, swing=-80, stance=.09):
+    return _athlete(x-.15*bend,y,base+.972-.255*bend,
+                    [x,y-stance,base+.08],[x,y+stance,base+.08],
+                    3+29*bend,swing)
+
+
+def _flight(keys, frame, n, start, end, tuck=.09, stance=.09):
+    # Ballistic pelvis with an independent knee tuck for obstacle clearance.
+    for j in range(n+1):
+        u = j/n
+        x,y,h = [a+(b-a)*u for a,b in zip(start,end)]
+        rise = 4.905*(n/24)**2*u*(1-u)
+        lift = tuck*math.sin(math.pi*u)
+        z = h+.08+rise+lift
+        keys.append((frame+j,_athlete(x,y,h+.965+rise,[x,y-stance,z],
+                     [x,y+stance,z],6+70*lift,22-40*u)))
 
 
 def box_step_off_landing():
-    # 30 cm box: step one foot down, then the other; settle and step back up.
-    h = .30
-    box = dict(kind="box", center=[-.42, 0, h / 2], size=[.52, .60, h])
-    def key(px, pz, ar, al, bend=0, arms=None):
-        return _pose([px, 0, pz], ar, al, p1=3, p2=4, arms=arms or _arms(-.1))
-    on = ([ -.42, -.10, h + .08], [1, 0, 0], [1, 0, 0])
-    ground_r = ([.24, -.10, .08], [1, 0, 0], [1, 0, 0])
-    ground_l = ([.24, .10, .08], [1, 0, 0], [1, 0, 0])
-    up = ([ -.42, -.10, h + .08], [1, 0, 0], [1, 0, 0])
-    keys = [(0, key(-.42, 1.20, on, ([-.42, .10, h + .08], [1, 0, 0], [1, 0, 0]))),
-            (.16, key(-.20, 1.00, on, ([ -.12, .10, .25], [1, 0, -.7], [1, 0, 0]))),
-            (.28, key(.15, .91, ground_r, ([ -.42, .10, h + .08], [1, 0, 0], [1, 0, 0]))),
-            (.38, key(.24, .68, ground_r, ground_l, arms=_arms(.12))),
-            (.52, key(.24, .68, ground_r, ground_l, arms=_arms(.08))),
-            (.67, key(.05, .91, ([ -.42, -.10, h + .08], [1, 0, 0], [1, 0, 0]), ground_l)),
-            (.78, key(-.20, 1.00, on, ([ -.12, .10, .25], [1, 0, -.7], [1, 0, 0]))),
-            (.90, key(-.42, 1.20, on, ([-.42, .10, h + .08], [1, 0, 0], [1, 0, 0])))]
-    return dict(seconds=4.0, keys=keys, cam_az=28, cam_el=12, props=[box])
+    # Use the same 30 cm step and planted recovery as the depth jump,
+    # but absorb and freeze instead of rebounding.
+    ref = depth_jump()
+    keys = [(i,k) for i,(_,k) in enumerate(ref['keys']) if i<=18]
+    catch = _pair(.09,bend=.9,swing=-12,stance=.10)
+    keys += [(24,catch),(72,catch)]
+    keys += [(i+34,k) for i,(_,k) in enumerate(ref['keys']) if i>=51]
+    return _clip(keys,244,28,ref['props'])
 
 
-def box_push_off_alternating():
-    # A 20 cm step supports alternating feet while the opposite leg lands on the floor.
-    h = .20
-    box = dict(kind="box", center=[0, 0, h / 2], size=[.52, .62, h])
-    def state(box_leg, flight=False):
-        bx = 0.0
-        floor_x = .30
-        if box_leg == "r":
-            r = ([bx if not flight else .08, -.10, h + .08 if not flight else .38], [1, 0, -.15 if flight else 0], [1, 0, 0])
-            l = ([floor_x if not flight else .34, .10, .08 if not flight else .29], [1, 0, -.3], [1, 0, 0])
-        else:
-            l = ([bx if not flight else .08, .10, h + .08 if not flight else .38], [1, 0, -.15 if flight else 0], [1, 0, 0])
-            r = ([floor_x if not flight else .34, -.10, .08 if not flight else .29], [1, 0, -.3], [1, 0, 0])
-        return _pose([.12 if flight else .04, 0, 1.12 if flight else .94], r, l, p1=2, p2=4,
-                     arms=_arms(.45 if flight else -.25))
-    keys = [(0.00, state("r")), (.18, state("r", True)), (.34, state("l")),
-            (.50, state("l", True)), (.66, state("r")), (.82, state("r", True)), (.98, state("r"))]
-    return dict(seconds=3.6, keys=keys, cam_az=30, cam_el=12, props=[box])
+def _push_off(switch):
+    box = dict(kind='box',center=[0,0,.10],size=[.52,.62,.20])
+    keys = []
+    for step in range(2):
+        side = step if switch else 0
+        def key(z, on, off, angle):
+            feet = [on,off] if not side else [off,on]
+            return _athlete(-.24 if switch else -.06,0,z,
+                            [feet[0][0],-.10,feet[0][1]],
+                            [feet[1][0],.10,feet[1][1]],9,angle)
+        low = (-.53,.08) if switch else (.18,.45)
+        deck = (-.07,.28)
+        start = 26*step
+        keys.append((start,key(.86 if switch else 1.01,deck,low,-110)))
+        keys.append((start+4,key(.919 if switch else 1.173,deck,low,-4)))
+        # Lift the trailing foot vertically before it crosses the near edge.
+        for i in range(13):
+            u = i/12
+            rise = 4.905*.25*u*(1-u)
+            if switch:
+                v = max(0,min(1,(u-.25)*2))
+                on = (-.07-.46*v,.28+rise-.20*max(0,4*u-3))
+                off = (-.53+.46*v,.08+rise+.20*min(1,4*u))
+                z = .919+rise+.11*math.sin(math.pi*u)
+            else:
+                on, off = (-.07,.28+rise),(.18,.45+rise)
+                z = 1.173+rise
+            keys.append((start+5+i,key(z,on,off,22-42*u)))
+        if switch:
+            side = 1-side
+        keys.append((start+21,key(.86 if switch else 1.01,deck,low,-79)))
+        keys.append((start+25,key(.86 if switch else 1.01,deck,low,-110)))
+    return _clip(keys,52,35,[box])
 
 
-def box_push_off_single():
-    # Right foot repeatedly pushes vertically from and returns to a 20 cm step.
-    h = .20
-    box = dict(kind="box", center=[0, 0, h / 2], size=[.52, .62, h])
-    def key(stage):
-        z, pelvis_z, left_z = {
-            "stick": (h + .08, 1.04, .35),
-            "takeoff": (.43, 1.20, .43),
-            "apex": (.62, 1.38, .60),
-        }[stage]
-        return _pose([.04 if stage == "stick" else .08, 0, pelvis_z],
-                     ([.04, -.10, z], [1, 0, -.25 if stage != "stick" else 0], [1, -.1, 0]),
-                     ([.20, .10, left_z], [1, 0, -.45], [1, 0, 0]),
-                     p1=5, p2=5, arms=_arms(.35 if stage != "stick" else -.15))
-    keys = [(0.00, key("stick")), (.12, key("takeoff")), (.22, key("apex")),
-            (.31, key("takeoff")), (.39, key("stick")), (.48, key("takeoff")),
-            (.58, key("apex")), (.67, key("takeoff")), (.75, key("stick")),
-            (.84, key("takeoff")), (.93, key("apex")), (.99, key("stick"))]
-    return dict(seconds=4.0, keys=keys, cam_az=25, cam_el=12, props=[box])
+def box_push_off_alternating(): return _push_off(True)
+def box_push_off_single(): return _push_off(False)
 
 
-def box_jump():
-    # Jump up onto a 30 cm box, stand, then step down to the floor.
-    h = .30
-    box = dict(kind="box", center=[.52, 0, h / 2], size=[.62, .72, h])
-    # Keep the approach back from the box's near edge (x=.21). Lift first, then
-    # travel forward while airborne so the knees clear the solid box face.
-    start = _two(-.42, .94, 0, swing=-.25)
-    crouch = _two(-.42, .58, 27, swing=-.55)
-    takeoff = _pose([-.42, 0, 1.12], ([-.42, -.10, .30], [1, 0, -.3], [1, 0, 0]),
-                    ([-.42, .10, .30], [1, 0, -.3], [1, 0, 0]), p1=7, p2=8, arms=_arms(.4))
-    air = _pose([.08, 0, 1.28], ([.08, -.10, .53], [1, 0, -.25], [1, 0, 0]),
-                ([.08, .10, .53], [1, 0, -.25], [1, 0, 0]), p1=6, p2=8, arms=_arms(.4))
-    land = _pose([.52, 0, .92], ([.52, -.10, h + .08], [1, 0, 0], [1, -.15, 0]),
-                 ([.52, .10, h + .08], [1, 0, 0], [1, .15, 0]), p1=10, p2=12, arms=_arms(.28))
-    stand = _pose([.52, 0, h + .975], ([.52, -.10, h + .08], [1, 0, 0], [1, 0, 0]),
-                  ([.52, .10, h + .08], [1, 0, 0], [1, 0, 0]), arms=_arms(-.10))
-    step = _pose([1.02, 0, .96], ([1.20, -.10, .18], [1, 0, -.7], [1, 0, 0]),
-                 ([.52, .10, h + .08], [1, 0, 0], [1, 0, 0]), arms=_arms(.12))
-    clear = _pose([1.20, 0, .94], ([1.20, -.10, .08], [1, 0, 0], [1, 0, 0]),
-                  ([.98, .10, .55], [1, 0, -.7], [1, 0, 0]), arms=_arms(.06))
-    down = _pose([1.20, 0, .94], ([1.20, -.10, .08], [1, 0, 0], [1, 0, 0]),
-                 ([1.20, .10, .08], [1, 0, 0], [1, 0, 0]), arms=_arms(.06))
-    sidewalk = _timed_walk(0.0, -.55, axis="y", y=1.20, t0=.72, t1=.765)
-    backwalk = _timed_walk(1.20, -.42, y=-.55, t0=.77, t1=.88)
-    close = _timed_walk(-.55, 0.0, axis="y", y=-.42, t0=.885, t1=.93)
-    keys = [(0, start), (.10, crouch), (.17, takeoff), (.25, air), (.38, land), (.48, stand),
-            (.58, step), (.64, clear), (.70, down)]
-    keys += sidewalk + backwalk + close
-    keys.append((.99, _two(-.42, .94, 0, swing=-.25)))
-    return dict(seconds=7.0, keys=keys, cam_az=25, cam_el=12, props=[box])
+def _box_jump(rebound):
+    box = dict(kind='box',center=[.36,0,.125],size=[.60,.68,.25])
+    floor, deck = (-.32,0,0),(.30,0,.25)
+    keys = [(0,_pair(*floor)),(11,_pair(*floor,bend=1,swing=-132))]
+    _flight(keys,17,11,floor,deck,.19)
+    keys += [(33,_pair(*deck,bend=.63,swing=-22)),(45,_pair(*deck))]
+    if rebound:
+        keys.append((53,_pair(*deck,bend=.45,swing=-110)))
+        _flight(keys,58,12,deck,floor,.18)
+        keys.append((73,_pair(*floor,bend=.63,swing=-98)))
+        _flight(keys,77,11,floor,deck,.19)
+        keys += [(93,_pair(*deck,bend=.63,swing=-22)),(106,_pair(*deck))]
+    # Step backward off the same face, one foot at a time. Keep the toes
+    # high until the whole foot has passed the edge.
+    t = keys[-1][0]
+    for i,x,z,rx,rz,lx,lz in [(7,.22,1.18,.25,.43,.30,.33),
+                              (15,.11,1.11,-.32,.43,.30,.33),
+                              (24,-.09,.918,-.32,.08,.30,.33),
+                              (32,-.26,.935,-.32,.08,.22,.44),
+                              (40,-.32,.95,-.32,.08,-.32,.44)]:
+        keys.append((t+i,_athlete(x,0,z,[rx,-.09,rz],[lx,.09,lz],14,-56)))
+    keys.append((t+49,_pair(*floor)))
+    return _clip(keys,t+55,24,[box])
 
 
-def box_jump_rebound():
-    # Jump up; hop down to the floor; immediate floor contact rebounds back onto the box.
-    h = .30
-    box = dict(kind="box", center=[.48, 0, h / 2], size=[.62, .72, h])
-    def onbox(bend=0, x=.48):
-        return _pose([x, 0, h + (.66 if bend else .975)],
-                     ([x, -.10, h + .08], [1, 0, 0], [1, -.15 if bend else 0, 0]),
-                     ([x, .10, h + .08], [1, 0, 0], [1, .15 if bend else 0, 0]),
-                     p1=12 if bend else 2, p2=14 if bend else 4, arms=_arms(.25 if bend else -.15))
-    crouch = _two(-.42, .57, 28, swing=-.5)
-    flight_clear = _pose([-.16, 0, 1.00], ([-.16, -.10, .34], [1, 0, -.3], [1, 0, 0]),
-                         ([-.16, .10, .34], [1, 0, -.3], [1, 0, 0]), p1=8, p2=9, arms=_arms(.45))
-    air_up = _pose([.10, 0, 1.22], ([.10, -.10, .43], [1, 0, -.3], [1, 0, 0]),
-                   ([.10, .10, .43], [1, 0, -.3], [1, 0, 0]), p1=8, p2=9, arms=_arms(.52))
-    boxland = onbox(12)
-    down_air = _pose([1.15, 0, 1.23], ([1.15, -.10, .39], [1, 0, -.45], [1, 0, 0]),
-                     ([1.15, .10, .39], [1, 0, -.45], [1, 0, 0]), p1=6, p2=7, arms=_arms(.38))
-    floorland = _two(1.15, .55, 29, swing=-.32)
-    rebound = _pose([1.15, 0, 1.38], ([1.15, -.10, .53], [1, 0, -.3], [1, 0, 0]),
-                    ([1.15, .10, .53], [1, 0, -.3], [1, 0, 0]), p1=5, p2=6, arms=_arms(.55))
-    rebound_travel = _pose([.78, 0, 1.38], ([.78, -.10, .53], [1, 0, -.3], [1, 0, 0]),
-                           ([.78, .10, .53], [1, 0, -.3], [1, 0, 0]), p1=5, p2=6, arms=_arms(.45))
-    movement = [(0, crouch), (.065, flight_clear), (.13, air_up), (.26, boxland), (.34, onbox()),
-            (.68, down_air), (.73, floorland), (.77, rebound), (.81, rebound_travel), (.86, boxland),
-            (.88, onbox()), (.90, _pose([.85, 0, 1.06], ([.90, -.10, .28], [1, 0, -.7], [1, 0, 0]),
-                                           ([.48, .10, h + .08], [1, 0, 0], [1, 0, 0]), arms=_arms(.12))),
-            (.915, _pose([1.00, 0, .99], ([1.00, -.10, .08], [1, 0, 0], [1, 0, 0]),
-                                            ([.96, .10, .48], [1, 0, -.7], [1, 0, 0]), arms=_arms(.06))),
-            (.94, floorland)]
-    scale = .68 / .94
-    keys = [(t * scale, pose) for t, pose in movement]
-    keys += _timed_walk(0.0, -.55, axis="y", y=1.15, t0=.681, t1=.73)
-    keys += _timed_walk(1.15, -.42, y=-.55, t0=.74, t1=.91)
-    keys += _timed_walk(-.55, 0.0, axis="y", y=-.42, t0=.92, t1=.98)
-    keys.append((.99, _two(-.42, .94, 0, swing=-.25)))
-    return dict(seconds=8.3, keys=keys, cam_az=27, cam_el=13, props=[box])
+def box_jump(): return _box_jump(False)
+def box_jump_rebound(): return _box_jump(True)
 
 
 def depth_jump():

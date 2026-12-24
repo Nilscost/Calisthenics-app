@@ -1,6 +1,6 @@
 """Ring support, dip, push-up and muscle-up poses for the R8 set."""
 import math
-from poses import base_pose, pt, dense, rep, solve
+from poses import base_pose, dense, rep
 
 BAR_Z = 2.30
 
@@ -86,36 +86,6 @@ def ring_dip_l(): return _dip(3.4,l_sit=True)
 def ring_dip_rto(): return _dip(3.3,rto=True)
 
 
-def _push(a, wide=0, rto=False, archer=0, lean=0):
-    # Maintain a straight plank around planted toes. Ring wrist targets are fixed in height.
-    ar=math.radians(a); d=[math.cos(ar),0,math.sin(ar)]
-    ankle_x=-1.08; pelvis=[ankle_x+d[0]*.90,0,.08+d[2]*.90]
-    wy=.25+wide
-    # Both wrist contacts are exact. Archer's left arm opens straight while right side works.
-    wx=-.08-.115*max(0,min(1,(a-4)/13))
-    wl=[wx,wy,.11]; wr=[wx,-wy,.11]
-    el_l=[-.6,.7,1];el_r=[-.6,-.7,1]
-    if archer:
-        wl=[wx,.25+archer,.11]; wr=[wx,-.25,.11]
-        el_l=[-1,.2,0]
-    palm=[rto,0,-(1-rto)] if isinstance(rto,(int,float)) else [0,0,-1]
-    p=base_pose(pelvis=pelvis,p1=90-a+lean,p2=90-a+lean,hp=-8,
-        ankle_l=[ankle_x,.08,.08],ankle_r=[ankle_x,-.08,.08],
-        foot_l=[.95,0,-.3],foot_r=[.95,0,-.3],knee_l=[0,0,-1],knee_r=[0,0,-1],
-        wrist_l=wl,wrist_r=wr,elbow_l=el_l,elbow_r=el_r,
-        hand_l=[1,0,0],hand_r=[1,0,0],palm_l=palm,palm_r=palm,grip_l=.8,grip_r=.8)
-    if archer:
-        shoulder=solve(p,{})['shoulder_l']
-        dx=shoulder[0]-wl[0]; dz=shoulder[2]-wl[2]
-        lateral=math.sqrt(max(0,.569**2-dx*dx-dz*dz))
-        p['wrist_l']=[wl[0],shoulder[1]+lateral,wl[2]]
-    return p
-
-
-def _push_props():
-    return [dict(kind="rod",a=[0,.25,BAR_Z],b=pt("wrist_l"),r=.015),dict(kind="rod",a=[0,-.25,BAR_Z],b=pt("wrist_r"),r=.015)]
-
-
 def _plank(q, turn=0, width=0, side=0, lean=0):
     # Rotate the entire plank around planted toes. Use the arm projection
     # for the lockout angle rather than pitching the spine forward.
@@ -125,18 +95,18 @@ def _plank(q, turn=0, width=0, side=0, lean=0):
     low = .213
     z = high+(low-high)*q
     a = math.asin((z-.20)/1.369)
-    yaw = math.radians(6*side)
+    yaw = math.radians(4.5*side)
     x = 1.369*math.cos(a)*math.cos(yaw)
     y = 1.369*math.cos(a)*math.sin(yaw)
     back = span*math.sin(radians)*(1-.18*q)+(.115*q if not lean else 0)
-    k = base_pose(pelvis=[-1.36+x*.899/1.369,y*.899/1.369,.20+.899*math.sin(a)],
-                  yaw=6*side,p1=90-math.degrees(a),p2=90-math.degrees(a),hp=-3,
+    k = base_pose(pelvis=[-1.36+x*.899/1.369-.007*abs(side),y*.899/1.369,.20+.899*math.sin(a)],
+                  yaw=4.5*side,p1=90-math.degrees(a),p2=90-math.degrees(a),hp=-3,
                   ankle_l=[-1.36,.09,.20], ankle_r=[-1.36,-.09,.20],
                   knee_l=[0,0,-1], knee_r=[0,0,-1],
                   foot_l=[-.4,0,-.92], foot_r=[-.4,0,-.92],
                   elbow_l=[-1,.6,1], elbow_r=[-1,-.6,1])
     for name, sign in [('l',1), ('r',-1)]:
-        sx = x-1.36-sign*.18*math.sin(yaw)
+        sx = x-1.36-.007*abs(side)-sign*.18*math.sin(yaw)
         sy = y+sign*.18*math.cos(yaw)
         wy = sign*(.285+width)
         if sign*side < 0:
@@ -157,31 +127,17 @@ def ring_pushup_rto(): return _press(lambda q:_plank(q,turn=1-q),42)
 
 
 def ring_pushup_rto_archer():
-    def pose(a,s): return _push(a,rto=True,archer=s*.16)
-    events=[(0,{'a':17,'s':0}),(.20,{'a':17,'s':0}),(.46,{'a':5,'s':1}),(.58,{'a':5,'s':1}),(.82,{'a':17,'s':0}),(1,{'a':17,'s':0})]
-    return dict(seconds=3.4,keys=dense(pose,events,48),cam_az=28,cam_el=18,props=_push_props())
+    def pose(side):
+        return _plank(abs(side),turn=1-abs(side),side=side)
+    phases = [(0,0),(.04,0),(.23,-1),(.28,-1),(.47,0),
+              (.54,0),(.73,1),(.78,1),(.97,0)]
+    keys = dense(pose,[(t,dict(side=s)) for t,s in phases],168)
+    return dict(seconds=7, keys=keys, cam_az=62, cam_el=25,
+                props=_hoops(1.8,-.10), ring_grip=True)
 
 
-def _pppu(a,lean):
-    # Place the rings behind each shoulder by the angle-specific horizontal arm projection.
-    # The hands drift slightly forward during the deepest part to preserve elbow bend.
-    fraction=max(0,min(1,(a-4)/11))
-    body_angle=max(4,a+(4.6 if lean==40 else -2))
-    p=_push(body_angle,rto=True)
-    shoulder=solve(p,{})['shoulder_r']
-    dx=(.30+.066*fraction) if lean==40 else (.32+.167*fraction)
-    z=.11
-    p['wrist_l']=[shoulder[0]-dx,.25,z]
-    p['wrist_r']=[shoulder[0]-dx,-.25,z]
-    return p
-
-
-def ring_pppu_40():
-    return dict(seconds=3.4,keys=dense(lambda a:_pppu(a,40),rep({'a':15},{'a':5}),48),cam_az=28,cam_el=18,props=_push_props())
-
-
-def ring_pppu_60():
-    return dict(seconds=3.4,keys=dense(lambda a:_pppu(a,60),rep({'a':15},{'a':5}),48),cam_az=28,cam_el=18,props=_push_props())
+def ring_pppu_40(): return _press(lambda q:_plank(q,turn=1,lean=40),18,-.39)
+def ring_pppu_60(): return _press(lambda q:_plank(q,turn=1,lean=60),18,-.46)
 
 
 def ring_false_grip_hang():
