@@ -231,29 +231,44 @@ def lunge_lateral():
     return dict(seconds=4, keys=dense(pose, keys, 96), cam_az=68, cam_el=9, props=[])
 
 
+def _kneeling_extension(anchored):
+    props = [dict(kind='box', center=[-.25,0,.015], size=[1.1,.7,.03])]
+    if anchored:
+        props += [dict(kind='box',center=[-.465,0,.19],size=[.16,.58,.13])]
+    def pose(q):
+        pitch = -(48 if anchored else 28)*q
+        a = math.radians(pitch)
+        return base_pose(pelvis=[.47*math.sin(a),0,.08+.47*math.cos(a)],
+                         p1=pitch,p2=pitch, hp=0,
+                         **both(ankle=[-.43,.09,.08], foot=[-1,0,0], knee=[1,0,-1]),
+                         **_arms_forward(.46))
+    return dict(seconds=4.5, keys=dense(pose,rep(dict(q=0),dict(q=1)),108),
+                cam_az=19, cam_el=10, props=props)
+
+
 def reverse_nordic():
-    mat = dict(kind="box", center=[-0.10, 0, 0.015], size=[1.2, 0.8, 0.03])
-    def key(px, pz, pitch):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch, hp=-5,
-                         ankle_l=[-0.35, 0.10, 0.08], ankle_r=[-0.35, -0.10, 0.08],
-                         foot_l=[-1, 0, 0], foot_r=[-1, 0, 0], knee_l=[1, 0, -1], knee_r=[1, 0, -1],
-                         **_arms_forward(0.42))
-    upright = key(0, 0.52, 0)
-    lean = key(-0.14, 0.50, -25)
-    return dict(seconds=4.0, keys=rep(upright, lean), cam_az=20, cam_el=12, props=[mat])
+    return _kneeling_extension(False)
 
 
 def _sissy(assisted=False):
-    post = dict(kind="box", center=[-0.23, -0.30, 1.1], size=[0.05, 0.05, 2.2])
-    def key(pz, px, lean):
-        over = dict(wrist_r=[-0.23, -0.30, 1.0], hand_r=[0, 0, 1], palm_r=[-1, 0, 0], grip_r=0.35) if assisted else _arms_forward(0.50)
-        return base_pose(pelvis=[px, 0, pz], p1=lean, p2=lean, hp=-3,
-                         ankle_l=[0, 0.10, 0.12], ankle_r=[0, -0.10, 0.12],
-                         foot_l=[0.8, 0, -0.6], foot_r=[0.8, 0, -0.6],
-                         knee_l=[0.35, 0, -1], knee_r=[0.35, 0, -1], **over)
-    top = key(0.995, 0.05, 0)
-    bottom = key(0.64, 0.15, -30)
-    return dict(seconds=3.5, keys=rep(top, bottom), cam_az=26, cam_el=12, props=[post] if assisted else [])
+    post = dict(kind='rod',a=[.285,-.32,0],b=[.285,-.32,1.75],r=.019)
+    def pose(q):
+        # Roll around fixed toes, then solve the shin and extended thigh line.
+        b = math.radians(22+32*q)
+        a = math.radians(5+60*q)
+        p = math.radians(-32*q)
+        x, z = .19-.20*math.cos(b), .026+.20*math.sin(b)
+        kx, kz = x+.43*math.sin(a), z+.43*math.cos(a)
+        arms = _arms_forward(.51)
+        if assisted:
+            del arms['wrist_r_rel']
+            arms.update(wrist_r=[.245,-.29,1.06], hand_r=[1,0,0], palm_r=[0,-1,0], grip_r=.9)
+        return base_pose(pelvis=[kx+.47*math.sin(p),0,kz+.47*math.cos(p)],
+                         p1=-32*q,p2=-32*q,hp=0,
+                         **both(ankle=[x,.09,z], foot=[math.cos(b),0,-math.sin(b)],
+                                knee=[1,0,0]), **arms)
+    return dict(seconds=3.5,keys=dense(pose,rep(dict(q=0),dict(q=1)),84),
+                cam_az=23,cam_el=9,props=[post] if assisted else [])
 
 
 def sissy_squat_assisted():
@@ -265,19 +280,7 @@ def sissy_squat():
 
 
 def natural_leg_extension():
-    mat = dict(kind="box", center=[-0.10, 0, 0.015], size=[1.2, 0.8, 0.03])
-    anchor = dict(kind="box", center=[-0.75, 0, 0.35], size=[0.20, 0.70, 0.70])
-    def key(px, pz, pitch):
-        return base_pose(pelvis=[px, 0, pz], p1=pitch, p2=pitch, hp=-5,
-                         ankle_l=[-0.50, 0.10, 0.08], ankle_r=[-0.50, -0.10, 0.08],
-                         foot_l=[-1, 0, 0], foot_r=[-1, 0, 0], knee_l=[1, 0, -1], knee_r=[1, 0, -1],
-                         **_arms_forward(0.45))
-    upright = key(0, 0.55, 0)
-    sit_back = key(-0.30, 0.49, -38)
-    drive_forward = key(0.10, 0.62, -5)
-    keys = [(0.0, upright), (0.18, upright), (0.48, sit_back),
-            (0.60, sit_back), (0.82, drive_forward), (0.98, upright)]
-    return dict(seconds=4.0, keys=keys, cam_az=24, cam_el=14, props=[mat, anchor])
+    return _kneeling_extension(True)
 
 
 EXERCISES = {
