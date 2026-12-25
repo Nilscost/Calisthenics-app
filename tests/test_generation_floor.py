@@ -18,7 +18,7 @@ SIBLING_HASHES = {
     "hanging-windshield-wiper-half": "e87f680ff58075f544baa590b631579ce6823759ecd70cdaaca637c815518b32",
     "hanging-leg-raise": "54c217ad4a00b66beee6a30775ceeb2187a6f5d9ecbeefaba83e4a87669e21b9",
     "pilates-seal": "a8d4dac3f037128d5b25ba0b426ec5776860cdacfdd26174aa300a37bbc8b621",
-    "pilates-open-leg-rocker": "47c0a9fd7a85d64668ea20a1e7c4101f4cae0b6efc5df4a8916af169817d4af0",
+    "pilates-open-leg-rocker": "81cd650c1f0ac595cc2ff2172a10af76594ed34aa36fd24ac720805366f621ab",
 }
 
 
