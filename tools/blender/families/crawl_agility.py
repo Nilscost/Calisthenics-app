@@ -315,7 +315,7 @@ def frogger():
 
 
 def _mat():
-    return dict(kind="box", center=[0, 0, -.025], size=[2.4, 1.5, .05])
+    return dict(kind="box", center=[0, 0, -.02], size=[2.4, 1.5, .05])
 
 
 def shoulder_roll():
@@ -520,7 +520,7 @@ def shoulder_roll():
                 source[name] = add(source[name],mul(sub(target[name],source[name]),w))
     keys = [(i/216,k) for i,k in enumerate(half)] + [((108+i)/216,mirrored(k)) for i,k in enumerate(half)]
     return dict(seconds=9, keys=keys, cam_az=22, cam_el=18,
-                props=[dict(kind='box',center=[.17,.06,-.025],size=[3,1.5,.05])])
+                props=[dict(kind='box',center=[.17,.06,-.02],size=[3,1.5,.05])])
 
 
 def rolling_sit_up():
@@ -528,7 +528,7 @@ def rolling_sit_up():
     for i in range(121):
         t=i/120;s=math.sin(math.pi*t)**2
         keys.append((t,_contact_rock(s)))
-    return dict(seconds=3.6,keys=keys,cam_az=30,cam_el=22,props=[dict(kind='box',center=[0,0,-.025],size=[2.4,1.5,.05])])
+    return dict(seconds=3.6,keys=keys,cam_az=30,cam_el=22,props=[dict(kind='box',center=[0,0,-.02],size=[2.4,1.5,.05])])
 
 
 def rolling_squat():
@@ -543,7 +543,7 @@ def rolling_squat():
     close=[(0,seat),(.5,squat),(1,stand)]
     for i in range(1,25):
         t=.8+.2*i/24;keys.append((t,sample(close,(t-.8)/.2)))
-    return dict(seconds=4.5,keys=keys,cam_az=30,cam_el=22,props=[dict(kind='box',center=[0,0,-.025],size=[2.4,1.5,.05])])
+    return dict(seconds=4.5,keys=keys,cam_az=30,cam_el=22,props=[dict(kind='box',center=[0,0,-.02],size=[2.4,1.5,.05])])
 
 
 def shoulder_pop():
@@ -572,7 +572,7 @@ def shoulder_pop():
         low=min(J['pelvis'][2]-.09,J['spine'][2]-.09,J['chest'][2]-.10)
         k['pelvis'][2]+=.01+k.pop('lift')-low
         dense_keys.append((t,k))
-    return dict(seconds=4,keys=dense_keys,cam_az=30,cam_el=22,props=[dict(kind='box',center=[0,0,-.025],size=[2.4,1.5,.05])])
+    return dict(seconds=4,keys=dense_keys,cam_az=30,cam_el=22,props=[dict(kind='box',center=[0,0,-.02],size=[2.4,1.5,.05])])
 
 
 def _agility_pose(P,pitch,feet,*,yaw=0,lead=1,touch=False,hands=None):
@@ -591,16 +591,31 @@ def _agility_pose(P,pitch,feet,*,yaw=0,lead=1,touch=False,hands=None):
       hand_r=d,hand_l=d,palm_r=[0,0,-1],palm_l=[0,0,-1],grip_r=0,grip_l=0)
 
 def _contact_rock(s, feet_start=.20):
+    from poses import add, sub, mul, cross, unit
     p1=-145*s;p2=-115*s
-    u1,_=trunk_frame(p1);u2,_=trunk_frame(p2)
+    u1,left=trunk_frame(p1);u2,_=trunk_frame(p2)
     spine=.24*u1[2];chest=spine+.26*u2[2]
     z=.01-min(-.09,spine-.09,chest-.10)
     P=[-.10+.10*s,0,z]
-    ax=feet_start*(1-s)-.35*s;az=.08+.37*s
-    return base_pose(pelvis=P,p1=p1,p2=p2,hp=50*s,
-      ankle_r=[ax,-.10,az],ankle_l=[ax,.10,az],knee_r=[0,0,1],knee_l=[0,0,1],foot_r=[1,0,0],foot_l=[1,0,0],
-      wrist_r=[ax,-.13,az+.07],wrist_l=[ax,.13,az+.07],elbow_r=[0,-1,1],elbow_l=[0,1,1],
-      hand_r=[1,0,0],hand_l=[1,0,0],palm_r=[0,0,-1],palm_l=[0,0,-1],grip_r=0,grip_l=0)
+    # The tuck turns with the trunk: knees stay at the chest, heels near the seat.
+    front=cross(left,u1)
+    hip=sub(P,mul(u1,.03))
+    seat_hip=.01+.09-.03
+    q=min(1,s*2.5);q=q*q*(3-2*q)
+    fwd=(feet_start+.10)*(1-q)+.35*q;up=(.08-seat_hip)*(1-q)-.09*q
+    ankle=add(hip,add(mul(front,fwd),mul(u1,up)))
+    ankle[2]=max(ankle[2],.08)
+    line=sub(hip,ankle);pole=unit(cross(left,line))
+    half=math.sqrt(sum(x*x for x in line))/2
+    knee=add(mul(add(hip,ankle),.5),mul(pole,math.sqrt(.435**2-half**2)))
+    wrist=add(mul(ankle,.70),mul(knee,.30))
+    fields={}
+    for side,sg in (('r',-1),('l',1)):
+        fields.update({'ankle_'+side:[ankle[0],sg*.10,ankle[2]],'knee_'+side:pole,'foot_'+side:front,
+                       'wrist_'+side:[wrist[0]+.04*front[0],sg*.15,wrist[2]+.04*front[2]],
+                       'elbow_'+side:unit([-front[0]*.3,sg,-front[2]*.3]),'hand_'+side:unit([front[0],-sg*.4,front[2]]),
+                       'palm_'+side:[0,-sg,0],'grip_'+side:.3})
+    return base_pose(pelvis=P,p1=p1,p2=p2,hp=50*s,**fields)
 
 
 EXERCISES = {

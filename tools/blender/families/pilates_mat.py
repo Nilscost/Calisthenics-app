@@ -2,9 +2,8 @@
 import math
 from poses import base_pose, sample, solve, trunk_frame
 
-MAT = [dict(kind='box', center=[0, 0, -0.025], size=[2.4, 1.5, .05])]
-# Keep the repaired mat surface clear of the floor to prevent coplanar shading flicker.
-REPAIR_MAT = [dict(kind='box', center=[0, 0, -0.020], size=[2.4, 1.5, .05])]
+# Keep the mat surface clear of the floor: a coplanar surface renders speckled and flashes black.
+MAT = REPAIR_MAT = [dict(kind='box', center=[0, 0, -0.020], size=[2.4, 1.5, .05])]
 
 def _key(P, p1, p2, feet, wrists=None, *, yaw=0, hp=0, knees=None, arms=None, hands=None, feetdir=None, roll=0,
          thoracic_twist=0, head_turn=None, head_side_tilt=None, head_retract=None, head_detail=None):
