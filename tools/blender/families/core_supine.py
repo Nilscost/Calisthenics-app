@@ -1,7 +1,7 @@
 """Supine, seated, rotational and side-supported core exercises."""
 import math
 
-from poses import base_pose
+from poses import base_pose, dense
 
 
 def _lie(pz=.11, p1=-90, p2=-90, hp=0, **fields):
@@ -36,124 +36,111 @@ def _legs(rel_l, rel_r=None, knee_l=(0,1,0), knee_r=(0,1,0), feet=(1,0,0)):
                 knee_l=list(knee_l),knee_r=list(knee_r),foot_l=list(feet),foot_r=list(feet))
 
 
+def _sagittal(thigh, bend):
+    # Angles from horizontal; construct the shin instead of allowing IK
+    # to shorten the leg or rotate a knee out to the side mid-repetition.
+    a, b = math.radians(thigh), math.radians(thigh-bend)
+    pole = (-math.sin((a+b)/2), 0, math.cos((a+b)/2))
+    ankle = (.44*math.cos(a)+.43*math.cos(b), 0, .44*math.sin(a)+.43*math.sin(b))
+    foot = (math.cos(b+.95), 0, math.sin(b+.95))
+    return _legs(ankle, knee_l=pole, knee_r=pole, feet=foot)
+
+
+def _controlled(pose, seconds=3.6, az=23):
+    phases = [(0, dict(q=0)), (.06, dict(q=0)), (.43, dict(q=1)),
+              (.55, dict(q=1)), (.98, dict(q=0))]
+    return dict(seconds=seconds, keys=dense(pose, phases, 96), cam_az=az, cam_el=15, props=[])
+
+
 def lying_knee_tuck():
-    arms=_floor_arms()
-    a=_lie(**arms,**_legs((.85,0,.04),knee_l=(0,1,0),knee_r=(0,1,0)))
-    b=_lie(.14,**arms,**_legs((.20,0,.43),knee_l=(0,1,0),knee_r=(0,1,0)))
-    return dict(seconds=3.4,keys=_rep(a,b),cam_az=32,cam_el=18,props=[])
+    def pose(q):
+        return _lie(**_floor_arms(), **_sagittal(3+117*q, 2+113*q))
+    return _controlled(pose)
 
 
 def lying_bent_knee_raise():
-    arms=_floor_arms()
-    # Fixed 90-degree knee bend: hip-to-ankle distance about .61 m.
-    low=_lie(**arms,**_legs((.60,0,.10),knee_l=(0,1,0),knee_r=(0,1,0)))
-    high=_lie(**arms,**_legs((.02,0,.61),knee_l=(0,1,0),knee_r=(0,1,0)))
-    return dict(seconds=3.6,keys=_rep(low,high),cam_az=32,cam_el=18,props=[])
+    return _controlled(lambda q: _lie(**_floor_arms(), **_sagittal(45+45*q, 90)))
 
 
 def seated_knee_raise():
-    arms=dict(wrist_l=[-.04,.24,.035],wrist_r=[-.04,-.24,.035],elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],
-              hand_l=[1,0,0],hand_r=[1,0,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    def pose(rel, pz=.12, p=-8):
-        return base_pose(pelvis=[0,0,pz],p1=p,p2=p,hp=0,**arms,
-                         **_legs(rel,knee_l=(0,1,0),knee_r=(0,1,0)))
-    a=pose((.868,0,.03)); b=pose((.16,0,.42),.12,-8)
-    return dict(seconds=3.4,keys=_rep(a,b),cam_az=32,cam_el=18,props=[])
+    def pose(q):
+        arms = _floor_arms()
+        arms.update(wrist_l=[-.13, .25, .035], wrist_r=[-.13, -.25, .035],
+                    elbow_l=[-1, .2, 0], elbow_r=[-1, -.2, 0])
+        return base_pose(pelvis=[0, 0, .12], p1=-15, p2=-12, hp=8,
+                         **arms, **_sagittal(5+87*q, 2+111*q))
+    return _controlled(pose, 3.4)
 
 
 def frog_raise():
-    arms=_floor_arms()
-    bent=_lie(**arms,**_legs((.61,0,.01),knee_l=(0,1,0),knee_r=(0,1,0)))
-    straight=_lie(**arms,**_legs((0,0,.868),knee_l=(0,1,0),knee_r=(0,1,0)))
-    return dict(seconds=3.8,keys=_rep(bent,straight),cam_az=32,cam_el=18,props=[])
+    return _controlled(lambda q: _lie(**_floor_arms(), **_sagittal(45+45*q, 90-89*q)))
 
 
 def reverse_crunch():
-    arms=_floor_arms()
-    a=_lie(**arms,**_legs((.02,0,.61),knee_l=(0,1,0),knee_r=(0,1,0)))
-    b=_lie(.19,-98,-98,**arms,**_legs((-.10,0,.60),knee_l=(0,1,0),knee_r=(0,1,0)))
-    return dict(seconds=3.4,keys=_rep(a,b),cam_az=32,cam_el=18,props=[])
+    def pose(q):
+        return _lie(.11+.085*q, -90-20*q, -90, 0,
+                    **_floor_arms(), **_sagittal(90+24*q, 90))
+    return _controlled(pose, 3.4)
 
 
-def _vup_pose(tuck=False, phase=0):
-    # Smooth supine-to-seated spinal roll; the torso and legs meet at the top.
-    p=-90+45*phase
-    pz=.11+.02*phase
-    if tuck:
-        ankles=(.32,0,.28) if phase else (.868,0,.02)
-        knees=(1,0,1) if phase else (1,0,0)
-        arms=(dict(wrist_l_rel=[.45,.12,-.05],wrist_r_rel=[.45,-.12,-.05],
-                   elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-               if phase else _overhead_arms())
-    else:
-        ankles=(.60,0,.56) if phase else (.85,0,.02)
-        knees=(0,1,0)
-        arms=(dict(wrist_l_rel=[.60,.12,.00],wrist_r_rel=[.60,-.12,.00],
-                   elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-               if phase else _overhead_arms())
-    return _lie(pz,p,p,0,**arms,**_legs(ankles,knee_l=knees,knee_r=knees))
+def _vup(style):
+    def pose(q):
+        pitch = -90+55*q
+        if style == 'tuck':
+            legs = _sagittal(2+96*q, 2+102*q)
+        else:
+            spread = .49*q if style == 'straddle' else 0.
+            radius = math.sqrt(.86995**2-spread**2)
+            a = math.radians(1+53*q)
+            x, z = radius*math.cos(a), radius*math.sin(a)
+            legs = _legs((x, spread, z), (x, -spread, z), (-1, 0, 1), (-1, 0, 1),
+                         feet=(math.cos(a+.5), 0, math.sin(a+.5)))
+        # Hands sweep above the face then down outside the tucked knees
+        # or between the straddled thighs, without folding at the elbows.
+        finish = {'tuck': -8, 'straight': 23, 'straddle': 3}[style]
+        angle = math.radians(186+(finish-186)*q)
+        y = .055+({'tuck': .04, 'straight': -.10, 'straddle': -.16}[style])*q
+        radius = math.sqrt(.5699**2-y*y)
+        x, z = radius*math.cos(angle), radius*math.sin(angle)
+        return _lie(.11+.02*q, pitch, pitch, 0, **legs,
+                    wrist_l_rel=[x, y, z], wrist_r_rel=[x, -y, z],
+                    elbow_l=[0, 1, 0], elbow_r=[0, -1, 0],
+                    hand_l=[x, 0, z], hand_r=[x, 0, z], grip_l=0, grip_r=0)
+    clip = _controlled(pose, 3.8)
+    if style == 'straddle':
+        clip.update(cam_az=50, cam_el=31)
+    return clip
 
 
-def _vup(tuck=False):
-    keys=[(0,_vup_pose(tuck,0)),(.12,_vup_pose(tuck,0))]
-    keys += _series(lambda s:_vup_pose(tuck,s),.12,.50,18)
-    keys += [(.62,_vup_pose(tuck,1))]
-    keys += _series(lambda s:_vup_pose(tuck,1-s),.62,.94,18)
-    keys += [(.98,_vup_pose(tuck,0))]
-    return dict(seconds=3.8,keys=keys,cam_az=32,cam_el=18,props=[])
+def v_up_tuck():
+    return _vup('tuck')
 
 
-def v_up_tuck(): return _vup(True)
 def v_up_straddle():
-    # Wide straight legs, with both hands reaching between the thighs at the top.
-    keys=[(0,_vup_pose(False,0)),(.12,_vup_pose(False,0))]
-    def top(s):
-        q=_vup_pose(False,s)
-        # Rotate each .8695 m leg vector smoothly from floorward to raised;
-        # maintain its length and grow the straddle continuously with the lift.
-        spread=.08+.04*s
-        xz=math.sqrt(.8695**2-spread**2)
-        angle=math.radians(40*s)
-        x,z=xz*math.cos(angle),xz*math.sin(angle)
-        q['ankle_l_rel']=[x,spread,z]; q['ankle_r_rel']=[x,-spread,z]
-        arm_angle=math.radians(168*(1-s)+4.1*s)
-        arm_x=.56*math.cos(arm_angle)
-        arm_y=.56*math.sin(arm_angle)
-        arm_z=-.075*(1-s)
-        q['wrist_l_rel']=[arm_x,arm_y,arm_z]
-        q['wrist_r_rel']=[arm_x,-arm_y,arm_z]
-        return q
-    keys[0]=(0,top(0)); keys[1]=(.12,top(0))
-    keys += _series(top,.12,.50,72)+[(.62,top(1))]
-    keys += _series(lambda s:top(1-s),.62,.94,72)+[(.98,top(0))]
-    return dict(seconds=3.8,keys=keys,cam_az=32,cam_el=18,props=[])
+    return _vup('straddle')
 
 
-def _floor_wiper(bent=True, side=0):
-    pz=.11
-    arms=dict(wrist_l=[-.48,.68,.035],wrist_r=[-.48,-.68,.035],
-              elbow_l=[-1,1,-.2],elbow_r=[-1,-1,-.2],hand_l=[1,0,0],hand_r=[1,0,0],
-              palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    if bent:
-        length=.61
-        angle=math.radians(side*50)
-    else:
-        length=.868
-        angle=math.radians(side*45)
-    dy=length*math.sin(angle); dz=length*math.cos(angle)
-    rel=(0,dy,dz)
-    if bent: knees=(0,1,0)
-    else: knees=(0,1,0)
-    return _lie(pz,**arms,**_legs(rel,knee_l=knees,knee_r=knees))
+def _floor_wiper(bent, side):
+    # The pelvis rolls under stationary shoulders. Keep shins parallel to X.
+    angle = math.radians(52 * side)
+    c, s = math.cos(angle), math.sin(angle)
+    h = .44 if bent else .869
+    k = _lie(.147, -97, -92, roll=52*side, thoracic_twist=-52*side,
+             wrist_l=[-.48,.74,.035], wrist_r=[-.48,-.74,.035],
+             elbow_l=[-1,0,0], elbow_r=[-1,0,0],
+             hand_l=[0,1,0], hand_r=[0,-1,0])
+    for name, sign in [('l',1), ('r',-1)]:
+        dy = -.036*sign
+        del k['ankle_'+name]
+        k['ankle_'+name+'_rel'] = [.43 if bent else 0, h*s+dy*c, h*c-dy*s]
+        k['knee_'+name] = [-1,s,c]
+        k['foot_'+name] = [1,0,0] if bent else [0,s,c]
+    return k
 
 
 def _wiper(bent):
-    keys=[(0,_floor_wiper(bent,0)),(.12,_floor_wiper(bent,0))]
-    keys+=_series(lambda s:_floor_wiper(bent,-s*1),.12,.35,12)
-    keys+=_series(lambda s:_floor_wiper(bent,-1+2*s),.35,.62,14)
-    keys+=_series(lambda s:_floor_wiper(bent,1-2*s),.62,.89,14)
-    keys += [(.98,_floor_wiper(bent,0))]
-    return dict(seconds=4.0,keys=keys,cam_az=32,cam_el=22,props=[])
+    keys = [(j/144, _floor_wiper(bent, math.sin(math.tau*j/144))) for j in range(144)]
+    return dict(seconds=6, keys=keys, cam_az=58, cam_el=24, props=[])
 
 
 def windshield_wiper_bent_knee(): return _wiper(True)
@@ -161,66 +148,65 @@ def windshield_wiper_floor(): return _wiper(False)
 
 
 def curl_up_mcgill():
-    arms=dict(wrist_l=[.05,.08,.035],wrist_r=[.05,-.08,.035],
-              elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[1,0,0],hand_r=[1,0,0],
-              palm_l=[0,0,1],palm_r=[0,0,1],grip_l=0,grip_r=0)
-    def pose(lift, left_bent=True):
-        bent=(.02,0,.61); straight=(.868,0,.02)
-        legs=(bent,straight) if left_bent else (straight,bent)
-        return _lie(.11,-90,-90+5*lift,0,**arms,
-                    **_legs(*legs,knee_l=(0,1,0),knee_r=(0,1,0)))
-    a=pose(0,True); b=pose(1,True); c=pose(0,False); d=pose(1,False)
-    return dict(seconds=4.0,keys=[(0,a),(.12,a),(.22,b),(.38,b),(.48,a),(.52,c),(.62,c),(.72,d),(.88,d),(.96,c),(.98,a)],cam_az=32,cam_el=18,props=[])
+    def pose(lift, switch):
+        return _lie(.11, -90, -90+6*lift, 0,
+                    wrist_l=[-.14,.145,.035], wrist_r=[-.14,-.145,.035],
+                    elbow_l=[0,1,0], elbow_r=[0,-1,0],
+                    hand_l=[1,-1,0], hand_r=[1,1,0],
+                    palm_l=[0,0,1], palm_r=[0,0,1],
+                    ankle_l=[.44+.458*switch,.09,.08], ankle_r=[.898-.458*switch,-.09,.08],
+                    knee_l=[0,0,1], knee_r=[0,0,1])
+    keys = [(t/16, pose(l,s)) for t,l,s in [(0,0,0),(.7,1,0),(6,1,0),(6.7,0,0),
+            (8,0,1),(8.7,1,1),(14,1,1),(14.7,0,1)]]
+    return dict(seconds=16, keys=keys, cam_az=18, cam_el=13, props=[])
+
+
+def _temples(k):
+    from poses import solve
+    j = solve(k,{})
+    for side, sign in [('l',1), ('r',-1)]:
+        axis = j['chest_left']
+        k['wrist_'+side] = [x+.125*sign*y-.045*z for x,y,z in zip(j['head'],axis,j['chest_up'])]
+        k['elbow_'+side] = [sign*x+.42*z for x,z in zip(axis,j['chest_up'])]
+        k['hand_'+side] = j['chest_up']
+        k['palm_'+side] = [-sign*x for x in axis]
+    return k
 
 
 def crunch():
-    arms=dict(wrist_l_rel=[-.20,.28,.00],wrist_r_rel=[-.20,-.28,.00],
-              elbow_l=[-1,1,0],elbow_r=[-1,-1,0],hand_l=[-1,0,0],hand_r=[-1,0,0],
-              palm_l=[0,0,1],palm_r=[0,0,1],grip_l=0,grip_r=0)
-    legs=_legs((.02,0,.61),knee_l=(0,1,0),knee_r=(0,1,0))
-    a=_lie(**arms,**legs); b=_lie(.13,-90,-68,**arms,**legs)
-    return dict(seconds=3.2,keys=_rep(a,b),cam_az=32,cam_el=18,props=[])
+    def pose(q):
+        return _temples(_lie(.11,-90,-90+29*q,4*q,
+                         ankle_l=[.46,.1,.08], ankle_r=[.46,-.1,.08],
+                         knee_l=[0,0,1], knee_r=[0,0,1]))
+    return _controlled(pose)
 
 
 def bicycle_crunch():
-    arms=dict(wrist_l_rel=[-.12,.20,.03],wrist_r_rel=[-.12,-.20,.03],
-              elbow_l=[-1,1,0],elbow_r=[-1,-1,0],hand_l=[-1,0,0],hand_r=[-1,0,0],
-              palm_l=[0,0,1],palm_r=[0,0,1],grip_l=0,grip_r=0)
-    def pose(right=True, center=False):
-        yaw=0 if center else (-22 if right else 22)
-        legs=(_legs((.13,0,.58),(.85,0,.02),knee_l=(0,1,0),knee_r=(0,1,0)) if right else
-              _legs((.85,0,.02),(.13,0,.58),knee_l=(0,1,0),knee_r=(0,1,0)))
-        return _lie(.12,-90,-76 if not center else -90,0,**arms,**legs,yaw=yaw)
-    keys=[(0,pose(True)),(.15,pose(True)),(.32,pose(True,True)),(.42,pose(False)),(.57,pose(False,True)),(.70,pose(True)),(.85,pose(True,True)),(.98,pose(True))]
-    return dict(seconds=4.0,keys=keys,cam_az=32,cam_el=20,props=[])
+    def pose(q):
+        k = _lie(.115,-90,-78+16*abs(q),4,thoracic_twist=26*q)
+        for side, sign in [('l',1), ('r',-1)]:
+            a = math.radians(90 + 24*max(0,sign*q) - 76*max(0,-sign*q))
+            b = a - math.radians(90 - 88*max(0,-sign*q))
+            del k['ankle_'+side]
+            k['ankle_'+side+'_rel'] = [.44*math.cos(a)+.43*math.cos(b),0,
+                                        .44*math.sin(a)+.43*math.sin(b)]
+            k['knee_'+side] = [-math.sin(b),0,math.cos(b)]
+        return _temples(k)
+    events = [(t,dict(q=q)) for t,q in [(0,0),(.05,0),(.23,-1),(.28,-1),(.46,0),
+                                         (.55,0),(.73,1),(.78,1),(.96,0)]]
+    return dict(seconds=5, keys=dense(pose,events,120), cam_az=41, cam_el=32, props=[])
 
 
-def _situp_pose(phase, rower=False):
-    p1=-90+70*phase
-    p2=-90+87*phase
-    pz=.11+.37*phase
-    arms=(_overhead_arms() if phase<.5 else
-          dict(wrist_l_rel=[.45,.12,-.05],wrist_r_rel=[.45,-.12,-.05],elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0))
-    if rower:
-        legs=_legs((.30,0,.30) if phase else (.62,0,.05),knee_l=(0,1,0),knee_r=(0,1,0))
-        if phase:
-            arms=dict(wrist_l_rel=[.50,.12,.00],wrist_r_rel=[.50,-.12,.00],elbow_l=[-1,.2,0],elbow_r=[-1,-.2,0],palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=0,grip_r=0)
-    else:
-        legs=_legs((.62,0,.02),knee_l=(0,1,0),knee_r=(0,1,0))
-    arms.update(hand_l=[-1,0,0],hand_r=[-1,0,0])
-    ankles={} if rower else dict(ankle_l=[.75,.10,.08],ankle_r=[.75,-.10,.08])
-    return base_pose(pelvis=[.13*phase,0,pz],p1=p1,p2=p2,hp=0,**arms,**legs,**ankles)
+def sit_up():
+    def pose(q):
+        return _lie(.11+.015*q,-90+82*q,-90+90*q+12*math.sin(math.pi*q),
+                    ankle_l=[.46,.10,.08], ankle_r=[.46,-.10,.08],
+                    knee_l=[0,0,1], knee_r=[0,0,1],
+                    wrist_l_rel=[.46,.06,-.055], wrist_r_rel=[.46,-.06,-.055],
+                    elbow_l=[0,1,1], elbow_r=[0,-1,1],hand_l=[1,0,0],hand_r=[1,0,0])
+    return _controlled(pose,4)
 
 
-def _situp(rower=False):
-    keys=[(0,_situp_pose(0,rower)),(.12,_situp_pose(0,rower))]
-    keys+=_series(lambda s:_situp_pose(s,rower),.12,.50,18)
-    keys += [(.62,_situp_pose(1,rower))]
-    keys += _series(lambda s:_situp_pose(1-s,rower),.62,.94,18)+[(.98,_situp_pose(0,rower))]
-    return dict(seconds=4.0,keys=keys,cam_az=32,cam_el=18,props=[])
-
-
-def sit_up(): return _situp(False)
 def rower_situp():
     # Deliberately keep the glutes low: this is a seated rower tuck, not a
     # sit-up with the pelvis lifted into the air. The knees tuck as the trunk
@@ -264,46 +250,91 @@ def _side_base(pz, bottom_ankle, top_ankle, chair=None):
     return k
 
 
+def _side_support(knees, angle, breath=0):
+    # The loaded elbow stays on the floor. The upper arm pivots slightly
+    # over it as the hip dips between two stationary supports.
+    a = math.radians(angle)
+    c, t = math.cos(a), math.sin(a)
+    if knees:
+        hx, hz = .44*c, .05+.44*t
+        elbow = hx+.50*c+.09*t
+        ankles = ([0, .43, .05], [-.18*t, .43, .05+.18*c])
+        pole = [-c, 0, -t]
+    else:
+        elbow = 1.30
+        # Intersect the lower-leg chain with the upper-arm circle.
+        lo, hi = .08, .52
+        for _ in range(30):
+            hz = (lo+hi)/2
+            hx = math.sqrt(.8699**2-(hz-.08)**2)
+            dx = hx+.50*c+.09*t-elbow
+            if hz+.50*t-.09*c > .045+math.sqrt(.30**2-dx**2):
+                hi = hz
+            else:
+                lo = hz
+        # Only the bottom foot bears on the floor; let the free leg
+        # follow the pelvis instead of buckling as the hip lowers.
+        ankles = ([0, 0, .08], [-.18*t, 0, .08+.18*c])
+        pole = [0, -1, 0]
+    return base_pose(pelvis=[hx+.03*c-.09*t, 0, hz+.03*t+.09*c],
+                     p1=90-angle, p2=90-angle, roll=-90, hp=breath,
+                     wrist_l=[elbow, -.27, .045], elbow_l=[elbow-hx-.50*c-.09*t, 0, .045-hz-.50*t+.09*c],
+                     hand_l=[0, -1, 0], palm_l=[0, 0, -1], grip_l=0,
+                     wrist_r_rel=[-.45, -.06, -.45*t-.04], elbow_r=[0, 0, 1],
+                     hand_r=[-1, 0, -t], grip_r=0,
+                     ankle_l=ankles[0], ankle_r=ankles[1], knee_l=pole, knee_r=pole,
+                     foot_l=[0, 1 if knees else -1, 0], foot_r=[0, 1 if knees else -1, 0])
+
+
 def side_plank_knee():
-    def pose(pz):
-        p=[0,0,pz]; up=[.94,0,.342]; left=[.342,0,-.94]
-        hip_l=[p[0]+.09*left[0]-.03*up[0],0,pz+.09*left[2]-.03*up[2]]
-        hip_r=[p[0]-.09*left[0]-.03*up[0],0,pz-.09*left[2]-.03*up[2]]
-        knee_l=[hip_l[0]-.44*up[0],hip_l[1],hip_l[2]-.44*up[2]]
-        knee_r=[hip_r[0]-.44*up[0],hip_r[1],hip_r[2]-.44*up[2]]
-        ank_l=[knee_l[0],knee_l[1]+.43,knee_l[2]]
-        ank_r=[knee_r[0],knee_r[1]+.43,knee_r[2]]
-        return base_pose(pelvis=p,p1=70,p2=70,roll=-90,hp=0,
-                         wrist_l=[.22,.24,.035],elbow_l=[-1,0,-.25],hand_l=[0,1,0],palm_l=[0,0,-1],grip_l=0,
-                         wrist_r_rel=[-.20,0,.40],elbow_r=[0,0,1],hand_r=[-1,0,0],palm_r=[0,0,1],grip_r=0,
-                         ankle_l=ank_l,ankle_r=ank_r,knee_l=[-.94,0,-.342],knee_r=[-.94,0,-.342],
-                         foot_l=[0,1,0],foot_r=[0,1,0])
-    a=pose(.2955); b=pose(.2905)
-    return dict(seconds=3.0,keys=[(0,a),(.12,a),(.48,b),(.62,b),(.90,a),(.98,a)],cam_az=32,cam_el=18,props=[])
+    angle = math.degrees(math.atan2(.09, .94)+math.asin(.295/math.hypot(.94, .09)))
+    a, b = (_side_support(True, angle, h) for h in (0, 2))
+    return dict(seconds=3., keys=_rep(a, b), cam_az=20, cam_el=13, props=[])
 
 
 def side_plank_hip_raise():
-    low=_side_base(.30,(-.75,.10,.08),(-.75,-.10,.08))
-    high=_side_base(.44,(-.75,.10,.08),(-.75,-.10,.08))
-    return dict(seconds=3.5,keys=_rep(low,high),cam_az=32,cam_el=18,props=[])
+    return _controlled(lambda q: _side_support(False, 35-30*q), 3.5, 20)
 
 
 def copenhagen_adduction():
-    chair=dict(kind="chair",x=-.90,seat=.45)
-    # Fixed top-ankle support; the lower ankle swings on a constant-radius arc
-    # from the floor to meet it, keeping the adducting leg straight in flight.
-    hip=[-.03,0,.36]
-    radius=.8695
-    def pose(s):
-        z=.08+.42*s
-        dy=.10
-        dx=math.sqrt(radius**2-(z-hip[2])**2-dy**2)
-        ankle_l=[hip[0]-dx,dy,z]
-        return _side_base(.45,ankle_l,(-.89,-.10,.50))
-    keys=[(0,pose(0)),(.12,pose(0))]
-    keys += _series(pose,.12,.50,72)+[(.62,pose(1))]
-    keys += _series(lambda s:pose(1-s),.62,.94,72)+[(.98,pose(0))]
-    return dict(seconds=3.8,keys=keys,cam_az=32,cam_el=18,props=[chair])
+    # The seat ends at x=.025. Keep both feet between its front posts;
+    # the free foot fits under the lip, not up against the underside.
+    chair = dict(kind="chair", x=-.195, seat=.45)
+    radius, elbow = .868, 1.365
+
+    def pose(q):
+        # Solve trunk inclination with both supports fixed: the upper hip
+        # travels on an ankle-centred circle and the shoulder pivots on the elbow.
+        hz = .29 + .318*q
+        hx = math.sqrt(radius**2 - (hz-.50)**2)
+        lo, hi = -.1, .8
+        for _ in range(32):
+            angle = (lo+hi)/2
+            c, s = math.cos(angle), math.sin(angle)
+            dx = hx + .50*c + .27*s - elbow
+            dz = hz + .50*s - .27*c - .04
+            if dx*dx + dz*dz > .30**2:
+                hi = angle
+            else:
+                lo = angle
+        z = .065 + .29*q
+        x = hx + .18*s - math.sqrt(radius**2 - (hz-.18*c-z)**2)
+        pitch = 90-math.degrees(angle)
+        return base_pose(pelvis=[hx+.03*c+.09*s, .10, hz+.03*s-.09*c],
+                         p1=pitch, p2=pitch, roll=-90,
+                         ankle_r=[0,.10,.50], ankle_l=[x,.10,z],
+                         knee_r=[0,-.65,-1], knee_l=[0,-.65,1],
+                         foot_l=[0,-1,0], foot_r=[0,-1,0],
+                         wrist_l=[elbow,-.17,.04], elbow_l=[-dx,0,-dz],
+                         hand_l=[0,-1,0], palm_l=[0,0,-1], grip_l=0,
+                         wrist_r_rel=[-.45*c,-.055,-.45*s-.04],
+                         elbow_r=[0,0,1], hand_r=[-c,0,-s], palm_r=[0,0,-1])
+
+    keys = [(0,pose(0)), (.07,pose(0))]
+    keys += _series(pose,.07,.44,72) + [(.54,pose(1))]
+    keys += _series(lambda q: pose(1-q),.54,.98,84)
+    return dict(seconds=4, keys=keys, cam_az=15, cam_el=12, props=[chair])
+
 
 
 EXERCISES={

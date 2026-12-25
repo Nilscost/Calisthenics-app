@@ -15,6 +15,7 @@ import subprocess
 import time
 
 import poses
+from clip_format import BYTE_CAP,SIZE
 from motion_quality import audit
 ROOT=Path(__file__).resolve().parents[2]
 JOINTS=('pelvis','spine','chest','neck','head')+tuple(n+'_'+s for n in ('hip','knee','ankle','toe','shoulder','elbow','wrist','hand') for s in ('l','r'))
@@ -45,10 +46,10 @@ def media(path):
     streams=info['streams'];video=[s for s in streams if s['codec_type']=='video'];flags=[]
     if len(video)!=1:return {'flags':[{'check':'invalid_video_stream_count','severity':'error'}]}
     v=video[0]
-    if (v.get('codec_name'),v.get('profile'),v.get('pix_fmt'),v.get('width'),v.get('height'),v.get('r_frame_rate'))!=('h264','Main','yuv420p',480,360,'24/1'):
+    if (v.get('codec_name'),v.get('profile'),v.get('pix_fmt'),v.get('width'),v.get('height'),v.get('r_frame_rate'))!=('h264','Main','yuv420p',*SIZE,'24/1'):
         flags.append({'check':'unexpected_video_format','severity':'error'})
     if any(s['codec_type']=='audio' for s in streams):flags.append({'check':'unexpected_audio','severity':'error'})
-    if path.stat().st_size>120*1024:flags.append({'check':'byte_cap_exceeded','severity':'error'})
+    if path.stat().st_size>BYTE_CAP:flags.append({'check':'byte_cap_exceeded','severity':'error'})
     cap=cv2.VideoCapture(str(path));decoded=0;previous=None;first=None;max_step=0.;step_frame=0
     while True:
         ok,fr=cap.read()

@@ -1,6 +1,6 @@
 """Hanging leg raises and anchored dragon-flag progressions."""
 import math
-from poses import base_pose, pt, solve, trunk_frame
+from poses import base_pose, dense, pt, solve, trunk_frame
 
 BAR_Z = 2.30
 WRIST_Z = BAR_Z - 0.065
@@ -55,46 +55,110 @@ def _support_pose(pz=1.08, ankles=None, hands=None):
 
 
 def knee_raise_supported():
-    # Keep the shoulders low enough to reach the parallel bars while the pelvis
-    # curls the knees up; the hands remain fixed on the bars throughout.
-    down=_support_pose(1.09,([.02,.10,.25],[.02,-.10,.25]))
-    up=_support_pose(1.09,([.14,.12,.77],[.14,-.12,.77]))
-    return dict(seconds=3.8,keys=[(0,down),(.15,down),(.46,up),(.58,up),(.88,down),(.98,down)],
-                cam_az=35,cam_el=15,props=_dip_bars())
+    # Fix the shoulders above the rails and curl the pelvis beneath them.
+    def pose(q):
+        a, b = math.radians(20*q), math.radians(-6*q)
+        px = -.24*math.sin(a)-.23*math.sin(b)
+        pz = 1.622-.24*math.cos(a)-.23*math.cos(b)
+        thigh, shin = math.radians(119*q), math.radians(-14*q)
+        x = px-.03*math.sin(a)+.44*math.sin(thigh)+.43*math.sin(shin)
+        z = pz-.03*math.cos(a)-.44*math.cos(thigh)-.43*math.cos(shin)
+        return base_pose(pelvis=[px, 0, pz], p1=20*q, p2=-6*q, hp=4,
+                         **_hands(z=1.057, hand=(0, 0, -1), palms=(0, 1, 0),
+                                  elbows=((-1, .25, 0), (-1, -.25, 0))),
+                         **_legs(([x, .09, z], [x, -.09, z]), feet=((.6, 0, -1),)*2))
+    bars = _dip_bars()
+    for y in (-.25, .25):
+        for x in (-.49, .47):
+            bars.append(dict(kind='rod', a=[x, y, 0], b=[x, y, 1], r=.022))
+    phases = [(0, dict(q=0)), (.08, dict(q=0)), (.43, dict(q=1)),
+              (.55, dict(q=1)), (.97, dict(q=0))]
+    return dict(seconds=3.8, keys=dense(pose, phases, 96), cam_az=22, cam_el=10, props=bars)
+
+
+def _hanging_arc(tuck):
+    # Work down from the fixed grip, keeping arm length constant even as
+    # the rib cage leans back slightly to counterbalance the rising knees.
+    def pose(q):
+        a, b = math.radians(14*q), math.radians(9*q)
+        sx = -.045-.11*q
+        sz = WRIST_Z-math.sqrt(.5699**2-.06**2-(.11*q)**2)
+        px = sx-.24*math.sin(a)-.23*math.sin(b)
+        pz = sz-.24*math.cos(a)-.23*math.cos(b)
+        thigh = math.radians((121 if tuck else 108)*q)
+        shin = thigh-math.radians((126 if tuck else 17)*q+1)
+        x = px-.03*math.sin(a)+.44*math.sin(thigh)+.43*math.sin(shin)
+        z = pz-.03*math.cos(a)-.44*math.cos(thigh)-.43*math.cos(shin)
+        pole = (math.cos((thigh+shin)/2), 0, math.sin((thigh+shin)/2))
+        foot = (math.sin(shin+.45), 0, -math.cos(shin+.45))
+        return _hang_pose(pz, px, 14*q, 9*q, ([x, .09, z], [x, -.09, z]),
+                          (pole, pole), (foot, foot))
+    phases = [(0, dict(q=0)), (.07, dict(q=0)), (.44, dict(q=1)),
+              (.55, dict(q=1)), (.98, dict(q=0))]
+    return dict(seconds=4., keys=dense(pose, phases, 96), cam_az=22, cam_el=9, props=[_bar()])
 
 
 def hanging_knee_raise():
-    down=_hang_pose()
-    up=_hang_pose(1.30,-.04,-14,-19,([.17,.13,.91],[.17,-.13,.91]),
-                  ((1,0,-1),(1,0,-1)))
-    return dict(seconds=3.8,keys=[(0,down),(.15,down),(.46,up),(.58,up),(.88,down),(.98,down)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    return _hanging_arc(True)
 
 
 def hanging_knee_raise_twisting():
-    hang=_hang_pose()
-    right=_hang_pose(1.30,-.05,-15,-20,([.15,-.22,.93],[.15,-.08,.93]),
-                     ((1,0,-1),(1,0,-1)),yaw=-12)
-    left=_hang_pose(1.30,-.05,-15,-20,([.15,.08,.93],[.15,.22,.93]),
-                    ((1,0,-1),(1,0,-1)),yaw=12)
-    return dict(seconds=4.4,keys=[(0,hang),(.12,hang),(.30,right),(.43,left),(.56,right),(.70,left),(.86,hang),(.98,hang)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    def raise_to(q, side):
+        y = side*.22*q
+        legs = ([.02+.16*q, .09+y, .31+.70*q], [.02+.16*q, -.09+y, .31+.70*q])
+        pole = (1, side*.65*q, .6*q)
+        return _hang_pose(1.205+.05*q, -.04, -3-11*q, -6-5*q, legs, (pole, pole),
+                          feet=((.38, 0, -1),)*2, yaw=side*16*q)
+    keys = []
+    for i in range(144):
+        t = i/144
+        keys.append((t, raise_to(math.sin(2*math.pi*t)**2, -1 if t < .5 else 1)))
+    return dict(seconds=6., keys=keys, cam_az=66, cam_el=11, props=[_bar()])
 
 
 def hanging_leg_raise_bent():
-    hang=_hang_pose()
-    top=_hang_pose(1.32,-.10,-12,-16,([.70,.10,1.16],[.70,-.10,1.16]),
-                   ((1,0,-.2),(1,0,-.2)),feet=((1,0,0),(1,0,0)))
-    return dict(seconds=4.0,keys=[(0,hang),(.15,hang),(.48,top),(.60,top),(.90,hang),(.98,hang)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    return _hanging_arc(False)
+
+
+def _straight_hang(lift, sweep=0, curl=0):
+    # Pivot both legs about their actual hips. The tangent stays perpendicular
+    # to the leg through horizontal, even when the feet travel sideways.
+    angle, side = math.radians(lift), math.radians(sweep)
+    forward = (math.cos(side), math.sin(side))
+    leg = [math.sin(angle)*v for v in forward] + [-math.cos(angle)]
+    pole = [math.cos(angle)*v for v in forward] + [math.sin(angle)]
+    foot = [v + .25*n for v, n in zip(leg, pole)]
+
+    # Set the shoulders back under load. The pelvis follows the sweep while
+    # the chest turns the other way; solve each scapula height from the grip.
+    setback = .12*math.sin(angle)
+    sx = -.045 - setback
+    sz = WRIST_Z - math.sqrt(.5699**2 - .06**2 - setback**2)
+    up, left = trunk_frame(curl, roll=.5*sweep)
+    _, chest_left = trunk_frame(0, roll=-.3*sweep)
+    pelvis = [sx - .24*up[0], 0, sz + .012 - .23 - .24*up[2]]
+    pose = base_pose(pelvis=pelvis, p1=curl, p2=0, roll=.5*sweep,
+                     thoracic_twist=-.8*sweep, **_hands())
+    for s, sign in (('l', 1), ('r', -1)):
+        dx = setback - sign*.18*chest_left[0]
+        dy = .24 - .18*chest_left[1]
+        height = WRIST_Z - math.sqrt(.5699**2 - dx**2 - dy**2)
+        pose['shoulder_offset_'+s] = [0, 0, height - sz - .012]
+        pose['ankle_'+s] = [pelvis[i] - .03*up[i] + sign*.09*left[i] + .8699*leg[i]
+                            for i in range(3)]
+        pose['knee_'+s] = pole
+        pose['foot_'+s] = foot
+    return pose
 
 
 def hanging_leg_raise():
-    hang=_hang_pose()
-    top=_hang_pose(1.32,-.22,-8,-12,([.58,.10,1.18],[.58,-.10,1.18]),
-                   ((1,0,0),(1,0,0)),feet=((1,0,0),(1,0,0)))
-    return dict(seconds=4.0,keys=[(0,hang),(.15,hang),(.48,top),(.62,top),(.90,hang),(.98,hang)],
-                cam_az=35,cam_el=14,props=[_bar()])
+    def pose(q):
+        return _straight_hang(105*q, curl=-10*q**3)
+
+    # Two seconds up, half a second still, then a three-second negative.
+    phases = [(0, dict(q=0)), (.25/6, dict(q=0)), (2.25/6, dict(q=1)),
+              (2.75/6, dict(q=1)), (5.75/6, dict(q=0))]
+    return dict(seconds=6, keys=dense(pose, phases, 144), cam_az=18, cam_el=5, props=[_bar()])
 
 
 def toes_to_bar():
@@ -158,50 +222,15 @@ def heel_hook():
                 cam_az=35,cam_el=14,props=[_bar()])
 
 
-def _wiper_pose(elevation, side_angle):
-    """Straight-leg pose on a .869 m sphere around a steady, bar-supported hip."""
-    pz, px, reach = 1.21, -.04, .869
-    e, b = math.radians(elevation), math.radians(side_angle)
-    dx = reach * math.cos(e) * math.cos(b)
-    dy = reach * math.cos(e) * math.sin(b)
-    dz = reach * math.sin(e)
-    hipx, hipz = px + .004, pz - .03 * math.cos(math.radians(8))
-    ankles=([hipx+dx,.09+dy,hipz+dz],[hipx+dx,-.09+dy,hipz+dz])
-    return _hang_pose(pz,px,-8,-12,ankles,((1,0,0),(1,0,0)),
-                      feet=((0,0,1),(0,0,1)))
-
-
-def _wiper_keys(full):
-    # Densely sample the elevation and lateral sweep so linear key interpolation
-    # does not shorten the working legs at the middle of the arc.
-    top_elevation = 71 if full else 0
-    side_limit = 43 if full else 23
-    keys=[(0,_wiper_pose(-90,0)),(.12,_wiper_pose(-90,0))]
-
-    def path(t0,t1,e0,b0,e1,b1):
-        span=max(abs(e1-e0),abs(b1-b0))
-        steps=max(1,int(math.ceil(span/3.0)))
-        for i in range(1,steps+1):
-            q=i/steps
-            e=e0+(e1-e0)*q
-            b=b0+(b1-b0)*q
-            if full and abs(b)>0:
-                e=71-17*abs(b)/side_limit
-            t=t0+(t1-t0)*q
-            keys.append((t,_wiper_pose(e,b)))
-
-    path(.12,.30,-90,0,top_elevation,0)
-    keys.append((.30,_wiper_pose(top_elevation,0)))
-    path(.30,.43,top_elevation,0,top_elevation,-side_limit)
-    path(.43,.56,top_elevation,-side_limit,top_elevation,0)
-    path(.56,.69,top_elevation,0,top_elevation,side_limit)
-    path(.69,.82,top_elevation,side_limit,top_elevation,0)
-    path(.82,.98,top_elevation,0,-90,0)
-    return dict(seconds=5.0 if full else 4.8,keys=keys,cam_az=35,cam_el=16,props=[_bar()])
-
-
 def hanging_windshield_wiper_half():
-    return _wiper_keys(False)
+    # One continuous crossing between the two extremes; settle at the L
+    # before starting the sweep and again before lowering.
+    phases = [(t/8.5, dict(lift=lift, sweep=sweep)) for t, lift, sweep in (
+        (0, 0, 0), (.25, 0, 0), (2, 90, 0), (2.25, 90, 0),
+        (3.25, 90, -34), (5.25, 90, 34), (6.25, 90, 0),
+        (6.5, 90, 0), (8.25, 0, 0))]
+    return dict(seconds=8.5, keys=dense(_straight_hang, phases, 204),
+                cam_az=69, cam_el=19, props=[_bar()])
 
 
 def _wiper_full_pose(elevation, side_angle):
@@ -373,30 +402,51 @@ def _flag_keys(lengths=(.866,.866), bottom_angle=260, seconds=4.0, negative=Fals
     return dict(seconds=seconds,keys=keys,cam_az=35,cam_el=15,props=[_bench()])
 
 
+def _flag_support():
+    # A fixed head-end handle, with uprights outside the elbow path.
+    return [_bench(), dict(kind='rod', a=[-.92, -.39, .52], b=[-.92, .39, .52], r=.018)] + [
+        dict(kind='rod', a=[-.92, y, .02], b=[-.92, y, .52], r=.035) for y in (-.39, .39)]
+
+
+def _supported_flag(lengths, bottom=258, seconds=4.6):
+    def pose(angle):
+        p = _dragon_pose(angle, lengths)
+        a = math.radians(angle)
+        for side in 'lr':
+            p['knee_'+side] = [math.cos(a), 0, -math.sin(a)]
+        lift = _negative_bench_lift(p)
+        for name in ('pelvis', 'ankle_l', 'ankle_r'):
+            p[name][2] += lift
+        return p
+    keys = dense(pose, [(0, dict(angle=180)), (.06, dict(angle=180)),
+                        (.52, dict(angle=bottom)), (.58, dict(angle=bottom))], 108)
+    return dict(seconds=seconds, keys=keys, cam_az=24, cam_el=12, props=_flag_support())
+
+
 def dragon_flag_candlestick():
-    a=_dragon_pose(180,(.869,.869),.55)
-    b=_dragon_pose(179,(.869,.869),.55)
-    return dict(seconds=3.0,keys=[(0,a),(.45,b),(.92,a)],cam_az=35,cam_el=15,props=[_bench()])
+    return _supported_flag((.869, .869), 182, 3.)
 
 
 def dragon_flag_tuck():
-    return _flag_keys((.43,.43),bottom_angle=258,seconds=4.6)
+    return _supported_flag((.43, .43))
 
 
 def dragon_flag_adv_tuck():
-    return _flag_keys((.615,.615),bottom_angle=258,seconds=4.6)
+    return _supported_flag((.615, .615))
 
 
 def dragon_flag_one_leg():
-    return _flag_keys((.866,.43),bottom_angle=260,seconds=4.6)
+    return _supported_flag((.43, .869), 260)
 
 
 def dragon_flag_negative():
-    return _flag_keys((.869,.869),bottom_angle=260,seconds=7.0,negative=True)
+    spec = _flag_keys((.869,.869), bottom_angle=260, seconds=8.333, negative=True)
+    spec['props'] = _flag_support()
+    return spec
 
 
 def dragon_flag():
-    return _flag_keys((.869,.869),bottom_angle=260,seconds=5.0)
+    return _supported_flag((.869, .869), 260, 5.)
 
 
 EXERCISES={

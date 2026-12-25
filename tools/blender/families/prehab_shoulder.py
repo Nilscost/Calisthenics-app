@@ -65,10 +65,15 @@ def _prone(arm_shape, lift=0.0):
         side['wrist_'+label+'_rel'] = wrist
         side['elbow_'+label] = _pole_for([0, 0, 0], elbow, wrist)
         side['hand_'+label] = [fore_xy[0],fore_xy[1],fw_z]
+        # Right thumb = fingers cross palm; mirror on the left.
+        if arm_shape in ('I','T','Y'):
+            side['palm_'+label] = [b, -sign*a, 0]
+        else:
+            side['palm_'+label] = [0,sign,0]
     return base_pose(pelvis=pelvis, p1=90, p2=90, hp=-8,
         ankle_l=[-.8994,.09,.11], ankle_r=[-.8994,-.09,.11],
         knee_l=[0,0,1], knee_r=[0,0,1], foot_l=[-1,0,0], foot_r=[-1,0,0],
-        palm_l=[0,1,0], palm_r=[0,-1,0], grip_l=0, grip_r=0, **side)
+        grip_l=0, grip_r=0, **side)
 
 
 def _prone_raise(shape):
@@ -132,12 +137,14 @@ def _fix_shoulder_roots(k, targets):
 def _knee_plank(q, full=False):
     """Small rigid trunk pivot with fixed arm roots and hand/knee/toe contacts."""
     if full:
-        ang=22.5;ax=-1.248
-        p=[ax+.898*math.cos(math.radians(ang)),0,.08+.898*math.sin(math.radians(ang))]
+        ang=math.degrees(math.asin((.603-.225)/1.369))
+        ax=-1.25
+        p=[ax+.899*math.cos(math.radians(ang)),0,.225+.899*math.sin(math.radians(ang))]
         pitch=90-ang
-        ankles=([-1.25,.10,.08],[-1.25,-.10,.08])
-        feet=([-1,0,0],[-1,0,0])
+        ankles=([ax,.09,.225],[ax,-.09,.225])
+        feet=([0,0,-1],[0,0,-1])
         poles=([0,0,-1],[0,0,-1])
+
     else:
         # Hip, trunk and thigh form one line from the planted knees.
         lo,hi=30.,40.
@@ -169,7 +176,7 @@ def _knee_plank(q, full=False):
     def pose():
         delta=(1.3 if full else 1.8)*q
         if full:
-            toe=[-1.45,0,.08]
+            toe=[ax,0,.025]
             pelvis=_rotate_y(p,toe,delta)
             ankle_targets=tuple(_rotate_y(a,toe,delta) for a in ankles)
             foot_dirs=tuple(rot(f,[0,1,0],delta) for f in feet)
@@ -204,7 +211,7 @@ def scapular_pushup_knee():
 
 def scapular_pushup():
     return dict(seconds=3.5,keys=_wave(lambda q:_knee_plank(q,True)),cam_az=30,cam_el=20,props=[],
-                camera_focus=['head','chest','shoulder_l','shoulder_r','elbow_l','elbow_r','wrist_l','wrist_r'],camera_padding=.12)
+                camera_focus=['head','chest','toe_l','toe_r','wrist_l','wrist_r'],camera_padding=.12)
 
 
 def support_scapular_shrug():
@@ -212,11 +219,11 @@ def support_scapular_shrug():
         # Scapulae elevate relative to the torso. The torso sinks by the same
         # small amount, keeping the straight-arm bar support at a fixed length.
         rise = 0.05 * q
-        return base_pose(pelvis=[0,0,1.244-rise],p1=0,p2=0,hp=0,
+        return base_pose(pelvis=[0,0,1.293-rise],p1=0,p2=0,hp=0,
           shoulder_offset_l=[0,0,rise],shoulder_offset_r=[0,0,rise],
-          wrist_l=[0,0.25,1.15],wrist_r=[0,-0.25,1.15],
-          elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[1,0,0],hand_r=[1,0,0],
-          palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=.8,grip_r=.8,
+          wrist_l=[0,0.22,1.195],wrist_r=[0,-0.22,1.195],
+          elbow_l=[-1,0,0],elbow_r=[-1,0,0],hand_l=[0,1,0],hand_r=[0,-1,0],
+          palm_l=[0,0,-1],palm_r=[0,0,-1],grip_l=.9,grip_r=.9,
           ankle_l_rel=[0,0.10,-0.86],ankle_r_rel=[0,-0.10,-0.86],
           knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[0,0,-1],foot_r=[0,0,-1])
     bars=[dict(kind="rod",a=[-0.8,0.25,1.15],b=[0.8,0.25,1.15],r=.025),
@@ -244,7 +251,8 @@ def _wall_slide(q):
 
 def wall_slide():
     wall=dict(kind="box",center=[-0.13,0,1.2],size=[0.06,1.2,2.4])
-    return dict(seconds=4.0,keys=_wave(_wall_slide),cam_az=20,cam_el=12,props=[wall])
+    return dict(seconds=4.0,keys=_wave(_wall_slide),cam_az=73,cam_el=6,props=[wall],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def _floor_angel(q):
@@ -304,15 +312,16 @@ def _standing(side_y=0):
 
 def external_rotation_band():
     def pose(q):
-        a=math.radians(80*q)
+        a=math.radians(-12+66*q)
         p=_standing()
         sh=_shoulder([0,0,0.955],side="r")
         e=[sh[0],sh[1],sh[2]-0.30]
         w=[e[0]+0.27*math.cos(a),e[1]-0.27*math.sin(a),e[2]]
         p.update(wrist_r=w,elbow_r=[0,0,-1],hand_r=[math.cos(a),-math.sin(a),0],palm_r=[0,0,-1],grip_r=.55)
         return p
-    band=dict(kind="rod",a=[0,.85,1.125],b=pt("wrist_r"),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=30,cam_el=15,props=[band])
+    band=dict(kind="rod",a=[.34,.85,1.125],b=pt("wrist_r",(.04,-.025,0)),r=.008)
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=58,cam_el=32,props=[band],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def external_rotation_band_90():
@@ -325,24 +334,26 @@ def external_rotation_band_90():
         p.update(wrist_r=w,elbow_r=[0,-1,0],hand_r=[math.cos(a),0,math.sin(a)],palm_r=[-math.sin(a),0,math.cos(a)],grip_r=.55)
         return p
     band=dict(kind="rod",a=[0.72,-0.48,1.425],b=pt("wrist_r"),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=30,cam_el=15,props=[band])
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=52,cam_el=22,props=[band],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def band_pull_apart():
     def pose(q):
         # Straight wrists follow a shoulder-radius arc from in front to wide;
         # the band crosses the chest at the open end of the rep.
-        a=math.radians(7+68*q)
+        a=math.radians(80*q)
         x=0.568*math.cos(a)
         span=0.568*math.sin(a)
         return base_pose(pelvis=[0,0,0.955],p1=0,p2=0,hp=0,
           ankle_l=[0,0.10,0.08],ankle_r=[0,-0.10,0.08],
           knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
           wrist_l_rel=[x,span,0.0],wrist_r_rel=[x,-span,0.0],
-          elbow_l=[0,1,0],elbow_r=[0,-1,0],hand_l=[math.cos(a),math.sin(a),0],hand_r=[math.cos(a),-math.sin(a),0],
-          palm_l=[0,0,1],palm_r=[0,0,1],grip_l=.3,grip_r=.3)
+          elbow_l=[0,0,-1],elbow_r=[0,0,-1],hand_l=[math.cos(a),math.sin(a),0],hand_r=[math.cos(a),-math.sin(a),0],
+          palm_l=[0,0,1],palm_r=[0,0,1],grip_l=.8,grip_r=.8)
     band=dict(kind="rod",a=pt("wrist_l"),b=pt("wrist_r"),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=30,cam_el=15,props=[band])
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=54,cam_el=26,props=[band],
+                camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
 def face_pull():

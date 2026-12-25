@@ -409,15 +409,59 @@ def load_families():
                 EXERCISES[k] = v
 
 
+# Fast drills whose key poses made a hand (or foot) cover half a metre between two frames.
+SWING_LIMIT = 0.27  # metres per frame relative to the shoulder/hip, about 6.5 m/s: a quick but human arm swing
+EASED_SWINGS = {ex: ("wrist",) for ex in (
+    "cone-hops-front", "cone-hops-lateral", "jump-lateral", "jump-broad", "jump-broad-consecutive", "box-jump",
+    "box-jump-rebound", "jump-block", "jump-vertical", "jump-squat", "jump-tuck", "jump-tuck-slap", "jump-tuck-catch",
+    "hop-single-leg-stick", "zigzag-hop", "bounding-single-leg", "box-push-off-single", "box-push-off-alternating")}
+EASED_SWINGS["side-to-side-knee-lifts"] = ("wrist", "ankle")
+
+
+def ease_swings(poses_, limbs):
+    """Spread over-fast swings across the neighbouring frames; frames away from a fast swing stay untouched."""
+    n = len(poses_)
+    near = ((-2, .1), (-1, .25), (0, .3), (1, .25), (2, .1))
+    for limb in limbs:
+        root, extra = (("shoulder_", ("elbow_", "hand_", "palm_")) if limb == "wrist" else ("hip_", ("knee_", "foot_")))
+        for side in "lr":
+            J = [solve(k, {}) for k in poses_]
+            rel = [sub(j[limb + "_" + side], j[root + side]) for j in J]
+            also = {name: [unit(k[name + side]) for k in poses_] for name in extra}
+            for _ in range(40):
+                fast = {(i + d) % n for i in range(n) if norm(sub(rel[(i + 1) % n], rel[i])) > SWING_LIMIT
+                        for d in range(-3, 5)}
+                if not fast:
+                    break
+
+                def mean(track, i):
+                    return [sum(w * track[(i + d) % n][c] for d, w in near) for c in range(3)]
+                size = [norm(v) for v in rel]
+                turn = [unit(v) for v in rel]
+                rel = [mul(unit(mean(turn, i)), sum(w * size[(i + d) % n] for d, w in near)) if i in fast else rel[i]
+                       for i in range(n)]
+                for name, track in also.items():
+                    also[name] = [unit(mean(track, i)) if i in fast else track[i] for i in range(n)]
+            for i, k in enumerate(poses_):
+                k.pop(limb + "_" + side + "_rel", None)
+                k[limb + "_" + side] = add(J[i][root + side], rel[i])
+                for name, track in also.items():
+                    k[name + side] = track[i]
+    return poses_
+
+
 def build(ex_id):
     spec = EXERCISES[ex_id]()
     if ex_id in ("chinup-full", "pullup-full"):
         spec["keys"] = [(t, {**key, "head_detail": 1}) for t, key in spec["keys"]]
     n = int(round(spec["seconds"] * FPS))
     frames, report = [], {}
-    for f in range(n):
-        sampler = {"continuous": sample_continuous, "paced-pullup": sample_paced_pullup}.get(spec.get("interpolation"), sample)
-        J = solve(sampler(spec["keys"], f / n), report)
+    sampler = {"continuous": sample_continuous, "paced-pullup": sample_paced_pullup}.get(spec.get("interpolation"), sample)
+    sampled = [sampler(spec["keys"], f / n) for f in range(n)]
+    if ex_id in EASED_SWINGS:
+        sampled = ease_swings([dict(k) for k in sampled], EASED_SWINGS[ex_id])
+    for k in sampled:
+        J = solve(k, report)
         frames.append({k: [round(x, 5) for x in v] for k, v in J.items()})
     msgs = [f"{k}: target up to {v:.3f} m out of reach" for k, v in sorted(report.items())]
     data = dict(id=ex_id, fps=FPS, frames=frames, props=spec.get("props", []),

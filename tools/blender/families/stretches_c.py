@@ -10,26 +10,23 @@ def _standing(**kw):
 
 
 def overhead_arm_pull():
-    # Right elbow is high overhead; compute the left hand target from the solved right upper arm.
-    def k(p1, p2, yaw, grip_z):
-        pose = _standing(p1=p1, p2=p2, yaw=yaw,
-            wrist_r=[-.38,-.18,1.39], elbow_r=[0,0,1], hand_r=[0,0,-1],
-            wrist_l=[-.08,-.20,grip_z], elbow_l=[0,0,1], hand_l=[0,-1,0])
-        joints = solve(pose, {})
-        shoulder, elbow = joints["shoulder_r"], joints["elbow_r"]
-        upper = [shoulder[i] - elbow[i] for i in range(3)]
-        length = sum(v*v for v in upper) ** 0.5
-        contact = [elbow[i] + .04 * upper[i] / length for i in range(3)]
-        # Hand center lands exactly on the upper arm contact point.
-        pose["wrist_l"] = [contact[i] - .085 * pose["hand_l"][i] for i in range(3)]
-        return pose
-    return dict(seconds=4, keys=rep(k(0,0,0,1.69),k(4,10,-8,1.68)), cam_az=-35, cam_el=16, props=[])
+    def key(lean):
+        # Pitch in the lateral plane, counter-rotate the frame to face forward.
+        k=_standing(yaw=90,roll=-90,p1=lean*.4,p2=lean,
+            wrist_r_rel=[-.225,.075,.08],elbow_r=[-.25,0,1],hand_r=[0,.4,-1],
+            palm_r=[1,0,0],elbow_l=[-1,1,1],hand_l=[.38,-1,0],palm_l=[0,0,-1],grip_l=.35)
+        j=solve(k,{})
+        e=j['elbow_r']
+        k['wrist_l']=[e[0]-.034,e[1]+.082,e[2]+.038]
+        return k
+    return dict(seconds=4,keys=rep(key(0),key(14)),cam_az=-74,cam_el=8,props=[],
+                camera_focus=['pelvis','head','elbow_r','elbow_l','wrist_l','wrist_r'])
 
 
 def downward_dog():
     from families.neck_knee_warmup import _hip_raise_supported
-    k=_hip_raise_supported(48)
-    return dict(seconds=3,keys=rep(k,k),cam_az=30,cam_el=20,props=[])
+    k=_hip_raise_supported(46)
+    return dict(seconds=4,keys=rep(k,_hip_raise_supported(45.8)),cam_az=20,cam_el=20,props=[])
 
 
 def groin():
@@ -37,17 +34,19 @@ def groin():
     def k(py,pz,left_y):
         return base_pose(pelvis=[0,py,pz],p1=0,p2=0,hp=0,
           ankle_r=[0,-.50,.08],ankle_l=[0,left_y,.08], foot_r=[1,0,0],foot_l=[1,0,0],
-          knee_r=[0,0,1],knee_l=[1,0,0], wrist_r_rel=[.18,-.18,-.40],wrist_l_rel=[.18,.18,-.40],
+          knee_r=[1,0,0],knee_l=[1,0,0], wrist_r_rel=[.18,-.18,-.40],wrist_l_rel=[.18,.18,-.40],
           elbow_r=[0,0,-1],elbow_l=[0,0,-1])
-    return dict(seconds=3,keys=rep(k(-.15,.55,.69),k(-.15,.55,.69)),cam_az=35,cam_el=12,props=[])
+    return dict(seconds=3,keys=rep(k(-.375,.665,.38),k(-.38,.66,.38)),cam_az=68,cam_el=12,props=[])
 
 
 def shoulder_er():
-    frame=dict(kind="box",center=[0,-.545,1.2],size=[1.6,.05,2.4])
-    def k(yaw):
-        return _standing(yaw=yaw,pelvis=[0,0,.975],wrist_r=[0,-.50,1.715],elbow_r=[0,-1,0],hand_r=[0,0,1],palm_r=[0,-1,0],
-                         wrist_l_rel=[.15,.1,-.35],elbow_l=[1,0,-1])
-    return dict(seconds=3,keys=rep(k(0),k(8)),cam_az=65,cam_el=12,props=[frame])
+    frame=dict(kind="box",center=[.34,-.405,1.02],size=[.22,.06,2.04])
+    def key(turn):
+        return _standing(thoracic_twist=turn,wrist_r=[.26,-.35,1.15],
+            elbow_r=[0,0,-1],hand_r=[.8,0,.6],palm_r=[0,-1,0],
+            wrist_l_rel=[.11,.04,-.54],elbow_l=[-1,1,0],hand_l=[0,0,-1])
+    return dict(seconds=4,keys=rep(key(0),key(21)),cam_az=109,cam_el=19,props=[frame],
+                camera_focus=['head','pelvis','wrist_r','elbow_r','shoulder_l','hand_r'])
 
 
 def wrist_prayer():
@@ -63,19 +62,21 @@ def wrist_reverse_prayer():
         y=-.018
         return _standing(wrist_r=[.19,y,z],wrist_l=[.19,-y,z],hand_r=[0,0,-1],hand_l=[0,0,-1],
           palm_r=[0,-1,0],palm_l=[0,1,0],elbow_r=[0,-1,0],elbow_l=[0,1,0])
-    return dict(seconds=3,keys=rep(k(1.20),k(1.37)),cam_az=-35,cam_el=12,props=[])
+    return dict(seconds=3,keys=rep(k(1.20),k(1.37)),cam_az=74,cam_el=7,props=[],
+                camera_focus=["head","elbow_l","elbow_r","hand_r","pelvis"])
 
 
 def spiderman():
     import math
     def k(z):
         # Long rear leg; lead foot lies outside the same-side palm.
-        rearx=-.11-math.sqrt(.8695**2-(z-.08)**2-.01**2)
-        return base_pose(pelvis=[-.08,0,z],p1=90,p2=90,hp=0,
-          ankle_r=[.58,-.42,.08],ankle_l=[rearx,.10,.08],foot_r=[1,0,0],foot_l=[-1,0,0],
-          knee_r=[1,0,0],knee_l=[0,0,-1],wrist_r=[.42,-.25,.035],wrist_l=[.42,.22,.035],
+        rearx=-.955
+        px=rearx+.03+math.sqrt(.8695**2-(z-.218)**2-.01**2)
+        return base_pose(pelvis=[px,0,z],p1=78,p2=78,hp=0,
+          ankle_r=[.30,-.38,.08],ankle_l=[rearx,.10,.218],foot_r=[1,0,0],foot_l=[0,0,-1],
+          knee_r=[.6,-.45,1],knee_l=[0,0,-1],wrist_r=[.42,-.20,.035],wrist_l=[.42,.22,.035],
           hand_r=[1,0,0],hand_l=[1,0,0],palm_r=[0,0,-1],palm_l=[0,0,-1],elbow_r=[-1,0,0],elbow_l=[-1,0,0])
-    return dict(seconds=3,keys=rep(k(.48),k(.45)),cam_az=35,cam_el=22,props=[])
+    return dict(seconds=3,keys=rep(k(.39),k(.36)),cam_az=13,cam_el=22,props=[])
 
 
 def neck_side():
@@ -91,26 +92,21 @@ def neck_side():
           head_side_tilt=tilt,head_turn=turn)
     a=k(0,0,0); b=k(-18,-6,5)
     return dict(seconds=4,keys=rep(a,b,hold_top=.12,down_end=.50,hold_bottom=.12),
-                cam_az=35,cam_el=12,props=[chair],
+                cam_az=77,cam_el=8,props=[chair],
                 camera_focus=["head","neck","shoulder_l","shoulder_r","wrist_r","chest"])
 
 
 def sphinx():
     import math
-    def k(chestz):
-        p1=82
-        p2=math.degrees(math.acos((chestz-.11-.24*math.cos(math.radians(p1)))/.23))
-        k=base_pose(pelvis=[0,0,.11],p1=p1,p2=p2,hp=0,
-          ankle_l=[-.899,.10,.08],ankle_r=[-.899,-.10,.08],knee_l=[0,0,1],knee_r=[0,0,1],foot_l=[-1,0,0],foot_r=[-1,0,0])
-        from poses import solve
-        j=solve(k,[])
+    def key(pitch):
+        k=base_pose(pelvis=[0,0,.11],p1=76,p2=pitch,hp=-9,
+          ankle_l=[-.897,.10,.08],ankle_r=[-.897,-.10,.08],knee_l=[0,0,-1],knee_r=[0,0,-1],foot_l=[-1,0,0],foot_r=[-1,0,0])
         for s,sg in [('r',-1),('l',1)]:
-            sh=j['shoulder_'+s]; dz=sh[2]-.04
-            dx=math.sqrt(.30**2-dz**2);e=[sh[0]+dx,sh[1],.04]
-            k['wrist_'+s]=[e[0]+.27,e[1],.04];k['elbow_'+s]=[e[i]-sh[i] for i in range(3)]
+            k['wrist_'+s]=[.662,sg*.18,.04]
+            k['elbow_'+s]=[0,0,-1]
             k['hand_'+s]=[1,0,0];k['palm_'+s]=[0,0,-1]
         return k
-    return dict(seconds=3,keys=[(i/96,k(.30+.035*(1-math.cos(2*math.pi*i/96))/2)) for i in range(97)],cam_az=25,cam_el=18,props=[])
+    return dict(seconds=4,keys=rep(key(42),key(40)),cam_az=20,cam_el=12,props=[])
 
 
 def knee_to_chest():
@@ -130,14 +126,14 @@ def figure_four():
     from poses import solve
     def k(pull):
         k=base_pose(pelvis=[0,0,.11],p1=-90,p2=-90,hp=0,
-          ankle_l=[.38-pull,.10,.30+pull],ankle_r=[.25,.18,.47],knee_l=[0,0,1],knee_r=[0,-1,0],foot_l=[1,0,0],foot_r=[0,1,0])
+          ankle_l=[.33-pull,.10,.29+pull],ankle_r=[.25,.18,.47],knee_l=[0,0,1],knee_r=[0,-1,0],foot_l=[1,0,0],foot_r=[0,1,0])
         j=solve(k,[]);q=j['knee_l'];k['ankle_r']=[q[0]+.03,q[1]-.06,q[2]+.045]
         q=[(q[i]+j['hip_l'][i])*.5 for i in range(3)]
         for s,sg in [('r',-1),('l',1)]:
             k['wrist_'+s]=[q[0]-.07,q[1]+sg*.045,q[2]-.085]
             k['hand_'+s]=[0,0,1];k['palm_'+s]=[1,0,0];k['elbow_'+s]=[0,sg,0];k['grip_'+s]=.6
         return k
-    return dict(seconds=3,keys=rep(k(0),k(.025)),cam_az=35,cam_el=28,props=[])
+    return dict(seconds=3,keys=rep(k(0),k(.075)),cam_az=-20,cam_el=44,props=[])
 
 
 def split_front():
@@ -147,7 +143,7 @@ def split_front():
         x=math.sqrt(.8695**2-(z-.03-.08)**2)
         return base_pose(pelvis=[0,0,z],p1=0,p2=0,hp=0,
           ankle_r=[x,-.10,.08],ankle_l=[-x,.10,.08],foot_r=[1,0,0],foot_l=[-1,0,0],knee_r=[0,0,1],knee_l=[0,0,1],
-          wrist_r=[.10,-.20,.12],wrist_l=[.10,.20,.12],hand_r=[1,0,0],hand_l=[1,0,0],palm_r=[0,0,-1],palm_l=[0,0,-1],elbow_r=[-1,0,0],elbow_l=[-1,0,0])
+          wrist_r=[.02,-.20,.155],wrist_l=[.02,.20,.155],hand_r=[1,0,0],hand_l=[1,0,0],palm_r=[0,0,-1],palm_l=[0,0,-1],elbow_r=[-1,0,0],elbow_l=[-1,0,0])
     return dict(seconds=3,keys=rep(k(.20),k(.18)),cam_az=30,cam_el=18,props=blocks)
 
 
@@ -158,7 +154,7 @@ def split_middle():
         return base_pose(pelvis=[0,0,z],p1=p,p2=p,hp=-15,
           ankle_r=[-.03*math.sin(math.radians(p)),-hy,.08],ankle_l=[-.03*math.sin(math.radians(p)),hy,.08],foot_r=[0,-1,0],foot_l=[0,1,0],knee_r=[0,0,1],knee_l=[0,0,1],
           wrist_r=[.63,-.20,.035],wrist_l=[.63,.20,.035],hand_r=[1,0,0],hand_l=[1,0,0],palm_r=[0,0,-1],palm_l=[0,0,-1],elbow_r=[-1,0,0],elbow_l=[-1,0,0])
-    return dict(seconds=3,keys=rep(k(.20),k(.18)),cam_az=35,cam_el=24,props=[])
+    return dict(seconds=3,keys=rep(k(.20),k(.18)),cam_az=80,cam_el=20,props=[])
 
 
 def _twist(variant):
@@ -193,7 +189,7 @@ def _twist(variant):
             if variant == "half":
                 ank=j["ankle_r"]
                 target=[kn[i]*.34+ank[i]*.66 for i in range(3)]
-                target[1]+=.01
+                target[1]+=.033
                 k["wrist_l"]=target
                 k["hand_l"]=[.15,.35,-.92]; k["palm_l"]=[1,0,0]
             else:
@@ -224,7 +220,7 @@ def _twist(variant):
     neutral, _ = key(0)
     turned, props = key(angles[variant])
     return dict(seconds=4,keys=rep(neutral,turned,hold_top=.12,down_end=.50,hold_bottom=.12),
-                cam_az=140 if variant in ('straight','easy','half') else -140,cam_el=22,props=props)
+                cam_az=118 if variant == "half" else (140 if variant in ("straight","easy") else -140),cam_el=22,props=props)
 
 
 def twist_straight(): return _twist("straight")
