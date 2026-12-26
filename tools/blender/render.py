@@ -332,7 +332,7 @@ class Figure:
 class HumanFigure:
     """Anatomical figure (9.8): one continuous skin over the same joints, see human_body.py and body/README.md."""
 
-    def __init__(self, frames, bar_grip=None, ring_grip=None, palm_marks=False, boxes=()):
+    def __init__(self, frames, bar_grip=None, ring_grip=None, palm_marks=False, boxes=(), grips=None):
         from human_body import HumanBody
         self.body, self.bar_grip, self.ring_grip, self.boxes = HumanBody(), bar_grip, ring_grip, boxes
         self.parts, self.torso = {}, None
@@ -347,7 +347,7 @@ class HumanFigure:
             self.hand = self._object("human_hand", faces, palm)
             self.hand.hide_render = True
             self.objects.append((self.hand, None))
-        self.skin = self.body.animate(frames, [self._hands(f) for f in frames], boxes)
+        self.skin = self.body.animate(frames, [self._hands(f) for f in frames], boxes, grips)
         self.pose(0)
 
     def _object(self, name, faces, palm):
@@ -630,8 +630,10 @@ def render(ex_id, engine, start_only):
     props_ = Props(data["props"], material("prop", PROP), data["frames"][0])
     pts = list(props_.points)
     ring_specs=[p for p in data['props'] if p['kind']=='ring'] if data.get('ring_grip') else None
-    fig = HumanFigure(data["frames"][:5] if start_only else data["frames"], data.get("bar_grip"), ring_specs, palm_marks=bool(data.get("grip_detail")),
-                      boxes=[p for p in data["props"] if p["kind"] == "box"])
+    from grips import held
+    shown = data["frames"][:5] if start_only else data["frames"]
+    fig = HumanFigure(shown, data.get("bar_grip"), ring_specs, palm_marks=bool(data.get("grip_detail")),
+                      boxes=[p for p in data["props"] if p["kind"] == "box"], grips=[held(data, f) for f in shown])
     for fr in data["frames"]:
         for k, v in fr.items():
             if not (k.endswith(("_up", "_left")) or k.startswith(("palmn_", "grip_", "finger_lift_", "foot_arch_")) or k == "head_detail"):
@@ -754,7 +756,7 @@ def done_already(ex_id):
     if not (data.get("grip_detail") or data.get("motion_profile")):
         fresh_after = max(fresh_after, os.path.getmtime(__file__),
                           *(os.path.getmtime(os.path.join(os.path.dirname(os.path.abspath(__file__)), f)) for f in
-                            ("hand_axes.py", "human_body.py", os.path.join("body", "human.npz"))))
+                            ("hand_axes.py", "human_body.py", "grips.py", os.path.join("body", "human.npz"))))
     return names == expected and all(os.path.getmtime(os.path.join(out, f)) > fresh_after for f in names)
 
 

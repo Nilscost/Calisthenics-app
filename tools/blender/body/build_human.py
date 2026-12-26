@@ -123,6 +123,73 @@ M[n:, B['head']] = 1
 print('vertices without weight', int((M.sum(1) < 1e-6).sum()))
 M /= M.sum(1, keepdims=True)
 
+# ---- plain head: cut under the jaw, loft a smooth egg onto the neck (no face, no ears)
+hv = V[M[:, B['head']] > .9]
+top_z = hv[:, 2].max()
+hx = (np.percentile(hv[:, 0], 1) + np.percentile(hv[:, 0], 97)) / 2
+nx = J['neck'][0]
+cut = J['neck'][2] + .030 - .30 * (V[:, 0] - nx)
+gone = (V[:, 2] > cut) & (M[:, B['head']] > .2)
+F = F[~gone[F].any(1)]
+seen = {}
+for f in F:
+    q = list(dict.fromkeys(f.tolist()))
+    for a, b in zip(q, q[1:] + q[:1]):
+        seen[(a, b)] = 1
+border = {b: a for (a, b) in seen if (b, a) not in seen}
+loops = []
+while border:
+    x = next(iter(border))
+    loop = []
+    while x in border:
+        loop.append(x)
+        x = border.pop(x)
+    loops.append(loop)
+loop = max(loops, key=len)
+print('neck loop', len(loop), 'other loops', [len(q) for q in loops if q is not loop])
+assert len(loops) == 1
+LV = V[loop]
+E = np.array([hx + .004, 0, top_z - .122])
+R = np.array([.098, .079, .122])
+c0 = LV.mean(0)
+phi = np.unwrap(np.arctan2(LV[:, 1] - c0[1], LV[:, 0] - c0[0]))
+sign = 1 if phi[-1] > phi[0] else -1
+even = phi[0] + sign * 2 * np.pi * np.arange(len(loop)) / len(loop)
+even += (phi - even).mean()
+RINGS, rows, weights = 18, [loop], []
+base = len(V)
+newV, newM, newF = [], [], []
+for k in range(1, RINGS):
+    t = k / RINGS
+    psi = np.radians(34 + (180 - 34) * t)
+    mix = np.clip(t / .20, 0, 1)
+    mix = mix * mix * (3 - 2 * mix)
+    ang = phi + (even - phi) * np.clip(t / .5, 0, 1)
+    egg = 1 - .20 * max(0, np.cos(psi)) ** 2
+    ring = E + np.stack([R[0] * np.sin(psi) * np.cos(ang) * min(egg, 1), R[1] * np.sin(psi) * np.sin(ang) * min(egg, 1), np.full(len(loop), -R[2] * np.cos(psi))], 1)
+    pts = LV * (1 - mix) + ring * mix if mix < 1 else ring
+    rows.append(list(range(base + len(newV), base + len(newV) + len(loop))))
+    newV.extend(pts)
+    w = M[loop] * (1 - mix)
+    w[:, B['head']] += mix
+    newM.extend(w)
+pole = base + len(newV)
+newV.append(E + [0, 0, R[2]])
+pw = np.zeros(len(BONES)); pw[B['head']] = 1
+newM.append(pw)
+for a, b in zip(rows, rows[1:]):
+    for i in range(len(loop)):
+        j = (i + 1) % len(loop)
+        newF.append([a[i], a[j], b[j], b[i]])
+for i in range(len(loop)):
+    newF.append([rows[-1][i], rows[-1][(i + 1) % len(loop)], pole, pole])
+V, M, F = np.vstack([V, newV]), np.vstack([M, newM]), np.vstack([F, newF])
+keep = np.unique(F)
+back = np.full(len(V), -1)
+back[keep] = np.arange(len(keep))
+V, M, F = V[keep], M[keep], back[F]
+N = len(V)
+
 # ---- neighbours, smoothing
 nb = [set() for _ in range(N)]
 for f in F:
@@ -149,13 +216,11 @@ def ramp(x, a, b):
 
 neck, head = J['neck'], J['head']
 x, y, z = V.T
-face = M[:, B['head']] * ramp(x, head[0] + .01, head[0] + .06) * ramp(z, head[2] - .045, head[2] - .01)
-ears = M[:, B['head']] * ramp(np.abs(y), .062, .074)
+collar = ramp(z, J['neck'][2] - .03, J['neck'][2] + .01) * (1 - ramp(z, J['neck'][2] + .10, J['neck'][2] + .15))
 chest_front = ramp(x, .02, .06) * ramp(z, J['spine-2'][2] + .06, J['spine-2'][2] + .12) * (1 - ramp(z, J['neck'][2] - .10, J['neck'][2] - .05)) * (np.abs(y) < .16)
 hip = J['l-upper-leg'][2]
 groin = ramp(-np.abs(y), -.075, -.045) * ramp(z, hip - .13, hip - .08) * (1 - ramp(z, hip + .01, hip + .07))
-V = smooth(V, .6 * face, 14)
-V = smooth(V, .5 * ears, 6)
+V = smooth(V, .6 * collar, 12)
 V = smooth(V, .6 * chest_front, 26)
 V = smooth(V, .6 * groin, 14)
 # relax a disc around each nipple completely: only its rim stays, the skin inside follows
@@ -165,6 +230,26 @@ for sg in (-1, 1):
     print('chest point', V[tip].round(3))
     disc = 1 - ramp(np.linalg.norm(V - V[tip], axis=1), .030, .055)
     V = smooth(V, .7 * disc, 500)
+
+# hips: bridge the cleft with a taut patch, then level the cheeks and the fold under them, like tight shorts
+hx0 = J['l-upper-leg'][0]
+band = ramp(V[:, 2], hip - .17, hip - .11) * (1 - ramp(V[:, 2], hip + .08, hip + .16))
+trunk = M[:, B['pelvis']] + M[:, B['thigh1_l']] + M[:, B['thigh1_r']]
+behind = 1 - ramp(V[:, 0], hx0 - .045, hx0 - .010)
+middle = 1 - ramp(np.abs(V[:, 1]), .045, .080)
+V = smooth(V, .7 * behind * band * trunk * middle, 400)
+V = smooth(V, .6 * behind * band * trunk, 45)
+front = ramp(V[:, 0], hx0 - .01, hx0 + .03)
+V = smooth(V, .7 * front * band * trunk * (1 - ramp(np.abs(V[:, 1]), .065, .11)), 260)
+# the skin between the legs belongs to the pelvis and hands over to the thighs gradually, so a deep squat cannot pull it out
+core = trunk * band * (1 - ramp(np.abs(V[:, 1]), .012, .050))
+legs = M[:, B['thigh1_l']] + M[:, B['thigh1_r']]
+for t in ('thigh1_l', 'thigh1_r'):
+    M[:, B[t]] *= 1 - core
+M[:, B['pelvis']] += legs * core
+M = smooth(M, .6 * trunk * band, 14)
+V[:, 2] += .045 * core * (1 - ramp(V[:, 2], hip - .10, hip - .02))
+V = smooth(V, .5 * trunk * band * (1 - ramp(np.abs(V[:, 1]), .05, .10)), 12)
 
 top = np.argsort(-M, 1)[:, :6]
 tw = np.take_along_axis(M, top, 1)

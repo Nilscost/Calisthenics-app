@@ -83,6 +83,10 @@ def carry(R, rest_dir, now, ref_rest, sign, outward=0.):
     return frame(now, ref) @ frame(rest_dir, ref_rest).T
 
 
+HAND = .84                                                      # the scanned hands are large for our arm length
+PALM = .017                                                     # wrist joint line to palm skin, scaled hand
+
+
 class HumanBody:
     def __init__(self, path=None):
         d = np.load(path or os.path.join(HERE, 'body', 'human.npz'))
@@ -96,7 +100,7 @@ class HumanBody:
         J = self.J
         self.hips = (J['l-upper-leg'] + J['r-upper-leg']) / 2
         self.shoulders = (J['l-shoulder'] + J['r-shoulder']) / 2
-        self.trace, self.given = {}, {}
+        self.trace, self.given, self.grips = {}, {}, None
         self._rest_mush()
 
     def region(self, *bones):
@@ -146,17 +150,19 @@ class HumanBody:
         self.mush = np.clip(1 - 1.4 * rigid, 0, 1)[:, None]
 
     # ---- pose
-    def animate(self, frames, finger_segments, boxes=()):
+    def animate(self, frames, finger_segments, boxes=(), grips=None):
         """Vertices of a whole looping clip. Contact fixes (flat hands, bent toes, pressed skin) fade in and out over five
         frames, so nothing pops when a hand or foot reaches or leaves a surface."""
         n = len(frames)
+        self.grips = None
+        grips = grips or [None] * n
         given = [{} for _ in range(n)]
         # A nearly straight limb has no clear bend direction, so its twist can flip between two frames. Average the
         # bend directions over neighbouring frames (well bent frames weigh more), then ease the twist angles.
         for stage in ('bend', 'twist'):
             seen = []
-            for f, h, g in zip(frames, finger_segments, given):
-                self.trace, self.given = {}, g
+            for f, h, g, q in zip(frames, finger_segments, given, grips):
+                self.trace, self.given, self.grips = {}, g, q
                 self.pose(f, h, boxes, contact=False, skin=False)
                 seen.append(self.trace)
             for key in [k for k in seen[0] if k[0] == stage]:
@@ -170,11 +176,11 @@ class HumanBody:
                 for g, x in zip(given, v):
                     g[key] = math.atan2(x[1], x[0]) if stage == 'twist' else x
         free, fix = [], []
-        for f, h, g in zip(frames, finger_segments, given):
-            self.given = g
+        for f, h, g, q in zip(frames, finger_segments, given, grips):
+            self.given, self.grips = g, q
             free.append(self.pose(f, h, boxes, contact=False))
             fix.append(self.pose(f, h, boxes) - free[-1])
-        self.given = {}
+        self.given, self.grips = {}, None
         out = []
         for i in range(n):
             soft = sum(w * fix[(i + d) % n] for d, w in ((-2, .1), (-1, .22), (0, .36), (1, .22), (2, .1))) if n > 4 else fix[i]
@@ -217,7 +223,7 @@ class HumanBody:
         put('head', R3, skull, g['head'] + up3 * .018)
 
         for side in 'lr':
-            self._arm(A, g, fr, side, R2, put, finger_segments[side])
+            self._arm(A, g, fr, side, R2, put, finger_segments[side], (self.grips or {}).get(side, ()))
             self._leg(A, g, side, R1, put)
 
         if not skin:
@@ -279,7 +285,58 @@ class HumanBody:
             P[i, a] += sg * (depth + .001) * (1 - t * t * (3 - 2 * t))
         return P
 
-    def _arm(self, A, g, fr, side, R2, put, fingers):
+    def _hold(self, side, fr, el, wr, u, n, grips):
+        """The thing this hand holds, how firmly (0..1), and the hand moved and turned so that its palm touches it."""
+        best = []
+        for q in grips:
+            palm = wr + u * .075
+            c, axis = q['at'](palm)
+            gap = c - palm
+            if q['limb']:
+                far = np.linalg.norm(gap) - .10
+            else:
+                far = max(np.linalg.norm(gap - n * np.dot(gap, n)) - .055, abs(np.dot(gap, n) - .035) - .045)
+                far = max(far, .10 - .2 * fr['grip_' + side][0])
+            w = float(self._keep('bend', f"hold_{side}_{q['key']}", 1 - smoothstep(far, 0., .05)))
+            best.append((w, q['key'], q))
+        best.sort(key=lambda t: (-t[0], t[1]))
+        if not best or best[0][0] < .01:
+            return None, 0., wr, u, n
+        w, _, q = best[0]
+        w = min(1., max(0., w - (best[1][0] if len(best) > 1 else 0.)))
+        palm = wr + u * .075
+        c, axis = q['at'](palm)
+        if q['limb'] is None:
+            r = q['r']
+            rel = c - wr
+            along = float(np.dot(rel, u))
+            move = n * (float(np.dot(rel, n)) - r - PALM) + u * (along - min(.088, max(.066, along)))
+            size = np.linalg.norm(move)
+            return q, w, wr + w * move * min(1., .06 / max(size, 1e-9)), u, n
+        # own body: the palm lies on the outside of the limb, the fingers go round its front
+        a, b = (np.asarray(fr[j], float) for j in q['limb'])
+        t = float(np.dot(c - a, axis)) / np.linalg.norm(b - a)
+        t = min(.80, max(.25, t))
+        c = a + (b - a) * t
+        r = q['r'][0] + (q['r'][1] - q['r'][0]) * t
+        q = dict(q, r=r)
+        out = unit(perp(el - c, axis))
+        kind = q['key'][:4]
+        if kind == 'shin':
+            hip = np.asarray(fr['hip_' + q['limb'][0][-1]], float)
+            front = unit(perp(a - hip, axis), out)
+            out = unit(out + .9 * front, front)
+        out = self._keep('bend', f"out_{side}_{q['key']}", out)
+        out = unit(perp(out, axis))
+        reach = unit(perp(c - el, out))
+        round_ = reach - .6 * axis * np.dot(reach, axis)
+        u2 = unit(perp(self._keep('bend', f"reach_{side}_{q['key']}", round_), out))
+        u2 = unit(u * (1 - w) + u2 * w)
+        n2 = unit(perp(n * (1 - w) - out * w, u2))
+        goal = c + out * (r + PALM) - u2 * .075
+        return q, w, wr * (1 - w) + goal * w, u2, n2
+
+    def _arm(self, A, g, fr, side, R2, put, fingers, grips=()):
         J, p = self.J, side + '-'
         sh, el, wr = g['shoulder_' + side], g['elbow_' + side], g['wrist_' + side]
         rs, re, rw, rc = J[p + 'shoulder'], J[p + 'elbow'], J[p + 'hand'], J[p + 'clavicle']
@@ -288,6 +345,19 @@ class HumanBody:
         base = M2 @ rc + t2
         put('clav_' + side, swing(M2 @ (rs - rc), sh - base) @ M2, rs, sh)
 
+        u, n, s, segs = (np.asarray(fingers[0], float), np.asarray(fingers[1], float), np.asarray(fingers[2], float), fingers[3])
+        thing, firm, wr2, u2, n2 = self._hold(side, fr, el, wr, u, n, grips)
+        if firm > 0:
+            L1, L2 = np.linalg.norm(el - sh), np.linalg.norm(wr - el)
+            pole = el - (sh + wr) / 2
+            wr, u, n = wr2, u2, n2
+            s = np.cross(n, u) if side == 'l' else np.cross(u, n)
+            line = wr - sh                                      # elbow for the moved wrist, same bend direction
+            D = np.linalg.norm(line)
+            reach = min(D, (L1 + L2) * .999)
+            x = (L1 * L1 - L2 * L2 + reach * reach) / (2 * reach)
+            ax = line / D
+            el = sh + ax * x * D / reach + unit(perp(pole, ax)) * math.sqrt(max(0., L1 * L1 - x * x))
         ra, rf = unit(re - rs), unit(rw - re)
         back_rest = perp((rs + rw) / 2 * 0 + (re - (rs + rw) / 2), unit(rw - rs))
         back_rest = unit(back_rest * 1 + np.array([-.02, 0, 0]))
@@ -308,7 +378,6 @@ class HumanBody:
         fore = frame(f, np.cross(np.cross(a, unit(perp(back, a))), f)) @ frame(rf, back_rest).T   # via the elbow hinge
 
         # hand axes, rest and posed
-        u, n, s, segs = (np.asarray(fingers[0], float), np.asarray(fingers[1], float), np.asarray(fingers[2], float), fingers[3])
         ru = unit(J[p + 'finger-3-1'] - rw)
         rsx = unit(perp(J[p + 'finger-2-1'] - J[p + 'finger-5-1'], ru))
         rn = np.cross(ru, rsx) if side == 'l' else np.cross(rsx, ru)
@@ -318,15 +387,15 @@ class HumanBody:
         put('fore2_' + side, rotation(f, share(turn, .68)) @ fore @ along(rf, kf), rw, wr)
         flat = 0.
         reach = self._surface(wr + u * .05, n) if self.contact else None
-        if reach is not None and len(segs) == 9:
+        if reach is not None and len(segs) == 9 and firm < .5:
             grip = float(np.dot(unit(np.subtract(segs[0][1], segs[0][0])), n))
             flat = (1 - smoothstep(reach, .055, .085)) * (1 - smoothstep(grip, .25, .5))
-        palm = .021                                             # wrist joint to palm skin
+        palm = .018                                             # wrist joint to palm skin
         shift = flat * n * max(-.03, min(.03, (reach or 0) - palm)) if flat else 0
-        put('hand_' + side, H, rw, wr + shift)
-        self._fingers(A, side, H, segs, u, n, s, put, flat)
+        put('hand_' + side, H * HAND, rw, wr + shift)
+        self._fingers(A, side, H, segs, u, n, s, put, flat, thing, firm)
 
-    def _fingers(self, A, side, H, segs, u, n, s, put, flat=0.):
+    def _fingers(self, A, side, H, segs, u, n, s, put, flat=0., thing=None, firm=0.):
         J, p = self.J, side + '-finger-'
         Mh, th = A['hand_' + side]
         for i in range(5):                                      # 0..3 = index..little, 4 = thumb
@@ -360,15 +429,55 @@ class HumanBody:
                 ref_rest = np.cross(rest[0], rest[2])
                 ref_rest = unit(ref_rest, (0, 0, 1))
                 ref = H @ ref_rest
+                tuck = .45 * (1 - closed) * (1 - flat)           # a relaxed thumb lies closer to the hand
+                dirs = [unit(d * (1 - tuck * k) + unit(u + .35 * n + .12 * s) * tuck * k) for d, k in zip(dirs, (.4, .8, 1.))]
             if flat > 0:                                        # slight arch: knuckle up, fingertip down on the surface
                 for k, dip in enumerate((.05, .10, .02) if i < 4 else (.16, .06, 0.)):
                     level = unit(perp(dirs[k], n)) + n * dip
                     dirs[k] = unit(dirs[k] * (1 - flat) + unit(level) * flat)
             at = Mh @ pts[0] + th
+            if firm > 0:
+                dirs = self._wrap(at, [HAND * np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])], dirs, u, n, s, thing, firm, i == 4)
             for k in range(3):
-                R = frame(dirs[k], ref) @ frame(rest[k], ref_rest).T
+                R = frame(dirs[k], ref) @ frame(rest[k], ref_rest).T * HAND
                 put(f'f{name}{k+1}_{side}', R, pts[k], at)
                 at = R @ (pts[k + 1] - pts[k]) + at
+
+    @staticmethod
+    def _wrap(at, lengths, dirs, u, n, s, thing, firm, thumb):
+        """Bones laid one after the other along tangents of the held cylinder, so each finger closes around it."""
+        c, axis = thing['at'](at)
+        e1 = perp(u, axis)
+        cross = np.linalg.norm(e1)                              # 1: hand across the bar, 0: hand along it
+        e1 = unit(e1, n)
+        e2 = unit(perp(perp(n, axis), e1), n)
+        R = thing['r'] + (.0105 if thumb else .0085)
+        pos = np.array([np.dot(at - c, e1), np.dot(at - c, e2)])
+        turn, last = (-1, .4) if thumb else (1, 0.)
+        out = []
+        for k, (L, old) in enumerate(zip(lengths, dirs)):
+            D = max(np.linalg.norm(pos), 1e-6)
+            ang = math.atan2(-pos[1], -pos[0])
+            if thumb:                                           # under the bar: the bar stays on the other side
+                th = ang + math.asin(min(1., R / D))
+                th = (th + math.pi) % (2 * math.pi) - math.pi
+                th = max(-1.2, min(1.3, th))
+            else:
+                th = ang - math.asin(min(1., R / D))
+                th += 2 * math.pi * round((last + .9 - th) / (2 * math.pi))
+                th = max(last - .25, min(last + 1.75, th))
+                last = th
+            d2 = np.array([math.cos(th), math.sin(th)])
+            pos = pos + d2 * L
+            d = e1 * d2[0] + e2 * d2[1]
+            if thumb:
+                share_ = (.35, .8, .9)[k]
+                d = unit(d + .25 * s)
+            else:
+                share_ = 1.
+            w = firm * share_ * smoothstep(cross, .25, .6)
+            out.append(unit(old * (1 - w) + d * w, d))
+        return out
 
     def _leg(self, A, g, side, R1, put):
         J, p = self.J, side + '-'

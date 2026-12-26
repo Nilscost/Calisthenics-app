@@ -80,8 +80,70 @@ def roll_up():
         return k
     return dict(seconds=5,keys=_dense(k),cam_az=24,cam_el=20,props=REPAIR_MAT)
 
+# One rigid ball: every joint keeps its place in this frame (pelvis origin, x forward, z up) while the whole body rolls.
+_BALL_P1, _BALL_P2, _BALL_HP = -26.0, 26.0, 22.0
+_BALL_BACK, _BALL_TOP, _BALL_MAT = -25.0, -104.0, .005
+
+
+def _turned(v, pitch):
+    a=math.radians(pitch); c,s_=math.cos(a),math.sin(a)
+    return [v[0]*c+v[2]*s_, v[1], -v[0]*s_+v[2]*c]
+
+
+def _ball_body(pitch, feet_apart, knees_apart, inside=False):
+    """The tucked pose turned back by pitch degrees, with the pelvis at the origin."""
+    p1,p2=_BALL_P1+pitch,_BALL_P2+pitch
+    shoulders=_shoulders([0,0,0],p1,p2)
+    ankles=[_turned([.265,sg*feet_apart,-.030],pitch) for sg in (-1,1)]
+    k=_key([0,0,0],p1,p2,ankles,[[0,0,0],[0,0,0]],hp=_BALL_HP,
+           knees=[_turned([.55,sg*knees_apart,1],pitch) for sg in (-1,1)],arms=[[0,-1,0],[0,1,0]],
+           feetdir=[_turned([.93,0,-.36],pitch)]*2)
+    probe=dict(k)
+    for side,sh in (('r',shoulders[0]),('l',shoulders[1])):
+        probe['wrist_'+side]=[sh[0]+.2,sh[1],sh[2]-.2]
+    j=solve(probe,{})
+    for i,(side,sg) in enumerate((('r',-1),('l',1))):
+        knee,ankle=j['knee_'+side],j['ankle_'+side]
+        part=.76 if inside else .52                                # near the ankle, or the middle of the shin
+        hold=[knee[n]+part*(ankle[n]-knee[n]) for n in range(3)]
+        fingers=_turned([.35,sg*.75 if inside else -sg*.75,-.35],pitch)
+        size=math.sqrt(sum(v*v for v in fingers))
+        fingers=[v/size for v in fingers]
+        k['hand_'+side]=fingers
+        k['wrist_'+side]=[hold[n]-.075*fingers[n] for n in range(3)]
+        k['elbow_'+side]=_turned([.1,-sg*.15,-1] if inside else [.1,sg,-.35],pitch)
+        k['palm_'+side]=_turned([-1,0,-.2],pitch)
+        k['grip_'+side]=.6
+    return k
+
+
+def _ball_lowest(k):
+    j=solve(k,{})
+    low=[(j['pelvis'][2]-.110,j['pelvis'][0]),(j['spine'][2]-.105,j['spine'][0]),(j['chest'][2]-.112,j['chest'][0]),
+         (j['head'][2]-.120,j['head'][0])]
+    mid=[(a+b)/2 for a,b in zip(j['pelvis'],j['spine'])]; low.append((mid[2]-.112,mid[0]))
+    mid=[(a+b)/2 for a,b in zip(j['spine'],j['chest'])]; low.append((mid[2]-.116,mid[0]))
+    low+=[(j['shoulder_'+q][2]-.075,j['shoulder_'+q][0]) for q in 'lr']
+    return min(low)[0]
+
+
+def _ball(roll, feet_apart=.055, knees_apart=.16, inside=False):
+    """roll 0: balanced on the seat, 1: on the shoulder blades. Rolls without sliding, always resting on the mat."""
+    pitch=_BALL_BACK+(_BALL_TOP-_BALL_BACK)*roll
+    k=_ball_body(pitch,feet_apart,knees_apart,inside)
+    height=_BALL_MAT-_ball_lowest(k)
+    x,steps=.22,max(1,int(abs(pitch-_BALL_BACK)/3))
+    for i in range(steps):                                         # the centre moves by its height above the mat per radian
+        a=_BALL_BACK+(pitch-_BALL_BACK)*(i+.5)/steps
+        h=_BALL_MAT-_ball_lowest(_ball_body(a,.055,.16))
+        x+=math.radians((pitch-_BALL_BACK)/steps)*h
+    for name in ('pelvis','ankle_r','ankle_l','wrist_r','wrist_l'):
+        k[name]=[k[name][0]+x,k[name][1],k[name][2]+height]
+    return k
+
+
 def rolling_like_a_ball():
-    keys=_dense(lambda t:_roll(math.sin(math.pi*t)**2))
+    keys=_dense(lambda t:_ball(math.sin(math.pi*t)**2))
     return dict(seconds=3.6,keys=keys,cam_az=25,cam_el=22,props=MAT)
 
 def single_leg_circle():
@@ -329,16 +391,9 @@ def seal():
     for i in range(193):
         t=i/192
         s=phase(t)
-        k=_roll(s)
         q=pulse(t,[.045,.115,.185,.515,.615,.715])
-        for side,sgn in (('r',-1),('l',1)):
-            # Feet touch together at rest; each clap briefly opens then returns the soles together.
-            ank=k['ankle_'+side]
-            ank[1]=sgn*(.035+.065*q)
-            # Rebuild wrist to preserve the inside-leg ankle grip as the feet clap.
-            P=k['pelvis']; p1=k['p1'];p2=k['p2'];sh=_shoulders(P,p1,p2)[0 if side=='r' else 1]
-            wr,hd=_contact_wrist(sh,ank)
-            k['wrist_'+side]=wr;k['hand_'+side]=hd
+        # Feet touch at rest; each clap briefly opens them. Knees stay wide, hands hold the lower shins.
+        k=_ball(s,feet_apart=.040+.065*q,knees_apart=.80,inside=True)
         k['grip_r']=k['grip_l']=.98
         keys.append((t,k))
     return dict(seconds=6.0,keys=keys,cam_az=25,cam_el=22,props=REPAIR_MAT)
