@@ -480,8 +480,11 @@ private class Planner(input: PlanInput) {
             val idx = cat.routeAnchorFor(c.id, route)?.let { route.mainPath.indexOf(it) } ?: return false
             return idx in 0 until floor
         }
+        // 9.8: an exercise with a strong warning only comes up as a step of its own progression or when added by hand, never as a stand-in.
+        val ownSteps = route?.let { r -> r.mainPath.toSet() + r.members.map { it.variationId } }.orEmpty()
         val allPool = cat.variations.filter {
             !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id && it.id !in excludeIds &&
+                (!it.cautionStrong || it.id in ownSteps) &&
                 cat.policyFor(it) != null && app.calisthenics.domain.goals.Goals.unmet(cat, it.id, input.progress).isEmpty()
         }
         val strengthPool = allPool.filterNot(::isMobilityStretchOrPilatesFlow)
