@@ -368,6 +368,7 @@
     <string name="block_hold">Hold</string>
     <string name="block_rest">Rest</string>
     <string name="block_stretch">Stretch</string>
+    <string name="block_prepare">Prepare</string>
     <string name="block_get_ready">Get ready</string>
     <string name="block_warmup">Warm-up</string>
     <string name="block_cooldown">Cool-down</string>

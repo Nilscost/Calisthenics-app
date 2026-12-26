@@ -229,9 +229,13 @@ class SessionScreenTest {
         rule.onNodeWithTag("logger_value").assertTextEquals(shown.toString())
     }
 
-    @Test fun prepareTitleSaysTheSideOnceAndNothingOnTheSheetSaysPerSide() {
+    @Test fun prepareRemovesHeaderTitleAndShowsNextOverlayWithSideWithoutPerSide() {
         show(stateAt(sidedPlan, 1))
-        assertEquals("Prepare: Split Squat — Left side", text("session_title"))
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_caption").assertTextEquals("PREPARE")
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        assertEquals("Next: Split Squat — Left side", text("session_next_overlay"))
         rule.onAllNodesWithText("per side", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 
@@ -370,9 +374,19 @@ class SessionScreenTest {
             rule.runOnIdle { SessionBus.publish(stateAt(i)) }
             if (i == 0) rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = {}) } }
             rule.waitForIdle()
-            val title = rule.onNodeWithTag("session_title").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.let { (it as List<*>).first().toString() }
-            assertFalse("block $i shows '$title'", title.contains("rest", ignoreCase = true))
-            if (plan.blocks[i].type == BlockType.TRANSITION) { assertTrue(title.startsWith("Prepare: ")); sawGetReady += title }
+            val blk = plan.blocks[i]
+            val caption = text("session_caption")
+            assertFalse("block $i caption shows '$caption'", caption.contains("rest", ignoreCase = true))
+            if (blk.type == BlockType.TRANSITION) {
+                rule.onNodeWithTag("session_title").assertDoesNotExist()
+                assertEquals("PREPARE", caption)
+                sawGetReady += text("session_next_overlay")
+            } else if (blk.type == BlockType.STRETCH) {
+                rule.onNodeWithTag("session_title").assertDoesNotExist()
+            } else if (blk.type == BlockType.WORK) {
+                val title = text("session_title")
+                assertFalse("block $i shows '$title'", title.contains("rest", ignoreCase = true))
+            }
             rule.onAllNodesWithText("Rest", substring = true, ignoreCase = true).assertCountEquals(0)
         }
         assertTrue("the routine has a position change", sawGetReady.isNotEmpty())
@@ -618,8 +632,12 @@ class SessionScreenTest {
             plannedDurationSeconds = 130,
         )
         showLive(stateAt(restPlan, 1), catalog)
-        rule.onNodeWithTag("session_title").assertTextEquals("Rest")
-        rule.onNodeWithTag("session_next").assertTextContains(nextVar.name, substring = true)
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_caption").assertTextEquals("REST")
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        rule.onNodeWithTag("session_next_overlay").assertTextContains(nextVar.name, substring = true)
         rule.onNodeWithTag("session_demo_${nextVar.id}").assertExists()
         rule.onNodeWithTag("logger").assertIsDisplayed()
         assertEquals("Side Plank (per side) · set 1", text("logger_name"))
@@ -679,7 +697,9 @@ class SessionScreenTest {
             plannedDurationSeconds = 70,
         )
         showLive(stateAt(lastRestPlan, 1), catalog)
-        rule.onNodeWithTag("session_title").assertTextEquals("Rest")
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_caption").assertTextEquals("REST")
         rule.onNodeWithContentDescription(app.getString(R.string.demo_clip_description)).assertDoesNotExist()
     }
 
@@ -697,7 +717,11 @@ class SessionScreenTest {
             plannedDurationSeconds = 120,
         )
         showLive(stateAt(straightPlan, 1), catalog)
-        rule.onNodeWithTag("session_title").assertTextEquals("Rest")
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_caption").assertTextEquals("REST")
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        rule.onNodeWithTag("session_next_overlay").assertTextContains(holdVar.name, substring = true)
         rule.onNodeWithTag("session_demo_${holdVar.id}").assertExists()
         assertEquals("Side Plank (per side) · set 1", text("logger_name"))
     }
@@ -749,6 +773,105 @@ class SessionScreenTest {
         val log = intents.first { it.action == WorkoutSessionService.ACTION_LOG }
         assertEquals("w2", log.getStringExtra(WorkoutSessionService.EXTRA_BLOCK_ID))
         assertEquals(-1, log.getIntExtra(WorkoutSessionService.EXTRA_REPS, -2))
+    }
+
+    // 9.8 T4: phase word, accent style, Rest appears once, veil exists ONLY in rest and prepare, disappears immediately on work.
+    @Test fun phaseWordStyleAndVeilPerBlockType() {
+        val pushVar = variationNamed("Incline Push-Up")
+        val holdVar = variationNamed("Side Plank (per side)")
+        val stretchVar = catalog.variations.first { it.id == plan.blocks[firstRecovery()].variationId!! }
+        val phasePlan = plan.copy(
+            id = "plan-t4-phases",
+            stretchOn = true,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("p1", BlockType.TRANSITION, 10, variationId = pushVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = pushVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+                TimelineBlock("h1", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 1, target = Target(TargetType.HOLD_SECONDS, 30), side = Side.LEFT),
+                TimelineBlock("s1", BlockType.STRETCH, 30, variationId = stretchVar.id, roundIndex = 1),
+            ),
+            plannedDurationSeconds = 140,
+        )
+        val liveState = androidx.compose.runtime.mutableStateOf(stateAt(phasePlan, 0))
+        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { LiveScreen(liveState.value, 0L, Modifier, catalog) } }
+        rule.waitForIdle()
+
+        fun captionLayout(): androidx.compose.ui.text.TextLayoutResult {
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithTag("session_caption").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
+            return out.single()
+        }
+
+        // PREPARE: veil on, no header title, no header session_next, overlay names next work exercise, accent bold >= 28 sp
+        assertEquals("PREPARE", text("session_caption"))
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        assertEquals("Next: ${pushVar.name}", text("session_next_overlay"))
+        var lay = captionLayout()
+        assertEquals(io.github.gonbei774.calisthenicsmemory.ui.theme.LightAccent.accent, lay.layoutInput.style.color)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, lay.layoutInput.style.fontWeight)
+        assertTrue("PREPARE font size should be >= 28 sp (was ${lay.layoutInput.style.fontSize})", lay.layoutInput.style.fontSize.value >= 28f)
+
+        // WORK: veil disappears at once, header title & session_next shown
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 1) }; rule.waitForIdle()
+        assertEquals("WORK", text("session_caption"))
+        rule.onNodeWithTag("session_title").assertTextEquals(pushVar.name)
+        rule.onNodeWithTag("session_clip_veil").assertDoesNotExist()
+        rule.onNodeWithTag("session_next_overlay").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertExists()
+
+        // REST: "Rest" appears once, veil on, no header title, no header session_next, overlay names next work exercise with side
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 2) }; rule.waitForIdle()
+        assertEquals("REST", text("session_caption"))
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        assertTrue("Next overlay should name Side Plank and Left side, got '${text("session_next_overlay")}'",
+            text("session_next_overlay").contains("Side Plank") && text("session_next_overlay").contains("Left"))
+
+        // HOLD: veil off at once
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 3) }; rule.waitForIdle()
+        assertEquals("HOLD", text("session_caption"))
+        rule.onNodeWithTag("session_clip_veil").assertDoesNotExist()
+        rule.onNodeWithTag("session_next_overlay").assertDoesNotExist()
+        rule.onNodeWithTag("session_title").assertExists()
+
+        // STRETCH: no header title, no veil, caption has STRETCH · <name>
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 4) }; rule.waitForIdle()
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertDoesNotExist()
+        rule.onNodeWithTag("session_next_overlay").assertDoesNotExist()
+        assertTrue(text("session_caption").startsWith("STRETCH · "))
+    }
+}
+
+/** 9.8 T4: at fontScale 1.3 on 360 dp wide phone, buttons stay on screen in every phase. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi", fontScale = 1.3f)
+class SessionPhaseLargeTextTest {
+    @get:Rule val rule = createComposeRule()
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    @After fun tearDown() { SessionBus.clear() }
+
+    @Test fun buttonsStayOnScreenWithFontScale13At360dp() {
+        val catalog = loadCatalog(app)
+        SessionBus.clear(); SessionBus.names = catalog.variations.associate { it.id to it.name }
+        val none = ProgressSnapshot(emptyMap(), emptyMap(), emptyMap(), emptyList())
+        val plan = (buildTrainPlan(catalog, StarterRoutine.routine, none, SeedProfiles.home, TrainSettings(rounds = 2, stretchOn = true)) as PlanResult.Ready).plan.copy(id = "plan-t4-lt")
+        val stretchIdx = plan.blocks.indexOfFirst { it.type == BlockType.STRETCH }
+        val s = reduce(newSession("S", plan), SessionEvent.Start(0)).state.copy(blockIndex = stretchIdx)
+        SessionBus.publish(s)
+        var screenBottomPx = 0f
+        rule.setContent {
+            screenBottomPx = 780f * androidx.compose.ui.platform.LocalDensity.current.density
+            CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = {}) }
+        }
+        rule.waitForIdle()
+        val doneBottom = rule.onNodeWithTag("break_done").fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("Expected break_done bottom ($doneBottom) <= screen bottom ($screenBottomPx)", doneBottom <= screenBottomPx)
     }
 }
 

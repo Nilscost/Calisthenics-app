@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.contentDescription
@@ -81,7 +83,7 @@ fun VideoView.configureSilentDemo() {
  * defensively; [onLoad] is called with every path that is handed to the view (used by tests).
  */
 @Composable
-actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Unit, minHeight: androidx.compose.ui.unit.Dp, fit: Boolean, fillWidth: Boolean) {
+actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Unit, minHeight: androidx.compose.ui.unit.Dp, fit: Boolean, fillWidth: Boolean, veil: Float) {
     val description = stringResource(Res.string.demo_clip_description)
     val path = file.absolutePath
     val sizeModifier = when {
@@ -89,17 +91,20 @@ actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Uni
         fit -> Modifier.heightIn(max = 260.dp).aspectRatio(4f / 3f)
         else -> Modifier.fillMaxWidth().heightIn(min = minHeight, max = 260.dp).aspectRatio(4f / 3f)
     }
-    key(path) {
-        AndroidView(modifier = sizeModifier.semantics { contentDescription = description }, factory = { c ->
-            VideoView(c).apply {
-                configureSilentDemo()
-                tag = path
-                setVideoPath(path); onLoad(path)
-                if (controls) setMediaController(MediaController(c).also { it.setAnchorView(this) })
-                setOnPreparedListener { it.isLooping = true; it.setVolume(0f, 0f); start() }
-            }
-        }, update = { v ->
-            if (v.tag != path) { v.tag = path; v.configureSilentDemo(); v.setVideoPath(path); onLoad(path); v.start() }
-        })
+    Box(sizeModifier) {
+        key(path) {
+            AndroidView(modifier = Modifier.fillMaxSize().semantics { contentDescription = description }, factory = { c ->
+                VideoView(c).apply {
+                    configureSilentDemo()
+                    tag = path
+                    setVideoPath(path); onLoad(path)
+                    if (controls) setMediaController(MediaController(c).also { it.setAnchorView(this) })
+                    setOnPreparedListener { it.isLooping = true; it.setVolume(0f, 0f); start() }
+                }
+            }, update = { v ->
+                if (v.tag != path) { v.tag = path; v.configureSilentDemo(); v.setVideoPath(path); onLoad(path); v.start() }
+            })
+        }
+        if (veil > 0f) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = veil.coerceIn(0f, 1f))))
     }
 }
