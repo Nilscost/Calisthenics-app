@@ -312,7 +312,9 @@ class HumanBody:
         bent = {}
         for side in 'lr':
             t = unit(g['knee_' + side] - g['hip_' + side])
-            bent[side] = smoothstep(_flex(t, R1), math.radians(10), math.radians(60))
+            # a thigh pointing straight sideways (wide straddle) has no meaningful forward angle: fade out there
+            forward = math.hypot(float(t @ R1[:, 0]), float(t @ R1[:, 2]))
+            bent[side] = smoothstep(_flex(t, R1), math.radians(10), math.radians(60)) * smoothstep(forward, .15, .5)
         if max(bent.values()) <= 0:
             return P
         mid = (g['hip_l'] + g['hip_r']) / 2
@@ -664,9 +666,15 @@ class HumanBody:
         bend = perp(kn - (hip + an) / 2, limb)
         ahead = perp(fd, limb) + 1.1 * perp(carried @ front_rest, limb)
         front = self._keep('bend', 'leg_' + side, bend + .03 * ahead)
-        fd = self._ankle_limit(fd, unit(an - kn), front, an, toe)
+        # Front of the shin. With a bent knee it follows from the hinge itself; the hip-ankle line behind `front` swings
+        # round when a folded leg brings the ankle past the hip, and would turn the foot with it.
+        shin_dir = unit(an - kn)
+        hinge = perp(t, shin_dir)
+        own = smoothstep(math.acos(max(-1., min(1., float(t @ shin_dir)))), math.radians(40), math.radians(80))
+        shin_front = unit(unit(perp(front, shin_dir), front) * (1 - own) + unit(hinge, front) * own, front)
+        fd = self._ankle_limit(fd, shin_dir, shin_front, an, toe)
         # sole normal: away from the shin; with pointed toes the sole faces backwards, away from the knee cap
-        sole = perp(unit(an - kn), fd) - .3 * perp(unit(front), fd)
+        sole = perp(unit(an - kn), fd) - .3 * float(fd @ shin_dir) * perp(shin_front, fd)   # the factor keeps the sole from flipping over on a folded foot
         n = unit(perp(self._keep('bend', 'sole_' + side, sole), fd), (0, 0, -1))
         an, foot, toes_dir = self._ground(an, fd, n, ra, ball_rest, tip_rest, self.contact)
         fd, n = foot

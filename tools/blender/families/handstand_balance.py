@@ -323,15 +323,21 @@ def handstand_press_bent_arm():
         # the latter makes the knee pole singular halfway up.
         # The thighs unfold on the belly side (-X): from under the trunk, past horizontal, to straight up.
         a=math.radians(154+206*q**1.15)
-        b=math.radians(-12*(1-q)-16*math.sin(math.pi*q))
+        # The heels fold towards the seat: the shin always stays at least about 25 degrees off the thigh on that side,
+        # so the knee never bends through itself.
+        lean=-12*(1-q)-16*math.sin(math.pi*q)
+        closed=180-math.degrees(a)+25
+        b=math.radians((lean+closed+math.sqrt((lean-closed)**2+64))/2)
         y=.226*(1-q)-.018*q
         thigh=math.sqrt(.44**2-y*y)
         pole=[thigh*math.sin(a),y,thigh*math.cos(a)]
         dy=-.085*(1-q)-.018*q
         shin=math.sqrt(.4297**2-dy*dy)
         ankle=[pole[0]-shin*math.sin(b),y+dy,pole[2]+shin*math.cos(b)]
+        # Pointed feet follow the shins.
+        foot=[-math.sin(b)-.35*math.cos(b),0,math.cos(b)-.35*math.sin(b)]
         return base_pose(pelvis=[px,0,pz],p1=180-math.degrees(tilt),p2=180-math.degrees(tilt),
-            **both(ankle_rel=ankle,knee=pole,foot=[-1,0,q]),
+            **both(ankle_rel=ankle,knee=pole,foot=foot),
             **_arms(0,.20,elbow=(-1,.4,.6)))
 
     return dict(seconds=5,keys=dense(key,rep(dict(q=0),dict(q=1)),144),
