@@ -100,6 +100,7 @@ fun PreviewCardMedia(
             .background(Color.White)
             .border(BorderStroke(1.dp, borderColor), shape)
             .clickable(role = Role.Button, onClickLabel = if (playing) closeVideoLabel else showVideoLabel, onClick = onToggle)
+            .semantics { contentDescription = if (playing) closeVideoLabel else showVideoLabel }
             .testTag(toggleTag),
         contentAlignment = Alignment.Center,
     ) {
