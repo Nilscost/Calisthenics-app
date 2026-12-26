@@ -642,20 +642,30 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                             }
                         }
                     }
-                    // Collapsed single-line "Notes (n)" row (opens in place).
-                    if (otherNotes.isNotEmpty()) {
-                        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Row(
-                                    Modifier.fillMaxWidth().clickable { notesOpen = !notesOpen }.heightIn(min = 38.dp).padding(horizontal = Spacing.m, vertical = 4.dp).testTag("preview_notes_toggle"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(stringResource(Res.string.preview_notes_row, otherNotes.size), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Icon(if (notesOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                    // Collapsed single-line "Notes (n)" row (opens in place). Always shown when equipment, session summary, or notes exist.
+                    val sessionSummary = generalSessionSummary(p, data.catalog)
+                    val equipmentIds = app.calisthenics.domain.equipment.planEquipment(data.catalog, p.blocks.mapNotNull { it.variationId }, profile)
+                    val notesItemCount = otherNotes.size + (if (sessionSummary != null) 1 else 0) + 1
+                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { notesOpen = !notesOpen }.heightIn(min = 38.dp).padding(horizontal = Spacing.m, vertical = 4.dp).testTag("preview_notes_toggle"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(Res.string.preview_notes_row, notesItemCount), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Icon(if (notesOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            if (notesOpen) Column(Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                                EquipmentNeededRow(equipmentIds)
+                                sessionSummary?.let { summary ->
+                                    Text(
+                                        stringResource(Res.string.preview_general_session, summary.label.toString(), summary.variationIds.joinToString(", ") { names[it] ?: it }),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = AppAccentTheme.colors.text,
+                                        modifier = Modifier.testTag("general_session_summary"),
+                                    )
                                 }
-                                if (notesOpen) Column(Modifier.padding(start = Spacing.m, end = Spacing.m, bottom = Spacing.s)) {
-                                    InfoRow(otherNotes)
-                                }
+                                InfoRow(otherNotes)
                             }
                         }
                     }
@@ -740,16 +750,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                     roundEntries.forEachIndexed { i, e -> key(e.slotId) { Tile(i, e, roundEntries, roundKeys, set, "", null, false) } }
                     Text(stringResource(Res.string.preview_all_sets, (estimateBlocksDurationSeconds(p.blocks.filter { it.roundIndex == set }, p.timed, data.progress.sessionPace) + 30) / 60), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("all_sets_header").padding(top = Spacing.xs))
                     Caption(stringResource(Res.string.preview_applies_to_all))
-                    AddButton({ addAfter = null }, Modifier.align(Alignment.End).testTag("add_start"))
-                    generalSessionSummary(p, data.catalog)?.let { summary ->
-                        Text(
-                            stringResource(Res.string.preview_general_session, summary.label.toString(), summary.variationIds.joinToString(", ") { names[it] ?: it }),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AppAccentTheme.colors.text,
-                            modifier = Modifier.testTag("general_session_summary"),
-                        )
-                    }
-                    EquipmentNeededRow(app.calisthenics.domain.equipment.planEquipment(data.catalog, p.blocks.mapNotNull { it.variationId }, profile))
+                    if (roundEntries.isEmpty()) AddButton({ addAfter = null }, Modifier.align(Alignment.End).testTag("add_start"))
                     // R7-T13 (D10): the cool-down after the last set: timed minutes with - / +, or stretches that can be swapped
                     // R8.2-T03 (G3): the included conditioning finisher: minutes with - / + and its exercises removable
                     val condBlocks = p.blocks.filter { it.slotId?.startsWith("cond") == true }

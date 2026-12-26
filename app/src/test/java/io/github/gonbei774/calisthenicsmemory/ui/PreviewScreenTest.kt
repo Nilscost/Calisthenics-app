@@ -447,10 +447,21 @@ class PreviewScreenTest {
         assertEquals(2, saved.revision) // a new revision, never an edit of the old one
     }
 
-    @Test fun previewListsTheEquipmentTheExercisesNeed() {
+    @Test fun previewListsTheEquipmentTheExercisesNeedInsideNotesRowFirst() {
         show(); rule.waitForIdle()
+        // Collapsed by default inside the Notes row; always shown even when there are no plan notes.
+        rule.onNodeWithTag("preview_notes_toggle").assertExists()
+        rule.onNodeWithTag("equipment_needed").assertDoesNotExist()
+        rule.onNodeWithTag("general_session_summary").assertDoesNotExist()
+        openNotes()
         rule.onNodeWithTag("equipment_needed").assertExists()
         rule.onNodeWithText("Equipment needed", ignoreCase = true).assertExists()
+        val eqTop = rule.onNodeWithTag("equipment_needed").fetchSemanticsNode().boundsInRoot.top
+        val summaryTop = rule.onNodeWithTag("general_session_summary").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Equipment needed must appear before Session A summary inside Notes row ($eqTop < $summaryTop)", eqTop < summaryTop)
+        // Lone dashed + under "All sets" is removed when the list is non-empty; + beside each break stays.
+        rule.onNodeWithTag("add_start").assertDoesNotExist()
+        rule.onNodeWithTag("add_after_push").performScrollTo().assertExists()
     }
 
     @Test fun todayOnlySwapLeavesTheUsualPlanAlone() {
@@ -507,10 +518,12 @@ class PreviewScreenTest {
         assertTrue("Expected findingSet blocks to remain active in the plan", plan.blocks.any { it.findingSet })
     }
 
-    // 9.6 T07 (D5, D7): general-strength Session A/B top line replaces Mix it up
+    // 9.6 T07 (D5, D7): general-strength Session A/B summary moves into collapsed Notes row (9.8 T3)
     @Test fun generalSessionSummaryAppearsAndMixItUpIsRemoved() {
         show(); rule.waitForIdle()
         rule.onNodeWithTag("mix_it_up").assertDoesNotExist()
+        rule.onNodeWithTag("general_session_summary").assertDoesNotExist()
+        openNotes()
         rule.onNodeWithTag("general_session_summary").assertExists().assertTextContains("Session A:", substring = true)
     }
 
@@ -737,7 +750,7 @@ class PreviewScreenTest {
 
     @Test fun specialistExerciseCategoriesRemainAvailableThroughManualAdd() {
         show(); rule.waitForIdle()
-        rule.onNodeWithTag("add_start").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
+        rule.onNodeWithTag("add_after_push").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
         for (category in listOf("squat", "conditioning", "warmup", "stretches")) {   // R8.2-T01: no Power category, the jumps are under Squat
             rule.onNodeWithTag("add_cat_$category").performScrollTo().assertExists()
         }
