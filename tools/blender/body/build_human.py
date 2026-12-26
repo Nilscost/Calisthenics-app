@@ -231,14 +231,41 @@ for sg in (-1, 1):
     disc = 1 - ramp(np.linalg.norm(V - V[tip], axis=1), .030, .055)
     V = smooth(V, .7 * disc, 500)
 
-# hips: bridge the cleft with a taut patch, then level the cheeks and the fold under them, like tight shorts
+# hips: one full, round seat. A taut sheet across both cheeks fills the cleft and keeps their volume (like tight shorts)
 hx0 = J['l-upper-leg'][0]
 band = ramp(V[:, 2], hip - .17, hip - .11) * (1 - ramp(V[:, 2], hip + .08, hip + .16))
 trunk = M[:, B['pelvis']] + M[:, B['thigh1_l']] + M[:, B['thigh1_r']]
 behind = 1 - ramp(V[:, 0], hx0 - .045, hx0 - .010)
-middle = 1 - ramp(np.abs(V[:, 1]), .045, .080)
-V = smooth(V, .7 * behind * band * trunk * middle, 400)
-V = smooth(V, .6 * behind * band * trunk, 45)
+rear = np.nonzero((V[:, 0] < hx0) & (trunk > .5) & (np.abs(V[:, 1]) < .17) & (np.abs(V[:, 2] - hip) < .26))[0]
+ys = np.linspace(-.15, .15, 61)
+zs = np.linspace(hip - .20, hip + .20, 81)
+outer = np.zeros((len(zs), len(ys)))                             # rear surface of the skin, seen from behind
+for i, zz in enumerate(zs):
+    for j, yy in enumerate(ys):
+        d2 = ((V[rear, 1] - yy) ** 2 + (V[rear, 2] - zz) ** 2) / .010 ** 2
+        w = np.exp(-.5 * d2) * np.exp(-(V[rear, 0] - V[rear, 0].min()) / .02) + 1e-30
+        outer[i, j] = (w * V[rear, 0]).sum() / w.sum()
+outer = (outer + outer[:, ::-1]) / 2
+sheet = outer.copy()
+for i in range(len(zs)):                                         # convex hull of every horizontal slice
+    for j in range(len(ys)):
+        for l in range(0, j):
+            t = (ys[j] - ys[l]) / (ys[l + 1:] - ys[l])
+            ok = np.arange(l + 1, len(ys)) >= j
+            sheet[i, j] = min(sheet[i, j], (outer[i, l] + (outer[i, l + 1:] - outer[i, l]) * t)[ok].min())
+kern = np.exp(-.5 * (np.arange(-8, 9) / 3.2) ** 2)
+kern /= kern.sum()
+for axis in (0, 1):
+    pad = np.pad(sheet, [(8, 8) if q == axis else (0, 0) for q in (0, 1)], mode='edge')
+    sheet = np.apply_along_axis(lambda r: np.convolve(r, kern, 'valid'), axis, pad)
+print('seat depth behind the hip joint', round(float(hx0 - sheet.min()), 3))
+fi, fj = (V[:, 2] - zs[0]) / (zs[1] - zs[0]), (V[:, 1] - ys[0]) / (ys[1] - ys[0])
+i0, j0 = np.clip(fi.astype(int), 0, len(zs) - 2), np.clip(fj.astype(int), 0, len(ys) - 2)
+ti, tj = np.clip(fi - i0, 0, 1), np.clip(fj - j0, 0, 1)
+on = (sheet[i0, j0] * (1 - ti) + sheet[i0 + 1, j0] * ti) * (1 - tj) + (sheet[i0, j0 + 1] * (1 - ti) + sheet[i0 + 1, j0 + 1] * ti) * tj
+seat = behind * trunk * ramp(V[:, 2], hip - .10, hip - .05) * (1 - ramp(V[:, 2], hip + .10, hip + .17)) * (1 - ramp(np.abs(V[:, 1]), .11, .15))
+V[:, 0] += seat * (on - V[:, 0])
+V = smooth(V, .5 * behind * band * trunk, 10)
 front = ramp(V[:, 0], hx0 - .01, hx0 + .03)
 V = smooth(V, .7 * front * band * trunk * (1 - ramp(np.abs(V[:, 1]), .065, .11)), 260)
 # the skin between the legs belongs to the pelvis and hands over to the thighs gradually, so a deep squat cannot pull it out

@@ -239,7 +239,92 @@ class HumanBody:
         s = self._smooth(P)
         mushed = s + np.einsum('nij,nj->ni', self._turns(blended), self.delta)
         P = P + self.mush * (mushed - P)
+        P = self._seat(P, g, R1)
         return self._press(P) if contact else P
+
+    SEAT = .118                                                 # radius of the seat around the hip joints when sitting back
+
+    def _seat_mask(self):
+        """Seat and crotch skin in the rest pose, fading out towards the waist, the flanks and the thighs."""
+        if not hasattr(self, '_mask'):
+            v = self.rest - self.hips
+            ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+            ids = [self.bones.index(b) for b in ('pelvis', 'thigh1_l', 'thigh1_r', 'thigh2_l', 'thigh2_r')]
+            trunk = (np.isin(self.wi, ids) * self.ww).sum(1)
+            low = 1 - ease((v[:, 2] + .06) / .05)                # underside: the skin between the legs belongs to it as well
+            inner = 1 - ease((np.abs(v[:, 1]) - .02) / .04)
+            back = 1 - ease((v[:, 0] + .045) / .05)
+            tall = ease((v[:, 2] + .24) / .10) * (1 - ease((v[:, 2] - .03) / .10))
+            self._mask = trunk * tall * np.maximum(back, low * inner) * (1 - ease((np.abs(v[:, 1]) - .11) / .06))
+        return self._mask
+
+    def _film(self):
+        """The strip between the cheeks and the legs as a taut film held only at its edges: it can neither dent nor stick out."""
+        if not hasattr(self, '_film_parts'):
+            v = self.rest - self.hips
+            wide, n = np.abs(v[:, 1]), len(v)
+            ids = [self.bones.index(b) for b in ('pelvis', 'thigh1_l', 'thigh1_r')]
+            trunk = (np.isin(self.wi, ids) * self.ww).sum(1) > .5
+            rear = (v[:, 0] < 0) & (v[:, 2] < .06)
+            inside = trunk & (wide < np.where(rear, .062, .050)) & (v[:, 2] > -.16) & (rear | (v[:, 2] < -.02))
+            film = np.nonzero(inside)[0]
+            row = np.full(n, -1)
+            row[film] = np.arange(len(film))
+            A, B = np.eye(len(film)), np.zeros((len(film), n))
+            for i, x in enumerate(film):
+                near = [k for k in self.nb[x] if k != x]
+                for k in near:
+                    if row[k] >= 0:
+                        A[i, row[k]] -= 1 / len(near)
+                    else:
+                        B[i, k] += 1 / len(near)
+            edge = inside.astype(float)[:, None]
+            for _ in range(4):
+                edge = np.maximum(edge, .8 * edge[self.nb][:, :, 0].max(1, keepdims=True))
+            self._film_parts = film, np.linalg.solve(A, B), .7 * edge
+        return self._film_parts
+
+    def _seat(self, P, g, R1):
+        """A bent hip rounds the seat: one smooth roll around both hip joints instead of a fold with a sharp corner."""
+        mask = self._seat_mask()
+        bent = {}
+        for side in 'lr':
+            t = unit(g['knee_' + side] - g['hip_' + side])
+            bent[side] = smoothstep(math.atan2(float(t @ R1[:, 0]), float(-t @ R1[:, 2])), math.radians(35), math.radians(95))
+        if max(bent.values()) <= 0:
+            return P
+        mid = (g['hip_l'] + g['hip_r']) / 2
+        q = (P - mid) @ R1                                      # pelvis frame: x forward, y left, z up
+        t = np.clip(self.rest[:, 1] / .10 * .5 + .5, 0, 1)
+        t = t * t * (3 - 2 * t)
+        w = mask * (bent['l'] * t + bent['r'] * (1 - t))
+        amount = max(bent.values())
+        w, soft = w[:, None], np.clip(w * 1.5, 0, 1)[:, None] * .8
+        film, H, soft2 = self._film()
+        for step in range(8):                                    # push out to the roll, even out the skin, repeat
+            if step < 6:
+                r = np.hypot(q[:, 0], q[:, 2])
+                over = np.clip((np.abs(q[:, 1]) - .07) / .15, 0, 1)      # rounded ends
+                want = self.SEAT * np.sqrt(1 - .75 * over ** 2)
+                push = (want / np.maximum(r, .03) - 1)[:, None] * [1, 0, 1]
+                q = q + w * (1 if step == 0 else .6) * push * q
+            for _ in range(2):
+                mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
+                q = q + soft * (mean - q)
+        # the film is stretched around the hip axis (angle, distance, sideways), so it follows the roll instead of cutting across
+        ang = np.arctan2(-q[:, 2], -q[:, 0])
+        ang = np.where(ang < -math.radians(100), ang + 2 * math.pi, ang)         # 0 behind, 90 below, 180 in front
+        fa, fr_, fy = H @ ang, np.minimum(H @ np.hypot(q[:, 0], q[:, 2]), self.SEAT), H @ q[:, 1]
+        roll = np.stack([-fr_ * np.cos(fa), fy, -fr_ * np.sin(fa)], 1) * [.96, 1, .96]
+        turn = sum(math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
+        front = np.clip((fa - turn + math.radians(35)) / math.radians(45), 0, 1)[:, None]    # between the thighs: straight across
+        front = front * front * (3 - 2 * front)
+        q[film] += amount * (roll * (1 - front) + (H @ q) * front - q[film])
+        for _ in range(8):
+            mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
+            q = q + amount * soft2 * (mean - q)
+        moved = mid + q @ R1.T
+        return moved
 
     def _arch(self, side):
         J, p = self.J, side + '-'
