@@ -275,8 +275,88 @@ for t in ('thigh1_l', 'thigh1_r'):
     M[:, B[t]] *= 1 - core
 M[:, B['pelvis']] += legs * core
 M = smooth(M, .6 * trunk * band, 14)
-V[:, 2] += .045 * core * (1 - ramp(V[:, 2], hip - .10, hip - .02))
+V[:, 2] += .012 * core * (1 - ramp(V[:, 2], hip - .10, hip - .02))
 V = smooth(V, .5 * trunk * band * (1 - ramp(np.abs(V[:, 1]), .05, .10)), 12)
+
+# seat and thighs are one form: the back of each thigh runs straight up into the seat, and the upper thighs meet
+legs = M[:, B['thigh1_l']] + M[:, B['thigh1_r']] + M[:, B['thigh2_l']] + M[:, B['thigh2_r']] + M[:, B['pelvis']]
+wide = np.abs(V[:, 1])
+zs = np.linspace(hip - .34, hip + .10, 89)
+ys = np.linspace(.0, .16, 33)
+rear = np.nonzero((V[:, 0] < hx0) & (legs > .5) & (V[:, 2] > hip - .38) & (V[:, 2] < hip + .14))[0]
+line = np.zeros((len(zs), len(ys)))
+for i, zz in enumerate(zs):
+    for j, yy in enumerate(ys):
+        d2 = ((wide[rear] - yy) ** 2 + (V[rear, 2] - zz) ** 2) / .012 ** 2
+        w = np.exp(-.5 * d2) * np.exp(-(V[rear, 0] - V[rear, 0].min()) / .02) + 1e-30
+        line[i, j] = (w * V[rear, 0]).sum() / w.sum()
+taut = line.copy()
+for j in range(len(ys)):                                         # vertical slices: bridge the fold under the seat
+    for a in range(len(zs)):
+        for b in range(a + 2, len(zs)):
+            t = (zs[a:b + 1] - zs[a]) / (zs[b] - zs[a])
+            taut[a:b + 1, j] = np.minimum(taut[a:b + 1, j], line[a, j] + (line[b, j] - line[a, j]) * t)
+for axis in (0, 1):
+    pad = np.pad(taut, [(8, 8) if q == axis else (0, 0) for q in (0, 1)], mode='edge')
+    taut = np.apply_along_axis(lambda r: np.convolve(r, kern, 'valid'), axis, pad)
+fi, fj = (V[:, 2] - zs[0]) / (zs[1] - zs[0]), (wide - ys[0]) / (ys[1] - ys[0])
+i0, j0 = np.clip(fi.astype(int), 0, len(zs) - 2), np.clip(fj.astype(int), 0, len(ys) - 2)
+ti, tj = np.clip(fi - i0, 0, 1), np.clip(fj - j0, 0, 1)
+on = (taut[i0, j0] * (1 - ti) + taut[i0 + 1, j0] * ti) * (1 - tj) + (taut[i0, j0 + 1] * (1 - ti) + taut[i0 + 1, j0 + 1] * ti) * tj
+fill = np.clip(legs, 0, 1) * (1 - ramp(V[:, 0], hx0 - .050, hx0 - .005)) * ramp(V[:, 2], hip - .33, hip - .24) * (1 - ramp(V[:, 2], hip - .02, hip + .05)) * (1 - ramp(wide, .12, .16))
+V[:, 0] += fill * np.minimum(on - V[:, 0], 0)
+# the crotch comes down to where the thighs meet, like the crotch of a pair of shorts
+web = np.clip(legs, 0, 1) * (1 - ramp(wide, .025, .065)) * (1 - ramp(V[:, 2], hip - .05, hip + .02)) * np.clip((V[:, 2] - hip + .36) / .27, 0, 1)      # eased far down the thigh: skin is squeezed, never folded
+V[:, 2] -= .075 * web
+wide = np.abs(V[:, 1])
+levels = np.linspace(hip - .44, hip - .05, 79)
+side = np.sign(V[:, 1])
+loose = np.array([wide[(np.abs(V[:, 2] - q) < .014) & (legs > .5) & ((web < .05) | (V[:, 2] < hip - .19))].min() for q in levels])
+gap = np.where(levels > hip - .19, np.minimum(loose, .034), loose)      # up to the crotch the thighs decide, not the web between them
+gap = np.convolve(np.pad(gap, 4, mode='edge'), np.ones(9) / 9, 'valid')
+inner = np.interp(V[:, 2], levels, gap)
+print('gap between the thighs, bottom to top', (gap[::8] * 2).round(3))
+close = (1 - .75 * np.clip(web * 2, 0, 1) * ramp(V[:, 2], hip - .19, hip - .15)) * np.clip(legs, 0, 1) * ramp(V[:, 2], hip - .42, hip - .15) * (1 - ramp(wide - inner, .0, .13))
+close *= 1 - ramp(V[:, 2], hip - .11, hip - .04)                 # thighs only: belly, crotch and back stay as they are
+under = (np.abs(V[:, 1]) < .02) & (legs > .5) & (V[:, 2] < hip - .05)
+print('crotch from', V[under].min(0).round(3), 'to', V[under].max(0).round(3), 'hip', round(float(hip), 3), round(float(hx0), 3))
+V[:, 1] -= side * close * np.maximum(inner + .040, 0)            # the inner sides touch (and overlap a little, unseen)
+soft = np.clip(legs, 0, 1) * ramp(V[:, 2], hip - .42, hip - .34) * (1 - ramp(V[:, 2], hip, hip + .06)) * (1 - ramp(V[:, 0], hx0 - .02, hx0 + .03))
+V = smooth(V, .5 * soft, 12)
+inside = np.clip(legs, 0, 1) * ramp(V[:, 2], hip - .42, hip - .34) * (1 - ramp(V[:, 2], hip - .16, hip - .10)) * (1 - ramp(np.abs(V[:, 1]), .05, .10))
+V = smooth(V, .5 * inside, 15)
+# front: belly runs over into the thighs as one plain surface, like shorts (no dent, no bulge)
+fr = np.nonzero((V[:, 0] > hx0) & (legs > .5) & (wide < .16) & (V[:, 2] > hip - .30) & (V[:, 2] < hip + .16))[0]
+zs = np.linspace(hip - .24, hip + .12, 73)
+ys = np.linspace(0, .14, 29)
+face = np.zeros((len(zs), len(ys)))
+for i, zz in enumerate(zs):
+    for j, yy in enumerate(ys):
+        d2 = ((np.abs(V[fr, 1]) - yy) ** 2 + (V[fr, 2] - zz) ** 2) / .012 ** 2
+        w = np.exp(-.5 * d2) * np.exp((V[fr, 0] - V[fr, 0].max()) / .02) + 1e-30
+        face[i, j] = (w * V[fr, 0]).sum() / w.sum()
+taut = face.copy()
+for j in range(len(ys)):
+    for a in range(len(zs)):
+        for b in range(a + 2, len(zs)):
+            t = (zs[a:b + 1] - zs[a]) / (zs[b] - zs[a])
+            taut[a:b + 1, j] = np.maximum(taut[a:b + 1, j], face[a, j] + (face[b, j] - face[a, j]) * t)
+pad = np.pad(taut, [(8, 8), (0, 0)], mode='edge')
+taut = np.apply_along_axis(lambda r: np.convolve(r, kern, 'valid'), 0, pad)
+pad = np.pad(taut, [(0, 0), (8, 8)], mode='symmetric')
+taut = np.apply_along_axis(lambda r: np.convolve(r, kern, 'valid'), 1, pad)
+now = np.abs(V[:, 1])
+fi, fj = (V[:, 2] - zs[0]) / (zs[1] - zs[0]), now / (ys[1] - ys[0])
+i0, j0 = np.clip(fi.astype(int), 0, len(zs) - 2), np.clip(fj.astype(int), 0, len(ys) - 2)
+ti, tj = np.clip(fi - i0, 0, 1), np.clip(fj - j0, 0, 1)
+on = (taut[i0, j0] * (1 - ti) + taut[i0 + 1, j0] * ti) * (1 - tj) + (taut[i0, j0 + 1] * (1 - ti) + taut[i0 + 1, j0 + 1] * ti) * tj
+crotch = V[(now < .012) & (legs > .5), 2].min()
+cover = np.clip(legs, 0, 1) * np.maximum(ramp(V[:, 0], hx0 + .005, hx0 + .035), ramp(V[:, 0], hx0 - .02, hx0 + .01) * (1 - ramp(now, .03, .06))) * ramp(V[:, 2], hip - .20, hip - .12) * (1 - ramp(V[:, 2], hip + .04, hip + .10)) * (1 - ramp(now, .09, .13))
+V[:, 0] += cover * np.maximum(on - .004 - V[:, 0], 0)
+print('crotch height under the hip joint', round(float(hip - crotch), 3))
+V = smooth(V, .6 * cover, 25)
+sacrum = trunk * (1 - ramp(V[:, 0], hx0 - .05, hx0 - .02)) * ramp(V[:, 2], hip + .0, hip + .05) * (1 - ramp(V[:, 2], hip + .17, hip + .24)) * (1 - ramp(np.abs(V[:, 1]), .03, .07))
+V = smooth(V, .7 * sacrum, 120)                                  # no notch where the seat meets the back
 
 top = np.argsort(-M, 1)[:, :6]
 tw = np.take_along_axis(M, top, 1)

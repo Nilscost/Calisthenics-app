@@ -314,15 +314,32 @@ class HumanBody:
         # the film is stretched around the hip axis (angle, distance, sideways), so it follows the roll instead of cutting across
         ang = np.arctan2(-q[:, 2], -q[:, 0])
         ang = np.where(ang < -math.radians(100), ang + 2 * math.pi, ang)         # 0 behind, 90 below, 180 in front
-        fa, fr_, fy = H @ ang, np.minimum(H @ np.hypot(q[:, 0], q[:, 2]), self.SEAT), H @ q[:, 1]
-        roll = np.stack([-fr_ * np.cos(fa), fy, -fr_ * np.sin(fa)], 1) * [.96, 1, .96]
         turn = sum(math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
+        apart = float(unit(g['knee_l'] - g['hip_l']) @ unit(g['knee_r'] - g['hip_r']))
+        straight = min(float(unit(g['knee_' + x] - g['hip_' + x]) @ unit(g['ankle_' + x] - g['knee_' + x])) for x in 'lr')
+        together = smoothstep(apart, .955, .985) * smoothstep(straight, .955, .985)        # pike and forward bends only
+        fa, fr_, fy = H @ ang, np.minimum(H @ np.hypot(q[:, 0], q[:, 2]), self.SEAT), H @ q[:, 1]
+        if together > 0:                                         # legs side by side: level with the back of the thighs, no hole
+            v = self.rest - self.hips
+            beside = np.nonzero((np.abs(v[:, 1]) > .045) & (np.abs(v[:, 1]) < .10) & (v[:, 0] < .0) & (v[:, 2] < .10) & (v[:, 2] > -.30))[0]
+            marks = np.radians(np.arange(-60, 181, 5))
+            k = np.exp(-.5 * ((marks[:, None] - ang[beside][None]) / math.radians(6)) ** 2) + 1e-9
+            level = np.interp(fa, marks, (k * np.hypot(q[beside, 0], q[beside, 2])).sum(1) / k.sum(1))
+            fr_ = fr_ + together * np.clip(level - fr_, 0, .05)
+        roll = np.stack([-fr_ * np.cos(fa), fy, -fr_ * np.sin(fa)], 1) * [.96, 1, .96]
         front = np.clip((fa - turn + math.radians(35)) / math.radians(45), 0, 1)[:, None]    # between the thighs: straight across
         front = front * front * (3 - 2 * front)
+        front = front * (1 - together)
         q[film] += amount * (roll * (1 - front) + (H @ q) * front - q[film])
         for _ in range(8):
             mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
             q = q + amount * soft2 * (mean - q)
+        if together > 0:                                         # legs side by side: narrow the crease evenly, so no hole shows
+            ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+            ids = [self.bones.index(b) for b in ('pelvis', 'thigh1_l', 'thigh1_r', 'thigh2_l', 'thigh2_r')]
+            skin_ = (np.isin(self.wi, ids) * self.ww).sum(1)
+            zone = skin_ * ease((v[:, 2] + .27) / .10) * (1 - ease((v[:, 2] + .11) / .06)) * (1 - ease(v[:, 0] / .05))
+            q[:, 1] *= 1 - amount * together * .72 * zone * (1 - ease((np.abs(v[:, 1]) - .03) / .10))
         moved = mid + q @ R1.T
         return moved
 
