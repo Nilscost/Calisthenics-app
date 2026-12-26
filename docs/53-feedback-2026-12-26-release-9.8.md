@@ -87,3 +87,7 @@ LOOK at the screenshots of the Preview (closed and with a clip playing), prepare
 - **T8, equipment message:** when a finished exercise leads to a step the equipment profile cannot do, and no alternative of that step
   works either, its card on the end screen names what is needed ("Needs an ab wheel or rings"). Owner decision: only there, nothing in
   the preview or Progress, no buttons.
+- **T9, longer lines (owner approved 2026-12-26):** dip (L-sit dip, forward-lean dip), hamstrings (Harop curl), side core (Copenhagen
+  adduction raise), squat (deficit shrimp squat), push-up (one-arm, feet together), floor leg raise (dragon flag steps after the V-up),
+  hanging leg raise (half and full windshield wiper). Tuck and advanced tuck dragon flag re-rated 32 and 36, above the V-up (30).
+  Left out: one-arm rollout (strong warning). Open: a harder step after arch rocks, which needs a new exercise and video.

@@ -46,7 +46,7 @@ class Release96T04CatalogFixesTest {
         assertTrue(catalog.policyForVariation("hanging-knee-raise")!!.prerequisiteRule.allOf.isEmpty())
         assertEquals(setOf("dip-support"), eqIds("knee-raise-supported"))
         val wiper = hlr.members.single { it.variationId == "hanging-windshield-wiper" }
-        assertEquals("toes-to-bar", wiper.atVariationId)
+        assertEquals(app.calisthenics.domain.model.ProgressionRole.MAIN, wiper.role)   // 9.8: a main step after toes-to-bar
         assertTrue("high-bar" in eqIds("hanging-windshield-wiper"))
     }
 
@@ -69,7 +69,7 @@ class Release96T04CatalogFixesTest {
 
         // RDL hinge continues into nordic
         val rdl = catalog.routeById("rdl-hinge")!!
-        assertEquals(listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"), rdl.mainPath)
+        assertEquals(listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl", "harop-curl"), rdl.mainPath)
         assertEquals(listOf(10, 12, 15, 18, 20), tiers("single-leg-deadlift")) // 9.7 D6
 
         // Dip: bench dips moved to LIBRARY, dip-feet-supported promoted to ALTERNATE

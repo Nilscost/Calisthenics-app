@@ -281,6 +281,8 @@ TARGET_CLASS_OVERRIDES = {
     "copenhagen-adduction": "strength_entry",
 }
 RANK_OVERRIDES = {
+    # 9.8: the dragon flag steps follow the V-up (30); a tuck dragon flag is harder than that.
+    "dragon-flag-tuck": 32, "dragon-flag-adv-tuck": 36,
     "pushup-one-arm-elevated": 53,
     "calf-raise-step": 15,
     "front-lever-one-leg": 58,
@@ -898,6 +900,10 @@ def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
             ]
 
     # Fix rollout-ramp instruction (standing wall-stop/ramp rollout after kneeling rollout).
+    # 9.8: the Harop curl is a main step after the Nordic curl, so it carries the same anchor warning.
+    if "harop-curl" in by_var and "nordic-curl" in by_var:
+        harop = by_var["harop-curl"]["instructions"]
+        harop += [line for line in by_var["nordic-curl"]["instructions"] if "Couch anchor" in line and line not in harop]
     if "rollout-ramp" in by_var:
         by_var["rollout-ramp"]["instructions"] = [
             s.replace("from the knees", "from standing") for s in by_var["rollout-ramp"]["instructions"]
@@ -1000,6 +1006,7 @@ def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
         "front-lever-row-tuck", "front-lever-row-adv-tuck", "front-lever-row-straddle",
         "front-lever-row-hang", "front-lever-row",
         # Dragon flag & hard rollouts / toes-to-bar
+        "harop-curl", "hanging-windshield-wiper-half", "hanging-windshield-wiper",   # 9.8: now main steps
         "dragon-flag-negative", "dragon-flag",
         "rollout-negative", "rollout-standing", "rollout-one-arm", "toes-to-bar",
     }

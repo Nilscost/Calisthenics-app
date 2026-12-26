@@ -71,4 +71,18 @@ class Release98CautionSubstituteTest {
 
     @Test fun withALowBarTheStraightBarDipComesFirst() =
         assertTrue(standIns("dip-parallel", "dip", "push2", Pattern.PUSH_VERTICAL, Area.UPPER_BODY, StrengthFocus.UPPER_BODY, 10).first() == "dip-straight-bar")
+
+    @Test fun aFinishedVUpLeadsToTheTuckDragonFlag() =
+        assertTrue(standIns("v-up", "floor-legraise", "core", Pattern.CORE_ANTI_EXTENSION, Area.CORE, StrengthFocus.CORE, 15).first() == "dragon-flag-tuck")
+
+    @Test fun aFinishedPistolSquatLeadsToTheDeficitShrimpSquat() =
+        assertTrue(standIns("squat-pistol", "squat", "legs", Pattern.SQUAT, Area.LOWER_BODY, StrengthFocus.LOWER_BODY, 6).first() == "squat-shrimp-deficit")
+
+    @Test fun aFinishedLongCopenhagenPlankLeadsToTheAdductionRaise() {
+        val stable = EquipmentProfile("s", "S", listOf(EquipmentItem("chair", suitability = setOf("stable")), EquipmentItem("mat")), setOf("floor-space", "wall"))
+        assertTrue(standIns("copenhagen-side-plank", "side-plank", "core", Pattern.CORE_ANTI_LATERAL, Area.CORE, StrengthFocus.CORE, 20, stable).first() == "copenhagen-adduction")
+    }
+
+    @Test fun aFinishedOneArmPushUpLeadsToTheFeetTogetherVersion() =
+        assertTrue(standIns("pushup-one-arm", "pushup", "push", Pattern.PUSH_HORIZONTAL, Area.UPPER_BODY, StrengthFocus.UPPER_BODY, 5).first() == "pushup-one-arm-straight-body")
 }

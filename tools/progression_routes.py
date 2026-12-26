@@ -6,7 +6,7 @@ Unassigned catalog entries are deliberately emitted as LIBRARY memberships.
 from __future__ import annotations
 
 ROUTES = [
-  dict(id="pushup", name="Push-up", progressionGroup="pushup", goalVariationId="pushup-one-arm", mainPath="pushup-wall pushup-incline-high pushup-incline pushup-standard pushup-feet-elevated pushup-archer pushup-one-arm-elevated pushup-half-one-arm pushup-one-arm-negative pushup-one-arm", defaultPool=True, goalIds=["one-arm-pushup"], terminal=True),
+  dict(id="pushup", name="Push-up", progressionGroup="pushup", goalVariationId="pushup-one-arm", mainPath="pushup-wall pushup-incline-high pushup-incline pushup-standard pushup-feet-elevated pushup-archer pushup-one-arm-elevated pushup-half-one-arm pushup-one-arm-negative pushup-one-arm pushup-one-arm-straight-body", defaultPool=True, goalIds=["one-arm-pushup"], terminal=True),
   dict(id="power-pushup", name="Power push-up", progressionGroup="power-pushup", mainPath="pushup-pop-up-incline pushup-kneeling-push-off pushup-pop-up pushup-clap pushup-chest-strike", defaultPool=False, focus="POWER", goalIds=[]),
   dict(id="dip", name="Dip", progressionGroup="dip", mainPath="dip-support-hold dip-negative dip-parallel dip-straight-bar dip-l-sit dip-forward-lean", defaultPool=True, goalIds=[], terminal=True),
   dict(id="hspu", name="Handstand push-up", progressionGroup="hspu", goalVariationId="hspu-free", mainPath="pike-pushup pike-pushup-elevated wall-handstand-hold hspu-wall-negative hspu-wall hspu-wall-deficit hspu-free-head hspu-free", defaultPool=False, goalIds=["hspu"], terminal=True),
@@ -20,9 +20,9 @@ ROUTES = [
   dict(id="front-lever", name="Front lever", progressionGroup="front-lever", goalVariationId="front-lever", mainPath="front-lever-tuck front-lever-adv-tuck front-lever-one-leg front-lever-straddle front-lever", defaultPool=False, goalIds=["front-lever"]),
   dict(id="back-lever", name="Back lever", progressionGroup="back-lever", goalVariationId="back-lever", mainPath="german-hang skin-the-cat back-lever-tuck back-lever-adv-tuck back-lever-straddle back-lever-one-leg back-lever", defaultPool=False, goalIds=["back-lever"]),
   dict(id="grip", name="Grip", progressionGroup="grip", mainPath="grip-towel-hang grip-twin-towel-hang grip-uneven-hang grip-one-arm-hang grip-uneven-towel-hang grip-one-arm-towel-hang", defaultPool=False, goalIds=[]),
-  dict(id="squat", name="Squat", progressionGroup="squat", goalVariationId="squat-pistol", mainPath="squat-assisted squat-air split-squat split-squat-bulgarian squat-pistol-assisted squat-pistol-box squat-pistol", defaultPool=True, goalIds=["pistol"], terminal=True),
+  dict(id="squat", name="Squat", progressionGroup="squat", goalVariationId="squat-pistol", mainPath="squat-assisted squat-air split-squat split-squat-bulgarian squat-pistol-assisted squat-pistol-box squat-pistol squat-shrimp-deficit", defaultPool=True, goalIds=["pistol"], terminal=True),
   dict(id="shrimp-squat", name="Shrimp squat", progressionGroup="squat", goalVariationId="squat-shrimp-advanced", mainPath="squat-shrimp squat-shrimp-intermediate squat-shrimp-advanced", defaultPool=False, goalIds=["shrimp-squat"]),
-  dict(id="rdl-hinge", name="Romanian deadlift", progressionGroup="rdl-hinge", mainPath="rdl-bodyweight single-leg-deadlift nordic-negative-banded nordic-banded nordic-curl", defaultPool=True, goalIds=[], terminal=True),
+  dict(id="rdl-hinge", name="Romanian deadlift", progressionGroup="rdl-hinge", mainPath="rdl-bodyweight single-leg-deadlift nordic-negative-banded nordic-banded nordic-curl harop-curl", defaultPool=True, goalIds=[], terminal=True),
   dict(id="nordic", name="Nordic curl", progressionGroup="nordic", mainPath="nordic-negative-banded nordic-banded nordic-curl", defaultPool=False, goalIds=[]),
   dict(id="quad", name="Quad strength", progressionGroup="quad", mainPath="sissy-squat-assisted sissy-squat natural-leg-extension", defaultPool=False, goalIds=[]),
   dict(id="calf", name="Calf raise", progressionGroup="calf", mainPath="calf-raise calf-raise-step calf-raise-single calf-raise-step-single calf-raise-single-loaded", defaultPool=True, goalIds=[], terminal=True),
@@ -33,10 +33,10 @@ ROUTES = [
   dict(id="hollow", name="Hollow", progressionGroup="hollow", mainPath="hollow-tuck hollow-one-leg hollow-hold hollow-rocks", defaultPool=False, goalIds=[]),
   dict(id="lsit", name="L-sit and compression", progressionGroup="lsit", goalVariationId="l-sit-floor", mainPath="l-sit-foot-supported l-sit-one-foot l-sit-tuck l-sit-advanced-tuck l-sit-one-leg l-sit-floor l-sit-straddle v-sit-floor", defaultPool=False, goalIds=["l-sit"]),
   dict(id="bird-dog", name="Bird dog", progressionGroup="bird-dog", mainPath="bird-dog-quadruped bird-dog-arm-raise bird-dog-leg-raise bird-dog", defaultPool=False, goalIds=[], terminal=True),
-  dict(id="floor-legraise", name="Floor leg raise", progressionGroup="legraise", mainPath="lying-knee-tuck lying-bent-knee-raise frog-raise leg-raise-lying v-up-tuck v-up", defaultPool=True, goalIds=[], terminal=True),
-  dict(id="hanging-legraise", name="Hanging leg raise", progressionGroup="legraise", mainPath="hanging-knee-raise hanging-leg-raise-bent hanging-leg-raise toes-to-bar", defaultPool=True, goalIds=[], terminal=True),
+  dict(id="floor-legraise", name="Floor leg raise", progressionGroup="legraise", mainPath="lying-knee-tuck lying-bent-knee-raise frog-raise leg-raise-lying v-up-tuck v-up dragon-flag-tuck dragon-flag-adv-tuck dragon-flag-one-leg dragon-flag-negative dragon-flag", defaultPool=True, goalIds=[], terminal=True),
+  dict(id="hanging-legraise", name="Hanging leg raise", progressionGroup="legraise", mainPath="hanging-knee-raise hanging-leg-raise-bent hanging-leg-raise toes-to-bar hanging-windshield-wiper-half hanging-windshield-wiper", defaultPool=True, goalIds=[], terminal=True),
   dict(id="dragon-flag", name="Dragon flag", progressionGroup="dragon-flag", goalVariationId="dragon-flag", mainPath="dragon-flag-candlestick dragon-flag-tuck dragon-flag-adv-tuck dragon-flag-one-leg dragon-flag-negative dragon-flag", defaultPool=False, goalIds=["dragon-flag"]),
-  dict(id="side-plank", name="Side plank", progressionGroup="side-plank", mainPath="side-plank-knee side-plank copenhagen-side-plank-short copenhagen-side-plank", defaultPool=True, goalIds=[], terminal=True),
+  dict(id="side-plank", name="Side plank", progressionGroup="side-plank", mainPath="side-plank-knee side-plank copenhagen-side-plank-short copenhagen-side-plank copenhagen-adduction", defaultPool=True, goalIds=[], terminal=True),
   dict(id="extension", name="Back extension", progressionGroup="extension", mainPath="superman-hold arch-hold-y arch-rocks", defaultPool=True, goalIds=[], terminal=True),
   dict(id="flag", name="Clutch flag", progressionGroup="flag", goalVariationId="flag-clutch", mainPath="flag-clutch-hang flag-clutch-diagonal-tuck flag-clutch-diagonal flag-clutch-horizontal-tuck flag-clutch-horizontal-split flag-clutch-bent-leg flag-clutch", defaultPool=False, goalIds=["flag"]),
   dict(id="press-flag", name="Press flag", progressionGroup="flag", mainPath="flag-clutch flag-support-press flag-vertical-press flag-bent-leg-press flag-press", defaultPool=False, goalIds=[]),
@@ -63,7 +63,7 @@ ROUTES = [
 # Hand-authored alternate/support/program memberships. Values map route id to
 # role and optional anchor; any unlisted item remains explicitly LIBRARY.
 EXTRAS = {
- "pushup-diamond":("pushup","ALTERNATE","pushup-feet-elevated"), "pushup-knee":("pushup","ALTERNATE","pushup-incline"), "pushup-uneven":("pushup","ALTERNATE","pushup-archer"), "pushup-one-arm-straight-body":("pushup","LIBRARY",None), "pushup-wall-push-away":("pushup","LIBRARY",None), "pushup-single-leg":("pushup","LIBRARY",None), "pushup-hindu":("pushup","LIBRARY",None), "pushup-pseudo-planche":("planche","SUPPORT","planche-lean"), "pushup-pop-up-wide-close":("power-pushup","ALTERNATE","pushup-pop-up"),
+ "pushup-diamond":("pushup","ALTERNATE","pushup-feet-elevated"), "pushup-knee":("pushup","ALTERNATE","pushup-incline"), "pushup-uneven":("pushup","ALTERNATE","pushup-archer"), "pushup-wall-push-away":("pushup","LIBRARY",None), "pushup-single-leg":("pushup","LIBRARY",None), "pushup-hindu":("pushup","LIBRARY",None), "pushup-pseudo-planche":("planche","SUPPORT","planche-lean"), "pushup-pop-up-wide-close":("power-pushup","ALTERNATE","pushup-pop-up"),
 "bend-and-reach":("program-only","PROGRAM",None), "high-jumper":("program-only","PROGRAM",None), "squat-bender":("program-only","PROGRAM",None), "windmill-army":("program-only","PROGRAM",None), "prone-row-army":("program-only","PROGRAM",None), "turn-and-lunge":("program-only","PROGRAM",None), "y-squat":("program-only","PROGRAM",None), "front-kick-toe-touch":("program-only","PROGRAM",None), "leg-tuck-and-twist":("program-only","PROGRAM",None), "side-to-side-knee-lifts":("program-only","PROGRAM",None), "straddle-run":("program-only","PROGRAM",None), "half-squat-laterals":("program-only","PROGRAM",None), "frog-jumps":("program-only","PROGRAM",None), "quarter-turn-jump":("program-only","PROGRAM",None), "criss-cross-jump":("program-only","PROGRAM",None), "alternate-twist-jump":("program-only","PROGRAM",None), "pilates-roll-up":("program-only","PROGRAM",None), "pilates-rolling-like-a-ball":("program-only","PROGRAM",None), "pilates-single-leg-circle":("program-only","PROGRAM",None), "pilates-single-leg-stretch":("program-only","PROGRAM",None), "pilates-double-leg-stretch":("program-only","PROGRAM",None), "pilates-scissors":("program-only","PROGRAM",None), "pilates-spine-stretch-forward":("program-only","PROGRAM",None), "pilates-open-leg-rocker":("program-only","PROGRAM",None), "pilates-corkscrew":("program-only","PROGRAM",None), "pilates-saw":("program-only","PROGRAM",None), "pilates-roll-over":("program-only","PROGRAM",None), "pilates-seal":("program-only","PROGRAM",None), "pilates-spine-twist":("program-only","PROGRAM",None), "pilates-double-leg-kick":("program-only","PROGRAM",None), "pilates-mermaid":("program-only","PROGRAM",None),
  "dip-bench-bent-knee":("dip","LIBRARY",None), "dip-bench-feet-elevated":("dip","LIBRARY",None), "dip-jumping":("dip","ALTERNATE","dip-negative"), "dip-bench-straight-leg":("dip","LIBRARY",None), "dip-feet-supported":("dip","ALTERNATE","dip-support-hold"), "dip-russian":("muscle-up","SUPPORT","pullup-sternum"),
  "headstand-tripod-tuck":("handstand","SUPPORT","handstand-wall-plank"), "headstand-tripod":("handstand","SUPPORT","handstand-wall-plank"), "headstand-wall":("handstand","SUPPORT","handstand-wall-plank"), "headstand-forearm":("handstand","SUPPORT","handstand-wall-plank"), "planche-frog-stand-straight-arm":("planche","ALTERNATE","planche-frog-stand"), "planche-tuck-pushup":("planche","SUPPORT","planche-tuck"),
@@ -74,7 +74,7 @@ EXTRAS = {
  "step-up":("squat","ALTERNATE","split-squat"), "step-up-deep":("squat","ALTERNATE","split-squat-bulgarian"), "walking-lunge":("squat","ALTERNATE","split-squat"), "lunge-reverse":("squat","ALTERNATE","split-squat"), "lunge-lateral":("squat","ALTERNATE","split-squat"), "squat-pistol-negative":("squat","ALTERNATE","squat-pistol-box"), "squat-pistol-elevated":("squat","ALTERNATE","squat-pistol-box"), "squat-pistol-counterbalance":("squat","ALTERNATE","squat-pistol-box"), "squat-box":("squat","ALTERNATE","squat-assisted"), "squat-half":("squat","ALTERNATE","squat-assisted"), "squat-wall-sit":("squat","SUPPORT","squat-air"), "squat-cossack":("squat","SUPPORT","split-squat"),
  "bridge-reverse-plank":("back-bridge","SUPPORT","bridge-table"), "bridge-wall-push-off":("back-bridge","SUPPORT","bridge-back"),
  "dead-bug-brace":("anti-extension","SUPPORT","dead-bug"), "bent-leg-raise-army":("anti-extension","PROGRAM",None), "l-sit-compression-lift":("lsit","SUPPORT","l-sit-tuck"), "ring-l-sit":("lsit","ALTERNATE","l-sit-floor"), "swimmer":("extension","SUPPORT","superman-hold"), "quadraplex":("bird-dog","PROGRAM",None), "plank-contralateral":("anti-extension","ALTERNATE","plank-long-lever"), "plank-arm-leg-reach":("anti-extension","ALTERNATE","plank-long-lever"), "plank-shoulder-tap":("anti-extension","ALTERNATE","plank-long-lever"), "rollout-one-arm":("anti-extension","LIBRARY",None),
- "knee-raise-supported":("hanging-legraise","ALTERNATE","hanging-knee-raise"), "hanging-knee-raise-twisting":("hanging-legraise","SUPPORT","hanging-knee-raise"), "heel-hook":("hanging-legraise","PROGRAM",None), "hanging-windshield-wiper-half":("hanging-legraise","SUPPORT","toes-to-bar"), "hanging-windshield-wiper":("hanging-legraise","SUPPORT","toes-to-bar"), "side-plank-hip-raise":("side-plank","ALTERNATE","side-plank"), "back-extension-floor":("extension","ALTERNATE","superman-hold"),
+ "knee-raise-supported":("hanging-legraise","ALTERNATE","hanging-knee-raise"), "hanging-knee-raise-twisting":("hanging-legraise","SUPPORT","hanging-knee-raise"), "heel-hook":("hanging-legraise","PROGRAM",None), "side-plank-hip-raise":("side-plank","ALTERNATE","side-plank"), "back-extension-floor":("extension","ALTERNATE","superman-hold"),
  "lying-knee-tuck":("floor-legraise","MAIN",None), "lying-bent-knee-raise":("floor-legraise","MAIN",None), "seated-knee-raise":("floor-legraise","ALTERNATE","lying-knee-tuck"), "reverse-crunch":("floor-legraise","ALTERNATE","lying-bent-knee-raise"), "v-up-straddle":("floor-legraise","ALTERNATE","v-up"), "windshield-wiper-bent-knee":("floor-legraise","SUPPORT","leg-raise-lying"), "windshield-wiper-floor":("floor-legraise","SUPPORT","leg-raise-lying"),
  "stretch-twist-straight-leg":("seated-twist","ALTERNATE","stretch-twist-easy"), "stretch-twist-half":("seated-twist","ALTERNATE","stretch-twist-easy"), "stretch-twist-three-quarter":("seated-twist","ALTERNATE","stretch-twist-easy"), "stretch-twist-full":("seated-twist","ALTERNATE","stretch-twist-easy"),
  "sit-up":("core-flexion","ALTERNATE","crunch"), "rower-situp":("core-flexion","ALTERNATE","crunch"), "curl-up-mcgill":("core-flexion","ALTERNATE","crunch"), "russian-twist":("core-rotation","ALTERNATE","bicycle-crunch"),
@@ -147,6 +147,9 @@ CONDITIONING_POOL_IDS = {
 }
 
 PROGRESSION_GROUP_OVERRIDES = {
+    # 9.8: these steps also continue the floor leg raise, but stay with the dragon flag in Progress.
+    "dragon-flag-tuck": "dragon-flag", "dragon-flag-adv-tuck": "dragon-flag", "dragon-flag-one-leg": "dragon-flag",
+    "dragon-flag-negative": "dragon-flag", "dragon-flag": "dragon-flag",
     "weighted-pushup": "pushup", "weighted-pullup": "pullup", "weighted-dip": "dip",
     "weighted-squat": "squat", "barbell-squat": "squat", "goblet-squat": "squat",
     "weighted-glute-bridge": "hip-bridge", "barbell-rdl": "rdl-hinge", "dumbbell-rdl": "rdl-hinge",
@@ -220,7 +223,6 @@ chin-tuck-seated
 clamshell
 cone-hops-front
 cone-hops-lateral
-copenhagen-adduction
 deep-squat-hold
 dip-korean
 donkey-kick
@@ -234,7 +236,6 @@ goblet-squat
 grip-eagle-claw
 grip-horizontal-hang
 handstand-press-bent-arm
-harop-curl
 harop-curl-beginner
 hip-lateral-leg-raise
 hip-medial-leg-raise
@@ -274,7 +275,6 @@ side-lying-leg-tuck
 side-plank-leg-raise
 squat-close
 squat-horse-stance
-squat-shrimp-deficit
 squat-shrimp-two-hand
 squat-uneven
 stair-descent-slow
