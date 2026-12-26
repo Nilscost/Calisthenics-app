@@ -640,6 +640,7 @@ class HumanBody:
         bend = perp(kn - (hip + an) / 2, limb)
         ahead = perp(fd, limb) + 1.1 * perp(carried @ front_rest, limb)
         front = self._keep('bend', 'leg_' + side, bend + .03 * ahead)
+        fd = self._ankle_limit(fd, unit(an - kn), front, an, toe)
         # sole normal: away from the shin; with pointed toes the sole faces backwards, away from the knee cap
         sole = perp(unit(an - kn), fd) - .3 * perp(unit(front), fd)
         n = unit(perp(self._keep('bend', 'sole_' + side, sole), fd), (0, 0, -1))
@@ -668,6 +669,25 @@ class HumanBody:
         side_axis = np.cross(fd, n)
         bent = rotation(side_axis, toes_dir) @ Rf
         put('toes_' + side, bent, ball_rest, at)
+
+    def _ankle_limit(self, fd, s, front, an, toe, most=45):
+        """A lifted foot cannot fold flat against its own shin: stop at 45 degrees of flexion, on the knee side of the shin.
+        Feet standing on the floor or on a box keep the authored direction."""
+        e = perp(front, s)
+        if np.linalg.norm(e) < 1e-3:
+            return fd
+        e = unit(e)
+        flex = math.atan2(-float(fd @ s), float(fd @ e))         # 0: foot square to the shin, 90: folded against it
+        if flex <= math.radians(most):
+            return fd
+        clear = min(an[2] - .077, toe[2])
+        for c, h in self.boxes:
+            if (np.abs(an - c)[:2] < h[:2] + .05).all() and an[2] > c[2] + h[2]:
+                clear = min(clear, an[2] - .077 - c[2] - h[2])
+        size = math.hypot(float(fd @ s), float(fd @ e))
+        aside = fd - (fd @ s) * s - (fd @ e) * e
+        new = flex + (math.radians(most) - flex) * smoothstep(clear, .02, .09)
+        return unit(aside + size * (math.cos(new) * e - math.sin(new) * s))
 
     @staticmethod
     def _ground(an, fd, n, ra, ball_rest, tip_rest, contact=True):
