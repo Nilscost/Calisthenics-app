@@ -258,12 +258,14 @@ kern /= kern.sum()
 for axis in (0, 1):
     pad = np.pad(sheet, [(8, 8) if q == axis else (0, 0) for q in (0, 1)], mode='edge')
     sheet = np.apply_along_axis(lambda r: np.convolve(r, kern, 'valid'), axis, pad)
+zz_, yy_ = np.meshgrid(zs - hip, ys, indexing='ij')
+sheet -= .028 * np.exp(-.5 * ((zz_ + .015) / np.where(zz_ < -.015, .095, .062)) ** 2) * np.sqrt(np.clip(1 - (yy_ / .165) ** 2, 0, 1))      # full, round seat; the small of the back stays in
 print('seat depth behind the hip joint', round(float(hx0 - sheet.min()), 3))
 fi, fj = (V[:, 2] - zs[0]) / (zs[1] - zs[0]), (V[:, 1] - ys[0]) / (ys[1] - ys[0])
 i0, j0 = np.clip(fi.astype(int), 0, len(zs) - 2), np.clip(fj.astype(int), 0, len(ys) - 2)
 ti, tj = np.clip(fi - i0, 0, 1), np.clip(fj - j0, 0, 1)
 on = (sheet[i0, j0] * (1 - ti) + sheet[i0 + 1, j0] * ti) * (1 - tj) + (sheet[i0, j0 + 1] * (1 - ti) + sheet[i0 + 1, j0 + 1] * ti) * tj
-seat = behind * trunk * ramp(V[:, 2], hip - .10, hip - .05) * (1 - ramp(V[:, 2], hip + .10, hip + .17)) * (1 - ramp(np.abs(V[:, 1]), .11, .15))
+seat = behind * trunk * ramp(V[:, 2], hip - .19, hip - .07) * (1 - ramp(V[:, 2], hip + .10, hip + .17)) * (1 - ramp(np.abs(V[:, 1]), .11, .15))
 V[:, 0] += seat * (on - V[:, 0])
 V = smooth(V, .5 * behind * band * trunk, 10)
 front = ramp(V[:, 0], hx0 - .01, hx0 + .03)

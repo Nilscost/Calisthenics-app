@@ -242,7 +242,7 @@ class HumanBody:
         P = self._seat(P, g, R1)
         return self._press(P) if contact else P
 
-    SEAT = .118                                                 # radius of the seat around the hip joints when sitting back
+    SEAT = .108                                                 # radius of the seat around the hip joints when sitting back
 
     def _seat_mask(self):
         """Seat and crotch skin in the rest pose, fading out towards the waist, the flanks and the thighs."""
@@ -254,7 +254,7 @@ class HumanBody:
             low = 1 - ease((v[:, 2] + .06) / .05)                # underside: the skin between the legs belongs to it as well
             inner = 1 - ease((np.abs(v[:, 1]) - .02) / .04)
             back = 1 - ease((v[:, 0] + .045) / .05)
-            tall = ease((v[:, 2] + .24) / .10) * (1 - ease((v[:, 2] - .03) / .10))
+            tall = ease((v[:, 2] + .36) / .15) * (1 - ease((v[:, 2] - .06) / .12))
             self._mask = trunk * tall * np.maximum(back, low * inner) * (1 - ease((np.abs(v[:, 1]) - .11) / .06))
         return self._mask
 
@@ -290,7 +290,7 @@ class HumanBody:
         bent = {}
         for side in 'lr':
             t = unit(g['knee_' + side] - g['hip_' + side])
-            bent[side] = smoothstep(math.atan2(float(t @ R1[:, 0]), float(-t @ R1[:, 2])), math.radians(35), math.radians(95))
+            bent[side] = smoothstep(math.atan2(float(t @ R1[:, 0]), float(-t @ R1[:, 2])), math.radians(10), math.radians(60))
         if max(bent.values()) <= 0:
             return P
         mid = (g['hip_l'] + g['hip_r']) / 2
@@ -299,47 +299,89 @@ class HumanBody:
         t = t * t * (3 - 2 * t)
         w = mask * (bent['l'] * t + bent['r'] * (1 - t))
         amount = max(bent.values())
-        w, soft = w[:, None], np.clip(w * 1.5, 0, 1)[:, None] * .8
+        lean = sum(math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
+        # Skin travels around the hip joint with the bending thigh, keeping its distance from it. Plain skinning averages
+        # positions instead, which cuts straight across the bend: no flesh under the seat and a sharp corner behind.
+        v = self.rest - self.hips
+        ease = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+        each = {x: math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for x, u in ((x, unit(g['knee_' + x] - g['hip_' + x])) for x in 'lr')}
+        bend = np.maximum(each['l'], 0) * t + np.maximum(each['r'], 0) * (1 - t)
+        a0 = np.arctan2(-v[:, 2], -v[:, 0])                      # rest: 0 behind the joint, 90 below it
+        go = a0 + bend * np.clip((a0 + math.radians(45)) / math.radians(112), 0, 1)
+        r0 = np.hypot(v[:, 0], v[:, 2])
+        over = np.clip((np.abs(v[:, 1]) - .07) / .15, 0, 1)
+        full = self.SEAT * np.sqrt(1 - .75 * over ** 2)
+        r0 = r0 + np.maximum(full - r0, 0) * .7 * (bent['l'] * t + bent['r'] * (1 - t))
+        round_ = np.stack([-r0 * np.cos(go), q[:, 1], -r0 * np.sin(go)], 1)
+        w = w * (v[:, 0] < .01)
+        w, soft = w[:, None], np.clip(w * 1.5, 0, 1)[:, None] * .6
         film, H, soft2 = self._film()
-        for step in range(8):                                    # push out to the roll, even out the skin, repeat
-            if step < 6:
-                r = np.hypot(q[:, 0], q[:, 2])
-                over = np.clip((np.abs(q[:, 1]) - .07) / .15, 0, 1)      # rounded ends
-                want = self.SEAT * np.sqrt(1 - .75 * over ** 2)
-                push = (want / np.maximum(r, .03) - 1)[:, None] * [1, 0, 1]
-                q = q + w * (1 if step == 0 else .6) * push * q
-            for _ in range(2):
-                mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
-                q = q + soft * (mean - q)
+        q = q + w * (round_ - q)
+
+        def polar(q):                                            # angle around the hips (continuous), distance, sideways
+            a = np.arctan2(-q[:, 2], -q[:, 0])
+            return np.stack([a + 2 * math.pi * np.round((go - a) / (2 * math.pi)), np.hypot(q[:, 0], q[:, 2]), q[:, 1]], 1)
+
+        def even(q, amount, times):                              # smoothing along the curve: averaging x and z would pull the skin in
+            c = polar(q)
+            for _ in range(times):
+                mean = (c[self.nb].sum(1) - self.pad * c) / self.cnt
+                c = c + amount * (mean - c)
+            out = np.stack([-c[:, 1] * np.cos(c[:, 0]), c[:, 2], -c[:, 1] * np.sin(c[:, 0])], 1)
+            return np.where(amount > 0, out, q)
+        q = even(q, soft, 5)
         # the film is stretched around the hip axis (angle, distance, sideways), so it follows the roll instead of cutting across
-        ang = np.arctan2(-q[:, 2], -q[:, 0])
-        ang = np.where(ang < -math.radians(100), ang + 2 * math.pi, ang)         # 0 behind, 90 below, 180 in front
+        ang = polar(q)[:, 0]                                     # 0 behind, 90 below, 180 in front
         turn = sum(math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
         apart = float(unit(g['knee_l'] - g['hip_l']) @ unit(g['knee_r'] - g['hip_r']))
         straight = min(float(unit(g['knee_' + x] - g['hip_' + x]) @ unit(g['ankle_' + x] - g['knee_' + x])) for x in 'lr')
         together = smoothstep(apart, .955, .985) * smoothstep(straight, .955, .985)        # pike and forward bends only
-        fa, fr_, fy = H @ ang, np.minimum(H @ np.hypot(q[:, 0], q[:, 2]), self.SEAT), H @ q[:, 1]
-        if together > 0:                                         # legs side by side: level with the back of the thighs, no hole
-            v = self.rest - self.hips
-            beside = np.nonzero((np.abs(v[:, 1]) > .045) & (np.abs(v[:, 1]) < .10) & (v[:, 0] < .0) & (v[:, 2] < .10) & (v[:, 2] > -.30))[0]
-            marks = np.radians(np.arange(-60, 181, 5))
-            k = np.exp(-.5 * ((marks[:, None] - ang[beside][None]) / math.radians(6)) ** 2) + 1e-9
-            level = np.interp(fa, marks, (k * np.hypot(q[beside, 0], q[beside, 2])).sum(1) / k.sum(1))
-            fr_ = fr_ + together * np.clip(level - fr_, 0, .05)
-        roll = np.stack([-fr_ * np.cos(fa), fy, -fr_ * np.sin(fa)], 1) * [.96, 1, .96]
-        front = np.clip((fa - turn + math.radians(35)) / math.radians(45), 0, 1)[:, None]    # between the thighs: straight across
-        front = front * front * (3 - 2 * front)
+        fa, fy = H @ ang, H @ q[:, 1]
+        v = self.rest - self.hips
+        beside = np.nonzero((np.abs(v[:, 1]) > .045) & (np.abs(v[:, 1]) < .10) & (v[:, 0] < .0) & (v[:, 2] < .10) & (v[:, 2] > -.30))[0]
+        marks = np.radians(np.arange(-60, 181, 5))
+        k = np.exp(-.5 * ((marks[:, None] - ang[beside][None]) / math.radians(6)) ** 2) + 1e-9
+        level = np.interp(fa, marks, (k * np.hypot(q[beside, 0], q[beside, 2])).sum(1) / k.sum(1))
+        across = H @ np.hypot(q[:, 0], q[:, 2])
+        fr_ = np.minimum(across, level) * (1 - together) + level * .90 * together      # legs side by side: level, no crease
+        roll = np.stack([-fr_ * np.cos(fa), fy, -fr_ * np.sin(fa)], 1) * [.985, 1, .985]
+        front = ease((v[film, 0] + .06) / .06)[:, None]          # crotch and front: straight across between the thighs
         front = front * (1 - together)
         q[film] += amount * (roll * (1 - front) + (H @ q) * front - q[film])
+        rear = 1 - ease((v[:, 0] + .06) / .06)[:, None]
+        q = even(q, amount * soft2 * rear, 8)
         for _ in range(8):
             mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
-            q = q + amount * soft2 * (mean - q)
-        if together > 0:                                         # legs side by side: narrow the crease evenly, so no hole shows
+            q = q + amount * soft2 * (1 - rear) * (mean - q)
+        # between the thighs the skin slopes straight from the seat to the belly: no upright wall that would catch the light
+        belly = q[(np.abs(v[:, 1]) < .02) & (v[:, 0] > .09) & (v[:, 2] > -.02) & (v[:, 2] < .02)].mean(0)
+        under = np.array([-math.cos(lean - .25), 0, -math.sin(lean - .25)]) * self.SEAT * .95
+        line = (belly - under) * [1, 0, 1]
+        long = np.linalg.norm(line)
+        line = line / long
+        off = np.array([-line[2], 0, line[0]])
+        off = off if off @ under > 0 else -off                   # away from the hip joint
+        along = (q - under) @ line / long
+        near = min(bent.values()) * ease((.075 - np.abs(q[:, 1])) / .035) * ease((along - .10) / .18) * ease((1.02 - along) / .12) * (np.abs(v[:, 1]) < .09) * (v[:, 2] < 0) * (v[:, 2] > -.20)
+        q = q - off * (amount * (1 - together) * near * np.maximum((q - under) @ off + .006, 0))[:, None]
+        for _ in range(4):
+            mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
+            q = q + (amount * (1 - together) * .5 * near)[:, None] * (mean - q)
+        if together > 0:                                         # legs side by side: the seat is one dome, level right across
+            wide = np.abs(q[:, 1])
+            ang = np.arctan2(-q[:, 2], -q[:, 0])
+            ang = np.where(ang < -math.radians(100), ang + 2 * math.pi, ang)
+            r = np.hypot(q[:, 0], q[:, 2])
+            rear = (self._mask > .05) | np.isin(np.arange(len(q)), film)
+            flank = np.nonzero(rear & (wide > .060) & (wide < .115))[0]
+            k = np.exp(-.5 * ((marks[:, None] - ang[flank][None]) / math.radians(7)) ** 2) + 1e-9
+            dome = np.interp(ang, marks, (k * r[flank]).sum(1) / k.sum(1)) * 1.02
             ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
-            ids = [self.bones.index(b) for b in ('pelvis', 'thigh1_l', 'thigh1_r', 'thigh2_l', 'thigh2_r')]
-            skin_ = (np.isin(self.wi, ids) * self.ww).sum(1)
-            zone = skin_ * ease((v[:, 2] + .27) / .10) * (1 - ease((v[:, 2] + .11) / .06)) * (1 - ease(v[:, 0] / .05))
-            q[:, 1] *= 1 - amount * together * .72 * zone * (1 - ease((np.abs(v[:, 1]) - .03) / .10))
+            fill = rear * (1 - ease((wide - .045) / .05)) * (1 - ease((ang - lean + math.radians(40)) / math.radians(50)))       # fades out where the legs begin
+            q += (amount * together * fill * np.maximum(dome / np.maximum(r, .03) - 1, 0))[:, None] * [1, 0, 1] * q
+            for _ in range(4):
+                mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
+                q = q + (amount * together * .5 * fill)[:, None] * (mean - q)
         moved = mid + q @ R1.T
         return moved
 
