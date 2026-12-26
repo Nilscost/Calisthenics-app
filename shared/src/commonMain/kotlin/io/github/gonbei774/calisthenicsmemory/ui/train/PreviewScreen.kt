@@ -56,6 +56,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.calisthenics.domain.model.*
 import app.calisthenics.domain.model.Target
 import app.calisthenics.domain.planner.*
@@ -208,13 +209,18 @@ private fun ExerciseRow(
                 FilledTonalIconButton(onClick = { onStep(-1) }, enabled = minusEnabled, modifier = Modifier.size(if (compact) 34.dp else 40.dp).testTag("level_minus_${e.slotId}$sfx")) {
                     Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.stepper_decrease), modifier = Modifier.size(if (compact) 18.dp else 22.dp))
                 }
+                val rawTarget = targetText(e.target, e.perSide, e.loadGrams, e.alternating)
+                val targetStyle = if (compact) {
+                    if (rawTarget.length > 10) MaterialTheme.typography.headlineSmall.copy(fontSize = 16.sp, lineHeight = 18.sp)
+                    else MaterialTheme.typography.headlineSmall
+                } else MaterialTheme.typography.headlineMedium
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
-                        targetText(e.target, e.perSide, e.loadGrams, e.alternating),
-                        style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                        rawTarget,
+                        style = targetStyle,
                         color = if (e.free) AppAccentTheme.colors.text else MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        maxLines = if (compact) 3 else 2,
                         modifier = (if (onTypeNumber != null) Modifier.clickable(onClick = onTypeNumber).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically) else Modifier).testTag("exercise_target_${e.slotId}$sfx"),
                     )
                 }
