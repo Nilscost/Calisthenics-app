@@ -187,16 +187,21 @@ class HumanBody:
                 self.trace, self.given, self.grips = {}, g, q
                 self.pose(f, h, boxes, contact=False, skin=False)
                 seen.append(self.trace)
-            for key in [k for k in seen[0] if k[0] == stage]:
-                v = np.array([t[key] for t in seen], float)
+            for key in sorted({k for t in seen for k in t if k[0] == stage}):
+                # a grip direction only exists while the hand is near the thing it holds: average over those frames only
+                there = np.array([key in t for t in seen], float)
+                blank = np.zeros_like(np.asarray(next(t[key] for t in seen if key in t), float))
+                v = np.array([t.get(key, blank) for t in seen], float)
                 if stage == 'twist':                             # angles are averaged on the circle
-                    v = np.stack([np.cos(v), np.sin(v)], 1)
+                    v = np.stack([np.cos(v), np.sin(v)], 1) * there[:, None]
                 if n > 10:
                     k = np.exp(-.5 * (np.arange(-5, 6) / 2.8) ** 2)
                     k /= k.sum()
                     v = sum(w * np.roll(v, -d, axis=0) for w, d in zip(k, range(-5, 6)))
-                for g, x in zip(given, v):
-                    g[key] = math.atan2(x[1], x[0]) if stage == 'twist' else x
+                    there = sum(w * np.roll(there, -d) for w, d in zip(k, range(-5, 6)))
+                for g, x, w in zip(given, v, there):
+                    if w > 1e-9:
+                        g[key] = math.atan2(x[1], x[0]) if stage == 'twist' else x / w
         free, fix = [], []
         for f, h, g, q in zip(frames, finger_segments, given, grips):
             self.given, self.grips = g, q
