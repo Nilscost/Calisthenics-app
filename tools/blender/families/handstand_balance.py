@@ -321,8 +321,9 @@ def handstand_press_bent_arm():
         pz=sz+.47*math.cos(tilt)
         # Rotate the folded leg instead of pulling the ankle through the hip;
         # the latter makes the knee pole singular halfway up.
-        a=math.radians(154*(1-q**1.4))
-        b=math.radians(-12*(1-q)+27*math.sin(math.pi*q))
+        # The thighs unfold on the belly side (-X): from under the trunk, past horizontal, to straight up.
+        a=math.radians(154+206*q**1.15)
+        b=math.radians(-12*(1-q)-16*math.sin(math.pi*q))
         y=.226*(1-q)-.018*q
         thigh=math.sqrt(.44**2-y*y)
         pole=[thigh*math.sin(a),y,thigh*math.cos(a)]

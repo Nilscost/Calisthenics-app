@@ -228,7 +228,7 @@ def side_lying_leg_tuck():
         # Exact anatomical hip from this fixed side-prop setup.
         h=[-.03*math.sin(math.radians(50))-.09*math.cos(math.radians(50)),0,
            .176-.03*math.cos(math.radians(50))+.09*math.sin(math.radians(50))]
-        u=[-math.cos(a),math.sin(a),0]
+        u=[-math.cos(a),-math.sin(a),0]                         # forward: the belly faces -Y
         # A millimetre of slack avoids a fully locked IK singularity.
         ankle=[h[0]+.44*u[0]-.429,h[1]+.44*u[1],h[2]]
         return _side_pose(ankle_r=ankle,ankle_l=[-.834,0,.08],

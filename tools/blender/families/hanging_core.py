@@ -185,39 +185,37 @@ def heel_hook():
     # Raise the hips enough to pass the feet over the bar, then cross the
     # ankles while both feet are still above the bar plane.
     raised=_hang_pose(1.55,.20,-40,-44,([.01,.08,2.348],[.01,-.08,2.348]),
-                  ((1,0,-1),(1,0,-1)),feet=((.5,0,.8),(.5,0,.8)),
+                  ((-1,0,.35),(-1,0,.35)),feet=((.5,0,.8),(.5,0,.8)),
                   hands=_hands(y=.24,z=WRIST_Z,x=-.045,elbows=((1,1,0),(1,-1,0))))
     up=_hang_pose(1.55,.20,-40,-44,([.01,-.08,2.348],[.01,.08,2.348]),
-                  ((1,0,-1),(1,0,-1)),feet=((.5,0,.8),(.5,0,.8)),
+                  ((-1,0,.35),(-1,0,.35)),feet=((.5,0,.8),(.5,0,.8)),
                   hands=_hands(y=.24,z=WRIST_Z,x=-.045,elbows=((1,1,0),(1,-1,0))))
     # A bent-knee tuck keeps the leg away from its fully straight branch point
     # while the feet travel from the hang up and over the bar.
     tuck=_hang_pose(1.40,.08,-22,-26,([.34,.09,1.25],[.34,-.09,1.25]),
-                  ((1,0,0),(1,0,0)),feet=((.5,0,.8),(.5,0,.8)),
+                  ((.4,0,1),(.4,0,1)),feet=((.5,0,.8),(.5,0,.8)),
                   hands=_hands(y=.24,z=WRIST_Z,x=-.045,elbows=((1,1,0),(1,-1,0))))
     # The feet lift clear above the bar before dropping onto it (and leave it
     # the same way), so they never pass through the bar on the way in or out.
     clear=_hang_pose(1.62,.20,-40,-44,([.12,.08,2.46],[.12,-.08,2.46]),
-                  ((1,0,-1),(1,0,-1)),feet=((.5,0,.8),(.5,0,.8)),
+                  ((-1,0,.35),(-1,0,.35)),feet=((.5,0,.8),(.5,0,.8)),
                   hands=_hands(y=.24,z=WRIST_Z,x=-.045,elbows=((1,1,0),(1,-1,0))))
     # While the ankles trade sides they ride a hair higher on the bar.
     mid=_hang_pose(1.55,.20,-40,-44,([.012,.0,2.352],[.012,.0,2.352]),
-                  ((1,0,-1),(1,0,-1)),feet=((.5,0,.8),(.5,0,.8)),
+                  ((-1,0,.35),(-1,0,.35)),feet=((.5,0,.8),(.5,0,.8)),
                   hands=_hands(y=.24,z=WRIST_Z,x=-.045,elbows=((1,1,0),(1,-1,0))))
-    mid["knee_l"]=[1,0,0]
-    mid["knee_r"]=[1,0,0]
+    mid["knee_l"]=[-.3,1,.3]
+    mid["knee_r"]=[-.3,-1,.3]
     keys=[(0,hang),(.10,hang),(.24,tuck),(.34,clear),(.40,raised),(.47,raised),(.505,mid),(.54,up),(.61,up),
           (.645,mid),(.68,raised),(.71,clear),(.83,tuck),(.94,hang),(.99,hang)]
     for _, pose in keys:
         if pose is mid:
             continue
-        # Forward-and-lateral poles keep the bent knees in front of the bar and
-        # away from the straight-leg branch point.
-        pose["knee_l"]=[1,-1,0]
-        pose["knee_r"]=[1,1,0]
-    # Crossed ankles: each knee follows its leg to the opposite side.
-    up["knee_l"]=[1,1,0]
-    up["knee_r"]=[1,-1,0]
+        # Knees bend towards the chest: in front of the body in the tuck, on the
+        # head side once the legs point up to the bar.
+        pole=[1,0,0] if pose is hang else [.5,.6,1] if pose is tuck else [-.3,1,.3]
+        pose["knee_l"]=pole
+        pose["knee_r"]=[pole[0],-pole[1],pole[2]]
     return dict(seconds=5.8,keys=keys,
                 cam_az=35,cam_el=14,props=[_bar()])
 

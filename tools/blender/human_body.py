@@ -61,19 +61,24 @@ def twist_angle(axis, a, b):
     return math.atan2(np.dot(np.cross(a, b), axis), np.dot(a, b))
 
 
+def share(angle, part):
+    """Part of a twist for a bone in the middle of a limb; fades out towards half a turn, where left and right meet."""
+    return part * angle * (1 - smoothstep(abs(angle), 2.0, math.pi))
+
+
 def smoothstep(x, a, b):
     t = min(1., max(0., (x - a) / (b - a)))
     return t * t * (3 - 2 * t)
 
 
-def carry(R, rest_dir, now, ref_rest, sign):
+def carry(R, rest_dir, now, ref_rest, sign, outward=0.):
     """Trunk frame carried to a raised limb without choosing a twist: the shortest swing near the rest position, a hinge
     about the trunk's left-right axis once the limb is raised (the shortest swing is undefined when it points the other way)."""
     direct = swing(R @ rest_dir, now)
     w = 1 - smoothstep(float(np.dot(R @ rest_dir, now)), -.65, .1)
     ref = direct @ R @ ref_rest
     if w > 0:
-        hinge = sign * np.cross(now, R[:, 1])
+        hinge = sign * np.cross(now, R[:, 1]) + outward * perp(R[:, 1], now)   # raised elbows point forward and out
         ref = (1 - w) * unit(ref) + w * hinge
     return frame(now, ref) @ frame(rest_dir, ref_rest).T
 
@@ -122,22 +127,16 @@ class HumanBody:
             P = P + .55 * (mean - P)
         return P
 
-    def _tangents(self, P):
-        n = np.zeros_like(P)
-        q = P[self.faces]
-        fn = np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1])
-        for k in range(4):
-            np.add.at(n, self.faces[:, k], fn)
-        n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
-        t = P[self.nb[:, 0]] - P
-        t -= n * (t * n).sum(1, keepdims=True)
-        t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
-        return np.stack([n, t, np.cross(n, t)], 2)
+    @staticmethod
+    def _turns(M):
+        """Pure rotations of blended bone matrices (per vertex). Follows the bones, so a folded elbow cannot make it flip."""
+        a = M[:, :, 0] / (np.linalg.norm(M[:, :, 0], axis=1, keepdims=True) + 1e-9)
+        b = M[:, :, 1] - a * (M[:, :, 1] * a).sum(1, keepdims=True)
+        b /= np.linalg.norm(b, axis=1, keepdims=True) + 1e-9
+        return np.stack([a, b, np.cross(a, b)], 2)
 
     def _rest_mush(self):
-        s = self._smooth(self.rest)
-        T = self._tangents(s)
-        self.delta = np.einsum('nji,nj->ni', T, self.rest - s)
+        self.delta = self.rest - self._smooth(self.rest)
         # hands, feet and head keep plain skinning: they are small, detailed and nearly rigid
         keep = np.zeros(len(self.bones))
         for i, b in enumerate(self.bones):
@@ -153,7 +152,7 @@ class HumanBody:
         n = len(frames)
         given = [{} for _ in range(n)]
         # A nearly straight limb has no clear bend direction, so its twist can flip between two frames. Average the
-        # bend directions over neighbouring frames (well bent frames weigh more), then unwrap and ease the twist angles.
+        # bend directions over neighbouring frames (well bent frames weigh more), then ease the twist angles.
         for stage in ('bend', 'twist'):
             seen = []
             for f, h, g in zip(frames, finger_segments, given):
@@ -162,17 +161,14 @@ class HumanBody:
                 seen.append(self.trace)
             for key in [k for k in seen[0] if k[0] == stage]:
                 v = np.array([t[key] for t in seen], float)
-                if stage == 'twist':
-                    v = np.unwrap(v)
-                    v -= 2 * math.pi * round(float(v.mean()) / (2 * math.pi))
-                    if abs(v[-1] - v[0]) > math.pi:              # the clip loops: a full turn cannot be carried over
-                        v = np.array([t[key] for t in seen], float)
+                if stage == 'twist':                             # angles are averaged on the circle
+                    v = np.stack([np.cos(v), np.sin(v)], 1)
                 if n > 10:
                     k = np.exp(-.5 * (np.arange(-5, 6) / 2.8) ** 2)
                     k /= k.sum()
                     v = sum(w * np.roll(v, -d, axis=0) for w, d in zip(k, range(-5, 6)))
                 for g, x in zip(given, v):
-                    g[key] = x
+                    g[key] = math.atan2(x[1], x[0]) if stage == 'twist' else x
         free, fix = [], []
         for f, h, g in zip(frames, finger_segments, given):
             self.given = g
@@ -228,13 +224,14 @@ class HumanBody:
             return None
         M = np.array([A[b][0] for b in self.bones])
         T = np.array([A[b][1] for b in self.bones])
-        P = np.einsum('nk,nkij,nj->ni', self.ww, M[self.wi], self.rest) + np.einsum('nk,nki->ni', self.ww, T[self.wi])
+        blended = np.einsum('nk,nkij->nij', self.ww, M[self.wi])
+        P = np.einsum('nij,nj->ni', blended, self.rest) + np.einsum('nk,nki->ni', self.ww, T[self.wi])
         for side in 'lr':                                       # short-foot drill: the inner arch rises
             lift = fr.get('foot_arch_' + side)
             if lift:
                 P += self._arch(side)[:, None] * np.array([0, 0, max(0., min(.025, lift[0]))])
         s = self._smooth(P)
-        mushed = s + np.einsum('nij,nj->ni', self._tangents(s), self.delta)
+        mushed = s + np.einsum('nij,nj->ni', self._turns(blended), self.delta)
         P = P + self.mush * (mushed - P)
         return self._press(P) if contact else P
 
@@ -295,20 +292,20 @@ class HumanBody:
         back_rest = perp((rs + rw) / 2 * 0 + (re - (rs + rw) / 2), unit(rw - rs))
         back_rest = unit(back_rest * 1 + np.array([-.02, 0, 0]))
         a, f = unit(el - sh), unit(wr - el)
-        carried = carry(R2, ra, a, back_rest, -1)             # upper arm without twist
+        carried = carry(R2, ra, a, back_rest, -1, 1.2 if side == 'l' else -1.2)             # upper arm without twist
         bend = perp(el - (sh + wr) / 2, unit(wr - sh))
         back = self._keep('bend', 'arm_' + side, bend + .025 * (carried @ back_rest))
         ka, kf = np.linalg.norm(el - sh) / np.linalg.norm(re - rs), np.linalg.norm(wr - el) / np.linalg.norm(rw - re)
         full = frame(a, back) @ frame(ra, back_rest).T
         extra = self._keep('twist', 'arm_' + side, twist_angle(a, carried @ back_rest, back))
-        half = rotation(a, .45 * extra) @ carried
+        half = rotation(a, share(extra, .45)) @ carried
         girth = 1.04
 
         def along(rest_axis, k):
             return np.eye(3) * girth + np.outer(rest_axis, rest_axis) * (k - girth)
         put('arm1_' + side, half @ along(ra, ka), rs, sh)
         put('arm2_' + side, full @ along(ra, ka), re, el)
-        fore = frame(f, back) @ frame(rf, back_rest).T
+        fore = frame(f, np.cross(np.cross(a, unit(perp(back, a))), f)) @ frame(rf, back_rest).T   # via the elbow hinge
 
         # hand axes, rest and posed
         u, n, s, segs = (np.asarray(fingers[0], float), np.asarray(fingers[1], float), np.asarray(fingers[2], float), fingers[3])
@@ -317,8 +314,8 @@ class HumanBody:
         rn = np.cross(ru, rsx) if side == 'l' else np.cross(rsx, ru)
         H = np.stack([u, n, s], 1) @ np.stack([ru, rn, rsx], 1).T
         turn = self._keep('twist', 'fore_' + side, twist_angle(f, fore @ rsx, H @ rsx))
-        put('fore1_' + side, rotation(f, .22 * turn) @ fore @ along(rf, kf), re, el)
-        put('fore2_' + side, rotation(f, .68 * turn) @ fore @ along(rf, kf), rw, wr)
+        put('fore1_' + side, rotation(f, share(turn, .22)) @ fore @ along(rf, kf), re, el)
+        put('fore2_' + side, rotation(f, share(turn, .68)) @ fore @ along(rf, kf), rw, wr)
         flat = 0.
         reach = self._surface(wr + u * .05, n) if self.contact else None
         if reach is not None and len(segs) == 9:
@@ -401,13 +398,13 @@ class HumanBody:
         kt, ks = np.linalg.norm(kn - hip) / np.linalg.norm(rk - rh), np.linalg.norm(an - kn) / np.linalg.norm(ra - rk)
         full = frame(t, front) @ frame(rt, front_rest).T
         extra = self._keep('twist', 'leg_' + side, twist_angle(t, carried @ front_rest, front))
-        half = rotation(t, .5 * extra) @ carried
+        half = rotation(t, share(extra, .5)) @ carried
 
         def along(axis, k):
             return np.eye(3) + np.outer(axis, axis) * (k - 1)
         put('thigh1_' + side, half @ along(rt, kt), rh, hip)
         put('thigh2_' + side, full @ along(rt, kt), rk, kn)
-        shin = frame(s, front) @ frame(rsn, front_rest).T
+        shin = frame(s, np.cross(np.cross(t, unit(perp(front, t))), s)) @ frame(rsn, front_rest).T   # via the knee hinge
         Rf = np.stack([fd, np.cross(fd, n), n], 1) @ np.stack([fwd_rest, np.cross(fwd_rest, [0, 0, -1]), [0, 0, -1]], 1).T
         turn = max(-.7, min(.7, twist_angle(s, shin @ front_rest, Rf @ fwd_rest))) * (1 - smoothstep(abs(float(np.dot(fd, s))), .6, .92))
         turn = self._keep('twist', 'shin_' + side, turn)
