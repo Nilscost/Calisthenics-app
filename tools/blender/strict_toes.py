@@ -88,6 +88,12 @@ def with_straight_legs(source):
             if math.sqrt(sum(x * x for x in pole)) <= 1e-8:
                 pole = [1.0, 0.0, 0.0]
             pose["knee_" + side] = pole
+            # Pointed feet travel with the leg (as in the hanging leg raise) and only
+            # take the authored direction near the bar, where the toes touch it.
+            near = _smoothstep(max(0.0, min(1.0, (q - .6) / .4)))
+            front = [-direction[2], 0.0, direction[0]]
+            along = _unit([d + .25 * f for d, f in zip(direction, front)])
+            pose["foot_" + side] = _slerp(along, _unit(pose["foot_" + side]), near)
         keyed.append((t, pose))
     keys = keyed
 

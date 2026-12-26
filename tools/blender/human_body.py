@@ -66,6 +66,12 @@ def share(angle, part):
     return part * angle * (1 - smoothstep(abs(angle), 2.0, math.pi))
 
 
+def _flex(u, R1):
+    """How far a thigh is bent forward in the hip. Folded past 180 degrees it keeps counting up instead of jumping to -180."""
+    a = math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2]))
+    return a + 2 * math.pi if a < -math.pi / 2 else a
+
+
 def smoothstep(x, a, b):
     t = min(1., max(0., (x - a) / (b - a)))
     return t * t * (3 - 2 * t)
@@ -306,7 +312,7 @@ class HumanBody:
         bent = {}
         for side in 'lr':
             t = unit(g['knee_' + side] - g['hip_' + side])
-            bent[side] = smoothstep(math.atan2(float(t @ R1[:, 0]), float(-t @ R1[:, 2])), math.radians(10), math.radians(60))
+            bent[side] = smoothstep(_flex(t, R1), math.radians(10), math.radians(60))
         if max(bent.values()) <= 0:
             return P
         mid = (g['hip_l'] + g['hip_r']) / 2
@@ -315,12 +321,12 @@ class HumanBody:
         t = t * t * (3 - 2 * t)
         w = mask * (bent['l'] * t + bent['r'] * (1 - t))
         amount = max(bent.values())
-        lean = sum(math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
+        lean = sum(_flex(u, R1) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
         # Skin travels around the hip joint with the bending thigh, keeping its distance from it. Plain skinning averages
         # positions instead, which cuts straight across the bend: no flesh under the seat and a sharp corner behind.
         v = self.rest - self.hips
         ease = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
-        each = {x: math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for x, u in ((x, unit(g['knee_' + x] - g['hip_' + x])) for x in 'lr')}
+        each = {x: _flex(u, R1) for x, u in ((x, unit(g['knee_' + x] - g['hip_' + x])) for x in 'lr')}
         bend = np.maximum(each['l'], 0) * t + np.maximum(each['r'], 0) * (1 - t)
         a0 = np.arctan2(-v[:, 2], -v[:, 0])                      # rest: 0 behind the joint, 90 below it
         go = a0 + bend * np.clip((a0 + math.radians(45)) / math.radians(112), 0, 1)
@@ -336,10 +342,12 @@ class HumanBody:
 
         def polar(q):                                            # angle around the hips (continuous), distance, sideways
             a = np.arctan2(-q[:, 2], -q[:, 0])
-            return np.stack([a + 2 * math.pi * np.round((go - a) / (2 * math.pi)), np.hypot(q[:, 0], q[:, 2]), q[:, 1]], 1)
+            return np.stack([a + 2 * math.pi * np.round((np.minimum(go, math.radians(250)) - a) / (2 * math.pi)), np.hypot(q[:, 0], q[:, 2]), q[:, 1]], 1)
 
         def even(q, amount, times):                              # smoothing along the curve: averaging x and z would pull the skin in
             c = polar(q)
+            # points almost opposite their expected angle sit next to the axis and could flip round it: leave those alone
+            amount = amount * ((1 - ease((np.abs(c[:, 0] - go) - 1.6) / 1.1)) * ease((c[:, 1] - .022) / .03))[:, None]
             for _ in range(times):
                 mean = (self._around(c) - self.pad * c) / self.cnt
                 c = c + amount * (mean - c)
@@ -348,10 +356,10 @@ class HumanBody:
         q = even(q, soft, 5)
         # the film is stretched around the hip axis (angle, distance, sideways), so it follows the roll instead of cutting across
         ang = polar(q)[:, 0]                                     # 0 behind, 90 below, 180 in front
-        turn = sum(math.atan2(float(u @ R1[:, 0]), float(-u @ R1[:, 2])) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
+        turn = sum(_flex(u, R1) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
         apart = float(unit(g['knee_l'] - g['hip_l']) @ unit(g['knee_r'] - g['hip_r']))
         straight = min(float(unit(g['knee_' + x] - g['hip_' + x]) @ unit(g['ankle_' + x] - g['knee_' + x])) for x in 'lr')
-        together = smoothstep(apart, .955, .985) * smoothstep(straight, .955, .985)        # pike and forward bends only
+        together = smoothstep(apart, .955, .985) * smoothstep(straight, .72, .985)         # comes in gradually as the knees straighten; pike and forward bends only
         fa, fy = H @ ang, H @ q[:, 1]
         v = self.rest - self.hips
         beside = np.nonzero((np.abs(v[:, 1]) > .045) & (np.abs(v[:, 1]) < .10) & (v[:, 0] < .0) & (v[:, 2] < .10) & (v[:, 2] > -.30))[0]
