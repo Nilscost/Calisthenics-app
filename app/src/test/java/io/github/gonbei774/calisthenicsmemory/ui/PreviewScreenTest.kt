@@ -22,6 +22,8 @@ import app.calisthenics.domain.model.WorkoutPlan
 import app.calisthenics.domain.model.BlockType
 import app.calisthenics.domain.planner.PlanResult
 import app.calisthenics.domain.planner.buildTrainPlan
+import app.calisthenics.domain.progression.ProgressSnapshot
+import io.github.gonbei774.calisthenicsmemory.ui.train.loadCatalog
 import io.github.gonbei774.calisthenicsmemory.session.WorkoutSessionService
 import io.github.gonbei774.calisthenicsmemory.ui.theme.CalisthenicsMemoryTheme
 import io.github.gonbei774.calisthenicsmemory.ui.train.PreviewScreen
@@ -489,6 +491,20 @@ class PreviewScreenTest {
         rule.onNodeWithTag("plan_note_0").assertExists()
         rule.onNodeWithText("Check the notes", substring = true).assertDoesNotExist()
         rule.onNodeWithText("unreviewed draft", substring = true).assertDoesNotExist()
+    }
+
+    // 9.8 T2: no "Finding your level" chip on Preview cards; level stepper stays and finding-set behavior stays.
+    @Test fun findingYourLevelChipIsRemovedWhileStepperAndFindingBehaviorStay() {
+        show(); rule.waitForIdle()
+        rule.onNodeWithTag("finding_chip_push", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Finding your level", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("level_minus_push", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("level_plus_push", useUnmergedTree = true).assertExists()
+        val settings = TrainSettingsStore.load(app)
+        val plan = (buildTrainPlan(loadCatalog(app), io.github.gonbei774.calisthenicsmemory.ui.screens.RoutineStore.load(app),
+            ProgressSnapshot(emptyMap(), emptyMap(), emptyMap(), emptyList()),
+            io.github.gonbei774.calisthenicsmemory.ui.screens.ProfileStore.selected(app), settings) as PlanResult.Ready).plan
+        assertTrue("Expected findingSet blocks to remain active in the plan", plan.blocks.any { it.findingSet })
     }
 
     // 9.6 T07 (D5, D7): general-strength Session A/B top line replaces Mix it up

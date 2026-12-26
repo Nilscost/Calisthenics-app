@@ -252,12 +252,6 @@ private fun ExerciseRow(
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(stringResource(Res.string.preview_slot_tag, index + 1, stringResource(movementTag(v))), style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text, modifier = Modifier.testTag("slot_tag_${e.slotId}$sfx"))
                     Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
-                    if (e.findingSet) Text(
-                        stringResource(Res.string.preview_finding_chip),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppAccentTheme.colors.text,
-                        modifier = Modifier.background(AppAccentTheme.colors.accent.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = Spacing.s, vertical = 2.dp).testTag("finding_chip_${e.slotId}$sfx"),
-                    )
                     swapKind?.let { Caption(stringResource(swapCaption(it)), Modifier.testTag("swap_kind_${e.slotId}$sfx")) }
                 }
                 IconButton(onClick = onSwap, modifier = Modifier.size(36.dp).testTag("swap_${e.slotId}$sfx")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
