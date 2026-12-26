@@ -125,9 +125,25 @@ class HumanBody:
         return found
 
     # ---- delta mush
+    def _around(self, P):
+        """Sum over each vertex's neighbours. Sparse product where scipy exists (much faster), else column by column."""
+        if not hasattr(self, '_ring'):
+            try:
+                from scipy.sparse import csr_matrix
+                n, k = self.nb.shape
+                self._ring = csr_matrix((np.ones(n * k), (np.repeat(np.arange(n), k), self.nb.ravel())), shape=(n, n))
+            except ImportError:
+                self._ring = None
+        if self._ring is not None:
+            return self._ring @ P
+        out = P[self.nb[:, 0]]
+        for j in range(1, self.nb.shape[1]):
+            out += P[self.nb[:, j]]
+        return out
+
     def _smooth(self, P, times=8):
         for _ in range(times):
-            mean = (P[self.nb].sum(1) - self.pad * P) / self.cnt
+            mean = (self._around(P) - self.pad * P) / self.cnt
             P = P + .55 * (mean - P)
         return P
 
@@ -325,7 +341,7 @@ class HumanBody:
         def even(q, amount, times):                              # smoothing along the curve: averaging x and z would pull the skin in
             c = polar(q)
             for _ in range(times):
-                mean = (c[self.nb].sum(1) - self.pad * c) / self.cnt
+                mean = (self._around(c) - self.pad * c) / self.cnt
                 c = c + amount * (mean - c)
             out = np.stack([-c[:, 1] * np.cos(c[:, 0]), c[:, 2], -c[:, 1] * np.sin(c[:, 0])], 1)
             return np.where(amount > 0, out, q)
@@ -351,7 +367,7 @@ class HumanBody:
         rear = 1 - ease((v[:, 0] + .06) / .06)[:, None]
         q = even(q, amount * soft2 * rear, 8)
         for _ in range(8):
-            mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
+            mean = (self._around(q) - self.pad * q) / self.cnt
             q = q + amount * soft2 * (1 - rear) * (mean - q)
         # between the thighs the skin slopes straight from the seat to the belly: no upright wall that would catch the light
         belly = q[(np.abs(v[:, 1]) < .02) & (v[:, 0] > .09) & (v[:, 2] > -.02) & (v[:, 2] < .02)].mean(0)
@@ -365,7 +381,7 @@ class HumanBody:
         near = min(bent.values()) * ease((.075 - np.abs(q[:, 1])) / .035) * ease((along - .10) / .18) * ease((1.02 - along) / .12) * (np.abs(v[:, 1]) < .09) * (v[:, 2] < 0) * (v[:, 2] > -.20)
         q = q - off * (amount * (1 - together) * near * np.maximum((q - under) @ off + .006, 0))[:, None]
         for _ in range(4):
-            mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
+            mean = (self._around(q) - self.pad * q) / self.cnt
             q = q + (amount * (1 - together) * .5 * near)[:, None] * (mean - q)
         if together > 0:                                         # legs side by side: the seat is one dome, level right across
             wide = np.abs(q[:, 1])
@@ -380,7 +396,7 @@ class HumanBody:
             fill = rear * (1 - ease((wide - .045) / .05)) * (1 - ease((ang - lean + math.radians(40)) / math.radians(50)))       # fades out where the legs begin
             q += (amount * together * fill * np.maximum(dome / np.maximum(r, .03) - 1, 0))[:, None] * [1, 0, 1] * q
             for _ in range(4):
-                mean = (q[self.nb].sum(1) - self.pad * q) / self.cnt
+                mean = (self._around(q) - self.pad * q) / self.cnt
                 q = q + (amount * together * .5 * fill)[:, None] * (mean - q)
         moved = mid + q @ R1.T
         return moved
