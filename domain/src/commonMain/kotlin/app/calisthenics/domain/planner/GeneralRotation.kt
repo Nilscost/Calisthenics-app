@@ -233,7 +233,7 @@ fun buildGeneralRoutine(
 
     // Rotating 3 (Pair 4): Core 1 -> front plank chain (A, incl. hollow fallback) | hanging knee/leg raise, fallback floor leg raise without bar (B)
     val customCoreRoute = customCore?.let { catalog.mainRouteFor(it)?.id }
-    val core1A = RotatingOption("anti-extension", customCore?.takeIf { customCoreRoute == "anti-extension" } ?: "plank", Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("anti-extension", "hollow"))
+    val core1A = RotatingOption("anti-extension", customCore?.takeIf { customCoreRoute == "anti-extension" } ?: "plank", Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("anti-extension", "hollow", "lsit"))
     val hangingStart = usableInRoute(catalog, "hanging-legraise", profile, excluded)
     val core1B = if (hangingStart != null) {
         RotatingOption("hanging-legraise", hangingStart, Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("hanging-legraise", "floor-legraise"))
@@ -307,7 +307,7 @@ fun generalSessionSummary(plan: WorkoutPlan, catalog: Catalog): GeneralSessionSu
     val rotating = work.filter { it.slotId in GENERAL_ROTATING_SLOT_IDS }
     if (rotating.isEmpty()) return null
 
-    val routesA = setOf("dip", "hip-bridge", "anti-extension", "hollow", "side-plank", "extension")
+    val routesA = setOf("dip", "hip-bridge", "anti-extension", "hollow", "lsit", "side-plank", "extension")
     val routesB = setOf("hspu", "rdl-hinge", "hanging-legraise", "floor-legraise", "calf")
     val varsB = setOf("pallof-press", "pallof-hold", "plank-shoulder-tap", "plank-arm-leg-reach", "bird-dog")
 

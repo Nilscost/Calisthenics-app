@@ -486,37 +486,7 @@ private class Planner(input: PlanInput) {
         }
         val strengthPool = allPool.filterNot(::isMobilityStretchOrPilatesFlow)
         val pool = strengthPool.filter { !belowFloor(it) }
-        val minShownRank = if (route != null && floor >= 0) {
-            route.mainPath.take(floor + 1).mapNotNull { cat.variation(it)?.difficultyRank }.maxOrNull() ?: 0
-        } else 0
-        fun rank(list: List<ExerciseVariation>) = list.sortedWith(compareBy({ kotlin.math.abs(it.difficultyRank - original.difficultyRank) }, { it.id }))
-        fun rankNotEasier(list: List<ExerciseVariation>): ExerciseVariation? {
-            val hardEnough = list.filter { it.difficultyRank >= minShownRank }
-            return rank(hardEnough.ifEmpty { list }).firstOrNull()
-        }
-        // (1) Next usable step or same-rung alternate of the route (never mobility, stretch, or Pilates flow).
-        val sameRungAlternatives = if (route == null || cat.progressionRoutes.isEmpty()) pool else pool.filter { candidate ->
-            route.members.any { it.variationId == candidate.id && it.role == ProgressionRole.ALTERNATE && it.atVariationId == original.id } &&
-                cat.exerciseGroups.any { it.mainVariationId == original.id && candidate.id in it.alternativeVariationIds }
-        }
-        rank(sameRungAlternatives.filter { slot.intent in it.patterns && slot.area in it.areas }).firstOrNull()?.let { return Sub(it, true) }
-        // still the same route: a step or alternate of this progression at or above the rung already shown, never below it
-        if (route != null && floor >= 0) {
-            rank(pool.filter { c ->
-                slot.intent in c.patterns && slot.area in c.areas &&
-                    (c.id in route.mainPath || route.members.any { it.variationId == c.id && it.role == ProgressionRole.ALTERNATE }) && cat.routeAnchorFor(c.id, route) != null
-            }).firstOrNull()?.let { return Sub(it, true) }
-        }
-        // a pull with no pull equipment: back work on the floor, labelled as back work and needing no acceptance
-        if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(allPool.filter { !belowFloor(it) })?.let { return Sub(it, true, floorBack = true) }
-        // 9.7 P2-03: hinge without a band after single-leg deadlift: sliding leg curls if usable, else fall through to (2) mastered hinge step with rising target.
-        if (slot.intent == Pattern.HINGE && route?.id == "rdl-hinge" && original.id.startsWith("nordic-")) {
-            val slideIds = listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg")
-            val byId = strengthPool.associateBy { it.id }
-            slideIds.mapNotNull { byId[it] }.lastOrNull()?.let { return Sub(it, true) }
-        }
-        // (2) The mastered exercise the person was on (latest mastered main-path step before original), with its level 5 target rising.
-        if (route != null) {
+        val masteredBefore = if (route != null) {
             val origIdx = cat.routeAnchorFor(original.id, route)?.let { route.mainPath.indexOf(it) } ?: -1
             if (origIdx > 0) {
                 route.mainPath.take(origIdx).asReversed()
@@ -526,14 +496,42 @@ private class Planner(input: PlanInput) {
                         id !in excludeIds && v != null && vp != null && 5 in vp.achievedTiers &&
                             !v.demonstrationHold && !v.routineOnly && usable(v) && cat.policyFor(v) != null && !isMobilityStretchOrPilatesFlow(v)
                     }
-                    ?.let { id -> return Sub(cat.variation(id)!!, true) }
-            }
+                    ?.let { cat.variation(it) }
+            } else null
+        } else null
+        fun notMastered(c: ExerciseVariation): Boolean =
+            5 !in input.progress.variations[c.id]?.achievedTiers.orEmpty()
+        val minShownRank = if (route != null && floor >= 0) {
+            route.mainPath.take(floor + 1).mapNotNull { cat.variation(it)?.difficultyRank }.maxOrNull() ?: 0
+        } else 0
+        val masteredMinRank = maxOf(minShownRank, masteredBefore?.difficultyRank ?: 0)
+        fun rank(list: List<ExerciseVariation>) = list.sortedWith(compareBy({ kotlin.math.abs(it.difficultyRank - original.difficultyRank) }, { it.id }))
+        fun rankNotEasier(list: List<ExerciseVariation>): ExerciseVariation? {
+            val hardEnough = list.filter { it.difficultyRank >= masteredMinRank }
+            return rank(if (masteredBefore != null) hardEnough else hardEnough.ifEmpty { list }).firstOrNull()
         }
-        // (3) A same-pattern strength exercise (for core: hollow hold family first). Never mobility, stretch, or Pilates flow while one is usable.
-        if (slot.area == Area.CORE && slot.intent == Pattern.CORE_ANTI_EXTENSION) {
-            val hollowFamily = strengthPool.filter { it.id.startsWith("hollow-") && slot.intent in it.patterns && slot.area in it.areas }
-            rankNotEasier(hollowFamily)?.let { return Sub(it, true) }
+        // (1) Next usable, not-mastered step or same-rung alternate of the route (never mobility, stretch, or Pilates flow).
+        val sameRungAlternatives = if (route == null || cat.progressionRoutes.isEmpty()) pool else pool.filter { candidate ->
+            route.members.any { it.variationId == candidate.id && it.role == ProgressionRole.ALTERNATE && it.atVariationId == original.id } &&
+                cat.exerciseGroups.any { it.mainVariationId == original.id && candidate.id in it.alternativeVariationIds }
         }
+        rank(sameRungAlternatives.filter { notMastered(it) && slot.intent in it.patterns && slot.area in it.areas }).firstOrNull()?.let { return Sub(it, true) }
+        // still the same route: a step or alternate of this progression at or above the rung already shown, never below it
+        if (route != null && floor >= 0) {
+            rank(pool.filter { c ->
+                notMastered(c) && slot.intent in c.patterns && slot.area in c.areas &&
+                    (c.id in route.mainPath || route.members.any { it.variationId == c.id && it.role == ProgressionRole.ALTERNATE }) && cat.routeAnchorFor(c.id, route) != null
+            }).firstOrNull()?.let { return Sub(it, true) }
+        }
+        // a pull with no pull equipment: back work on the floor, labelled as back work and needing no acceptance
+        if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(allPool.filter { !belowFloor(it) })?.let { return Sub(it, true, floorBack = true) }
+        // 9.7 P2-03: hinge without a band after single-leg deadlift: sliding leg curls if usable.
+        if (slot.intent == Pattern.HINGE && route?.id == "rdl-hinge" && original.id.startsWith("nordic-")) {
+            val slideIds = listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg")
+            val byId = strengthPool.associateBy { it.id }
+            slideIds.mapNotNull { byId[it] }.lastOrNull()?.let { return Sub(it, true) }
+        }
+        // (2) Another not-mastered strength exercise of the same pattern at a sensible level (>= mastered rank, never mobility/Pilates/prehab, never already in the workout).
         // 9.7 P2-04: when Core 1 Option A (anti-extension) needs a substitute, avoid stealing Option B (hanging-legraise / floor-legraise).
         val coreBOther = if (slot.id == "core" && route?.id == "anti-extension") {
             setOf("hanging-legraise", "floor-legraise")
@@ -541,9 +539,15 @@ private class Planner(input: PlanInput) {
         fun avoidOtherCore(list: List<ExerciseVariation>) =
             if (coreBOther.isEmpty()) list
             else list.filter { v -> cat.logicalRoutesOf(v.id).intersect(coreBOther).isEmpty() }.ifEmpty { list }
-        // D2: skip exercises clearly easier than what the person has shown on this slot's route when a harder usable one exists
-        rankNotEasier(avoidOtherCore(pool.filter { slot.intent in it.patterns && slot.area in it.areas }))?.let { return Sub(it, true) }
-        rankNotEasier(avoidOtherCore(strengthPool.filter { slot.intent in it.patterns && slot.area in it.areas }))?.let { return Sub(it, true) }
+        val samePatternUnmastered = strengthPool.filter { notMastered(it) && slot.intent in it.patterns && slot.area in it.areas }
+        if (slot.area == Area.CORE && slot.intent == Pattern.CORE_ANTI_EXTENSION) {
+            val hollowFamily = samePatternUnmastered.filter { it.id.startsWith("hollow-") }
+            rankNotEasier(hollowFamily)?.let { return Sub(it, true) }
+        }
+        rankNotEasier(avoidOtherCore(samePatternUnmastered.filter { !belowFloor(it) }))?.let { return Sub(it, true) }
+        rankNotEasier(avoidOtherCore(samePatternUnmastered))?.let { return Sub(it, true) }
+        // (3) Only when no usable unmastered route step or same-pattern exercise at a sensible level exists: repeat the mastered step with a rising target.
+        masteredBefore?.let { return Sub(it, true) }
         // (4) Anything else with MISSING_MOVEMENT note (prefer strength over mobility/stretch/Pilates flow).
         rankNotEasier(pool.filter { slot.area in it.areas })?.let { return Sub(it, false) }
         rankNotEasier(allPool.filter { slot.area in it.areas })?.let { return Sub(it, false) }

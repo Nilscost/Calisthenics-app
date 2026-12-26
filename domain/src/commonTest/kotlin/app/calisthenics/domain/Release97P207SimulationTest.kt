@@ -287,9 +287,9 @@ class Release97P207SimulationTest {
                 day += 2
             }
             if (start.id == "sim-level5-start") {
-                val plankMax = maxTargetByVar["plank-long-lever"] ?: 0
+                // 9.8 T5: plank-long-lever advances to body-saw (no longer repeats mastered RKC plank); pallof-press still rises past 13.
+                assertTrue((maxTargetByVar["body-saw"] ?: 0) > 0, "sim-level5-start should advance to body-saw, seen=$maxTargetByVar")
                 val pallofMax = maxTargetByVar["pallof-press"] ?: 0
-                assertTrue(plankMax >= 55, "sim-level5-start should raise plank-long-lever past 50 s, got max=$plankMax (seen=$maxTargetByVar)")
                 assertTrue(pallofMax >= 14, "sim-level5-start should raise pallof-press past 13, got max=$pallofMax (seen=$maxTargetByVar)")
             }
             if (violations.isNotEmpty()) {
@@ -307,14 +307,27 @@ class Release97P207SimulationTest {
             listOf(RoutineSlot("core", Pattern.CORE_ANTI_EXTENSION, Area.CORE, "plank-long-lever", progressionRouteId = "anti-extension")),
         )
         val actions = listOf(UserAction.SelfAssessment(0, "plank-long-lever", 6))
+        // Isolate the true dead-end case (no other harder CORE_ANTI_EXTENSION exercises usable) to verify the 90 s hold cap.
+        val excluded = catalog.variations
+            .filter { it.id != "plank-long-lever" && Pattern.CORE_ANTI_EXTENSION in it.patterns }
+            .map { it.id }
+            .toSet()
         val evs = mutableListOf<SessionEvidence>()
         var day = 1
         repeat(40) { i ->
             val snap = engine.replay(evs, actions)
-            val res = buildTrainPlan(
-                catalog, routine, snap, levelFiveStartProfile,
-                TrainSettings(goalId = "general", profileId = levelFiveStartProfile.id, rounds = 3, format = WorkoutFormat.STRAIGHT, exercisesPerRound = 1),
-                nowDay = day,
+            val res = generate(
+                PlanInput(
+                    planId = "cap-$i",
+                    createdAtEpochMs = day * 86_400_000L,
+                    nowDay = day,
+                    catalog = catalog,
+                    routine = routine,
+                    draft = app.calisthenics.domain.routine.SessionDraft(durationSeconds = 30 * 60, rounds = 3, focus = setOf(StrengthFocus.CORE), stretchAreas = emptySet(), profileId = levelFiveStartProfile.id, stretchOn = false, warmupOn = false, cooldownOn = false),
+                    profile = levelFiveStartProfile,
+                    progress = snap,
+                    excludedVariationIds = excluded,
+                ),
             )
             assertTrue(res is PlanResult.Ready)
             val plan = res.plan

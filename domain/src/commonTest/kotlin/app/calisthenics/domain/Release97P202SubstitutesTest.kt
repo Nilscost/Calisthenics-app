@@ -75,7 +75,7 @@ class Release97P202SubstitutesTest {
         progressionRouteId = "anti-extension",
     )
 
-    @Test fun bodySawWithoutSlidersStaysOnMasteredPlankLongLeverAndRaisesTarget() {
+    @Test fun bodySawWithoutSlidersAdvancesFromMasteredPlankLongLever() {
         val actions = listOf(
             UserAction.SelfAssessment(0, "plank-long-lever", 5, achievedUpTo = 4),
         )
@@ -88,22 +88,12 @@ class Release97P202SubstitutesTest {
         assertEquals("body-saw", snap.activeInFamily["plank"])
         assertTrue(5 in snap.variations.getValue("plank-long-lever").achievedTiers)
 
+        // 9.8 T5: body-saw now allows a no-equipment socks/towel setup, so it advances directly from mastered plank-long-lever.
         val plan = coreSlotPlan(snap)
         val block = plan.blocks.first { it.type == BlockType.WORK && it.slotId == "core" }
-        assertEquals("plank-long-lever", block.variationId)
-        assertEquals(5, block.prescriptionTier)
+        assertEquals("body-saw", block.variationId)
+        assertEquals(1, block.prescriptionTier)
         assertFalse(plan.notes.any { it.kind == NoteKind.MISSING_MOVEMENT })
-
-        // Training the mastered fallback cleanly raises its level 5 target (+5s for hold).
-        val after = engine.replay(
-            initialEvs + listOf(
-                evClean("f1", "plank-long-lever", day = 8, tier = 5, target = 45),
-                evClean("f2", "plank-long-lever", day = 10, tier = 5, target = 45),
-                evClean("f3", "plank-long-lever", day = 12, tier = 5, target = 45),
-            ),
-            actions,
-        )
-        assertEquals(50, after.variations.getValue("plank-long-lever").topTarget)
     }
 
     @Test fun bodySawWithoutSlidersAndWithoutMasteredPlankUsesHollowFamilyNotPilates() {

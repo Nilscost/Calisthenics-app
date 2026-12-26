@@ -46,16 +46,33 @@ class Release97P301RaisedTargetTest {
         profile: EquipmentProfile,
         day: Int,
         edits: PlanEdits = PlanEdits(),
+        excludedVariationIds: Set<String> = emptySet(),
     ): WorkoutPlan {
-        val res = buildTrainPlan(
-            catalog,
-            routine,
-            snap,
-            profile,
-            TrainSettings(goalId = "general", profileId = profile.id, rounds = 3, format = WorkoutFormat.STRAIGHT, exercisesPerRound = 1),
-            nowDay = day,
-            edits = edits,
-        )
+        val res = if (excludedVariationIds.isEmpty()) {
+            buildTrainPlan(
+                catalog,
+                routine,
+                snap,
+                profile,
+                TrainSettings(goalId = "general", profileId = profile.id, rounds = 3, format = WorkoutFormat.STRAIGHT, exercisesPerRound = 1),
+                nowDay = day,
+                edits = edits,
+            )
+        } else {
+            generate(
+                PlanInput(
+                    planId = "p-$day",
+                    createdAtEpochMs = day * 86_400_000L,
+                    nowDay = day,
+                    catalog = catalog,
+                    routine = routine,
+                    draft = SessionDraft(durationSeconds = 30 * 60, rounds = 3, focus = setOf(StrengthFocus.FULL_BODY), stretchAreas = emptySet(), profileId = profile.id, stretchOn = false, warmupOn = false, cooldownOn = false, format = WorkoutFormat.STRAIGHT),
+                    profile = profile,
+                    progress = snap,
+                    excludedVariationIds = excludedVariationIds,
+                ),
+            )
+        }
         assertTrue(res is PlanResult.Ready, "plan failed: $res")
         return res.plan
     }
@@ -90,13 +107,14 @@ class Release97P301RaisedTargetTest {
         profile: EquipmentProfile,
         startDay: Int = 1,
         sessions: Int = 3,
+        excludedVariationIds: Set<String> = emptySet(),
     ): Pair<MutableList<SessionEvidence>, MutableList<UserAction>> {
         val actions = mutableListOf<UserAction>(UserAction.SelfAssessment(0, vid, 6))
         val evs = mutableListOf<SessionEvidence>()
         var day = startDay
         repeat(sessions) { i ->
             val snap = engine.replay(evs, actions)
-            val plan = planFor(routine, snap, profile, day)
+            val plan = planFor(routine, snap, profile, day, excludedVariationIds = excludedVariationIds)
             evs += doneWithoutLogs("$vid-seed-$i", day, plan)
             day += 2
         }
@@ -105,18 +123,20 @@ class Release97P301RaisedTargetTest {
 
     @Test fun plankLongLeverKeepsRisingWithoutLoggedNumbers() {
         val routine = singleRoutine("core", "plank-long-lever", Pattern.CORE_ANTI_EXTENSION, Area.CORE, "anti-extension")
-        val (evs, actions) = masterToTopTarget("plank-long-lever", routine, noSlidersProfile, sessions = 3)
+        // Isolate the true dead-end case (no other harder CORE_ANTI_EXTENSION exercises usable) to verify the rising-target engine rule.
+        val excluded = catalog.variations.filter { it.id != "plank-long-lever" && Pattern.CORE_ANTI_EXTENSION in it.patterns }.map { it.id }.toSet()
+        val (evs, actions) = masterToTopTarget("plank-long-lever", routine, noSlidersProfile, sessions = 3, excludedVariationIds = excluded)
         val at50 = engine.replay(evs, actions).variations.getValue("plank-long-lever")
         assertEquals(50, at50.topTarget)
 
-        val plan50 = planFor(routine, engine.replay(evs, actions), noSlidersProfile, day = 10)
+        val plan50 = planFor(routine, engine.replay(evs, actions), noSlidersProfile, day = 10, excludedVariationIds = excluded)
         val work50 = plan50.blocks.filter { it.type == BlockType.WORK && it.variationId == "plank-long-lever" }
         assertTrue(work50.isNotEmpty() && work50.all { it.levelFiveEligible && it.target?.value == 50 })
 
         var day = 10
         repeat(6) { i ->
             val snap = engine.replay(evs, actions)
-            val plan = planFor(routine, snap, noSlidersProfile, day)
+            val plan = planFor(routine, snap, noSlidersProfile, day, excludedVariationIds = excluded)
             evs += doneWithoutLogs("plank-raise-$i", day, plan)
             day += 2
         }
@@ -141,13 +161,14 @@ class Release97P301RaisedTargetTest {
 
     @Test fun pikePushupFallbackKeepsRisingWithoutLoggedNumbers() {
         val routine = singleRoutine("push2", "pike-pushup", Pattern.PUSH_VERTICAL, Area.UPPER_BODY, "hspu")
-        val (evs, actions) = masterToTopTarget("pike-pushup", routine, floorOnlyProfile, sessions = 3)
+        val excluded = catalog.variations.filter { it.id != "pike-pushup" && Pattern.PUSH_VERTICAL in it.patterns }.map { it.id }.toSet()
+        val (evs, actions) = masterToTopTarget("pike-pushup", routine, floorOnlyProfile, sessions = 3, excludedVariationIds = excluded)
         assertEquals(13, engine.replay(evs, actions).variations.getValue("pike-pushup").topTarget)
 
         var day = 10
         repeat(6) { i ->
             val snap = engine.replay(evs, actions)
-            val plan = planFor(routine, snap, floorOnlyProfile, day)
+            val plan = planFor(routine, snap, floorOnlyProfile, day, excludedVariationIds = excluded)
             evs += doneWithoutLogs("pike-raise-$i", day, plan)
             day += 2
         }
@@ -171,13 +192,15 @@ class Release97P301RaisedTargetTest {
         assertEquals(11, chinAfter.workingTarget)
 
         val dipRoutine = singleRoutine("push2", "dip-parallel", Pattern.PUSH_VERTICAL, Area.UPPER_BODY, "dip")
-        val (dipEvs, dipActions) = masterToTopTarget("dip-parallel", dipRoutine, floorOnlyProfile.copy(items = listOf(EquipmentItem("dip-support"))), sessions = 2)
+        val dipProfile = floorOnlyProfile.copy(items = listOf(EquipmentItem("dip-support")))
+        val dipExcluded = catalog.variations.filter { it.id != "dip-parallel" && Pattern.PUSH_VERTICAL in it.patterns }.map { it.id }.toSet()
+        val (dipEvs, dipActions) = masterToTopTarget("dip-parallel", dipRoutine, dipProfile, sessions = 2, excludedVariationIds = dipExcluded)
         assertEquals(11, engine.replay(dipEvs, dipActions).variations.getValue("dip-parallel").topTarget)
 
         day = 10
         repeat(4) { i ->
             val snap = engine.replay(dipEvs, dipActions)
-            val plan = planFor(dipRoutine, snap, floorOnlyProfile.copy(items = listOf(EquipmentItem("dip-support"))), day)
+            val plan = planFor(dipRoutine, snap, dipProfile, day, excludedVariationIds = dipExcluded)
             dipEvs += doneWithoutLogs("dip-raise-$i", day, plan)
             day += 2
         }

@@ -105,7 +105,7 @@ class Release97P203NoDuplicatesTest {
         assertTrue(vid != null && vid.startsWith("slide-"), "expected sliding leg curl, got $vid")
     }
 
-    @Test fun hingeWithoutBandStaysOnMasteredSingleLegDeadliftWhenSlidesUnmet() {
+    @Test fun hingeWithoutBandMovesToNotMasteredSamePatternWhenSlidesUnmet() {
         val actions = listOf(
             UserAction.SelfAssessment(0, "single-leg-deadlift", 5, achievedUpTo = 4),
         )
@@ -131,8 +131,12 @@ class Release97P203NoDuplicatesTest {
             ),
         ) as PlanResult.Ready).plan
         val block = plan.blocks.first { it.type == BlockType.WORK && it.slotId == "hinge" }
-        assertEquals("single-leg-deadlift", block.variationId)
-        assertEquals(5, block.prescriptionTier)
+        val chosen = catalog.variation(block.variationId!!)!!
+        val masteredRank = catalog.variation("single-leg-deadlift")!!.difficultyRank
+        // 9.8 T5: must not repeat mastered single-leg-deadlift while a usable not-mastered HINGE exercise at >= rank exists.
+        assertTrue(chosen.id != "single-leg-deadlift", "Must move off mastered single-leg-deadlift, got ${chosen.id}")
+        assertTrue(Pattern.HINGE in chosen.patterns && chosen.difficultyRank >= masteredRank)
+        assertFalse(chosen.kind == Kind.MOBILITY || chosen.kind == Kind.STRETCH || chosen.id.startsWith("pilates-"))
     }
 
     @Test fun explicitHandAddedSlotMayStillRepeatVariation() {
