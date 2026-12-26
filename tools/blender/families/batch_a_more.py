@@ -44,7 +44,7 @@ def walking_lunge():
     def pose(lead, step, depth):
         rear = 'l' if lead == 'r' else 'r'
         k = base_pose(pelvis=[.35 * step, 0, .955 - .395 * depth], p1=4 * step, p2=6 * step, hp=-6,
-                      **both(wrist_rel=[.02, .06, -.5]))
+                      **both(wrist_rel=[-.045, .005, -.385], elbow=[-1, .45, 0], hand=[.5, -.3, -1]))
         # rear foot stays where it stood; its heel rises as the body moves forward and down
         toe = [.20, y[rear], .08 + .045 * step]
         ankle, foot = _toe_planted(toe, 55 * step, y[rear])
@@ -77,7 +77,8 @@ def split_squat():
     def pose(d):
         k = base_pose(pelvis=[.04 * d, 0, .850 - .350 * d], p1=2 + 4 * d, p2=3 + 6 * d, hp=-5,
                       ankle_r=[.45, -.10, .08], foot_r=[1, 0, 0], knee_r=[1, 0, 0],
-                      ankle_l=ra, foot_l=rf, knee_l=[0, 0, -1], **both(wrist_rel=[.02, .06, -.5]))
+                      ankle_l=ra, foot_l=rf, knee_l=[0, 0, -1],      # hands on the hips: hanging, the far fingers show under the thigh
+                      **both(wrist_rel=[-.045, .005, -.385], elbow=[-1, .45, 0], hand=[.5, -.3, -1]))
         k['head_detail'] = 1
         return k
     phases = [(0, dict(d=0.)), (.12, dict(d=0.)), (.45, dict(d=1.)), (.58, dict(d=1.)), (.92, dict(d=0.))]

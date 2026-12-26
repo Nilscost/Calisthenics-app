@@ -101,7 +101,8 @@ def stretch_hip_flexor():
     # Key a: upright, pelvis under the hip. Key b: pelvis tucked and shifted forward, back hip opens.
     back = dict(ankle_r=[-0.55, -0.10, 0.08], foot_r=[-0.95, 0, -0.3], knee_r=[1, 0, -0.5])
     front = dict(ankle_l=[0.40, 0.10, 0.08], foot_l=[1, 0, 0], knee_l=[1, 0, 0])
-    arms = dict(wrist_l_rel=[0.02, 0.04, -0.565], wrist_r_rel=[0.02, -0.04, -0.565])
+    # hands on the hips: hanging, the far fingers show under the front thigh
+    arms = dict(wrist_l_rel=[.025, .005, -.423], wrist_r_rel=[.025, -.005, -.423], elbow_l=[-1, .35, 0], elbow_r=[-1, -.35, 0], hand_l=[.5, -.3, -1], hand_r=[.5, .3, -1])
     a = base_pose(pelvis=[-0.12, 0.0, 0.53], p1=0, p2=0, hp=0, **back, **front, **arms)
     b = base_pose(pelvis=[-0.06, 0.0, 0.52], p1=-5, p2=-5, hp=0, **back, **front, **arms)
     return dict(seconds=4.0, keys=rep(a, b), cam_az=35, cam_el=15, props=[])
