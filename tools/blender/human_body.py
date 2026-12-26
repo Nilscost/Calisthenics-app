@@ -1,0 +1,444 @@
+"""Anatomical figure driven by our clip joints (numpy only: used by render.py in Blender and by previews without it).
+
+The mesh comes from the MakeHuman base mesh and rig weights (CC0, see body/README.md). Every clip keeps its authored joints;
+this module only wraps skin around them: one affine map per bone, linear blending, then a delta-mush pass that keeps
+elbows, knees, hips and shoulders from collapsing.
+"""
+import math
+import os
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def unit(v, fallback=None):
+    v = np.asarray(v, float)
+    n = np.linalg.norm(v)
+    if n < 1e-9:
+        return np.asarray(fallback if fallback is not None else (0, 0, 1), float)
+    return v / n
+
+
+def perp(v, axis):
+    return v - axis * np.dot(v, axis)
+
+
+def frame(axis, ref):
+    """Columns: axis, side = ref made perpendicular, third."""
+    a = unit(axis)
+    r = perp(np.asarray(ref, float), a)
+    if np.linalg.norm(r) < 1e-6:
+        r = perp(np.array([1., 0, 0]) if abs(a[0]) < .8 else np.array([0, 1., 0]), a)
+    r = unit(r)
+    return np.stack([a, r, np.cross(a, r)], 1)
+
+
+def rotation(axis, angle):
+    x, y, z = unit(axis)
+    c, s = math.cos(angle), math.sin(angle)
+    C = 1 - c
+    return np.array([[c + x*x*C, x*y*C - z*s, x*z*C + y*s], [y*x*C + z*s, c + y*y*C, y*z*C - x*s], [z*x*C - y*s, z*y*C + x*s, c + z*z*C]])
+
+
+def swing(a, b):
+    """Smallest rotation taking direction a to direction b."""
+    a, b = unit(a), unit(b)
+    ax = np.cross(a, b)
+    s, c = np.linalg.norm(ax), float(np.dot(a, b))
+    if s < 1e-8:
+        if c > 0:
+            return np.eye(3)
+        ax = np.cross(a, [1, 0, 0] if abs(a[0]) < .8 else [0, 1, 0])
+        return rotation(ax, math.pi)
+    return rotation(ax, math.atan2(s, c))
+
+
+def twist_angle(axis, a, b):
+    """Signed angle about axis from a to b."""
+    axis = unit(axis)
+    a, b = perp(a, axis), perp(b, axis)
+    return math.atan2(np.dot(np.cross(a, b), axis), np.dot(a, b))
+
+
+def smoothstep(x, a, b):
+    t = min(1., max(0., (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def carry(R, rest_dir, now, ref_rest, sign):
+    """Trunk frame carried to a raised limb without choosing a twist: the shortest swing near the rest position, a hinge
+    about the trunk's left-right axis once the limb is raised (the shortest swing is undefined when it points the other way)."""
+    direct = swing(R @ rest_dir, now)
+    w = 1 - smoothstep(float(np.dot(R @ rest_dir, now)), -.65, .1)
+    ref = direct @ R @ ref_rest
+    if w > 0:
+        hinge = sign * np.cross(now, R[:, 1])
+        ref = (1 - w) * unit(ref) + w * hinge
+    return frame(now, ref) @ frame(rest_dir, ref_rest).T
+
+
+class HumanBody:
+    def __init__(self, path=None):
+        d = np.load(path or os.path.join(HERE, 'body', 'human.npz'))
+        self.rest = d['verts'].astype(float)
+        self.faces = d['faces']
+        self.wi, self.ww = d['wi'].astype(int), d['ww'].astype(float)
+        self.bones = [str(b) for b in d['bones']]
+        self.J = {str(k): v.astype(float) for k, v in zip(d['joint_names'], d['joints'])}
+        self.nb, self.cnt = d['nb'], d['cnt'].astype(float)[:, None]
+        self.pad = (self.nb.shape[1] - self.cnt)
+        J = self.J
+        self.hips = (J['l-upper-leg'] + J['r-upper-leg']) / 2
+        self.shoulders = (J['l-shoulder'] + J['r-shoulder']) / 2
+        self.trace, self.given = {}, {}
+        self._rest_mush()
+
+    def region(self, *bones):
+        """Per vertex: does it belong mainly to one of these bones?"""
+        ids = [self.bones.index(b) for b in bones]
+        return np.isin(self.wi[np.arange(len(self.wi)), np.argmax(self.ww, 1)], ids)
+
+    def palm_faces(self):
+        """Faces of both palms and finger pads, for the coloured palm of the grip close-ups."""
+        q = self.rest[self.faces]
+        fn = np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1])
+        fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+        found = set()
+        for side in 'lr':
+            J, p = self.J, side + '-'
+            u = unit(J[p + 'finger-3-1'] - J[p + 'hand'])
+            s = unit(perp(J[p + 'finger-2-1'] - J[p + 'finger-5-1'], u))
+            n = np.cross(u, s) if side == 'l' else np.cross(s, u)
+            hand = self.region('hand_' + side, *[f'f{i}{k}_{side}' for i in range(2, 6) for k in (1, 2, 3)])
+            ok = hand[self.faces].all(1) & (fn @ n > .55) & ((q.mean(1) - J[p + 'hand']) @ u > .012)
+            found.update(frozenset(f) for f in self.faces[ok].tolist())
+        return found
+
+    # ---- delta mush
+    def _smooth(self, P, times=8):
+        for _ in range(times):
+            mean = (P[self.nb].sum(1) - self.pad * P) / self.cnt
+            P = P + .55 * (mean - P)
+        return P
+
+    def _tangents(self, P):
+        n = np.zeros_like(P)
+        q = P[self.faces]
+        fn = np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1])
+        for k in range(4):
+            np.add.at(n, self.faces[:, k], fn)
+        n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+        t = P[self.nb[:, 0]] - P
+        t -= n * (t * n).sum(1, keepdims=True)
+        t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
+        return np.stack([n, t, np.cross(n, t)], 2)
+
+    def _rest_mush(self):
+        s = self._smooth(self.rest)
+        T = self._tangents(s)
+        self.delta = np.einsum('nji,nj->ni', T, self.rest - s)
+        # hands, feet and head keep plain skinning: they are small, detailed and nearly rigid
+        keep = np.zeros(len(self.bones))
+        for i, b in enumerate(self.bones):
+            if b == 'head' or b.startswith(('hand', 'f1', 'f2', 'f3', 'f4', 'f5', 'foot', 'toes')):
+                keep[i] = 1
+        rigid = (keep[self.wi] * self.ww).sum(1)
+        self.mush = np.clip(1 - 1.4 * rigid, 0, 1)[:, None]
+
+    # ---- pose
+    def animate(self, frames, finger_segments, boxes=()):
+        """Vertices of a whole looping clip. Contact fixes (flat hands, bent toes, pressed skin) fade in and out over five
+        frames, so nothing pops when a hand or foot reaches or leaves a surface."""
+        n = len(frames)
+        given = [{} for _ in range(n)]
+        # A nearly straight limb has no clear bend direction, so its twist can flip between two frames. Average the
+        # bend directions over neighbouring frames (well bent frames weigh more), then unwrap and ease the twist angles.
+        for stage in ('bend', 'twist'):
+            seen = []
+            for f, h, g in zip(frames, finger_segments, given):
+                self.trace, self.given = {}, g
+                self.pose(f, h, boxes, contact=False, skin=False)
+                seen.append(self.trace)
+            for key in [k for k in seen[0] if k[0] == stage]:
+                v = np.array([t[key] for t in seen], float)
+                if stage == 'twist':
+                    v = np.unwrap(v)
+                    v -= 2 * math.pi * round(float(v.mean()) / (2 * math.pi))
+                    if abs(v[-1] - v[0]) > math.pi:              # the clip loops: a full turn cannot be carried over
+                        v = np.array([t[key] for t in seen], float)
+                if n > 10:
+                    k = np.exp(-.5 * (np.arange(-5, 6) / 2.8) ** 2)
+                    k /= k.sum()
+                    v = sum(w * np.roll(v, -d, axis=0) for w, d in zip(k, range(-5, 6)))
+                for g, x in zip(given, v):
+                    g[key] = x
+        free, fix = [], []
+        for f, h, g in zip(frames, finger_segments, given):
+            self.given = g
+            free.append(self.pose(f, h, boxes, contact=False))
+            fix.append(self.pose(f, h, boxes) - free[-1])
+        self.given = {}
+        out = []
+        for i in range(n):
+            soft = sum(w * fix[(i + d) % n] for d, w in ((-2, .1), (-1, .22), (0, .36), (1, .22), (2, .1))) if n > 4 else fix[i]
+            p = free[i] + soft
+            p[:, 2] = np.maximum(p[:, 2], .001)
+            out.append(p)
+        return out
+
+    def _keep(self, kind, name, value):
+        """Record a bend direction or twist angle, or replace it by the one animate() smoothed over time."""
+        key = (kind, name)
+        self.trace[key] = value
+        return self.given.get(key, value)
+
+    def pose(self, fr, finger_segments, boxes=(), contact=True, skin=True):
+        """finger_segments: {'l': (u, n, s, segs), 'r': ...} from render.hand_segments, as plain sequences."""
+        J, A = self.J, {}
+        self.contact = contact
+        self.boxes = [(np.asarray(b['center'], float), np.asarray(b['size'], float) / 2) for b in boxes]
+        g = {k: np.asarray(v, float) for k, v in fr.items() if isinstance(v, (list, tuple)) and len(v) == 3}
+        up1, up2 = unit(g['pelvis_up']), unit(g['chest_up'])
+        l1, l2 = unit(perp(g.get('pelvis_left', np.array([0, 1., 0])), up1)), unit(perp(g.get('chest_left', np.array([0, 1., 0])), up2))
+        R1, R2 = np.stack([np.cross(l1, up1), l1, up1], 1), np.stack([np.cross(l2, up2), l2, up2], 1)
+
+        def put(name, M, rest_at, at):
+            A[name] = (M, at - M @ rest_at)
+
+        # trunk: both halves meet at the spine joint
+        height = self.shoulders[2] - self.hips[2]
+        waist = self.hips + (self.shoulders - self.hips) * .54
+        spine = g['spine']
+        low = (np.linalg.norm(g['spine'] - g['pelvis']) + .03) / (.54 * height)
+        high = (np.linalg.norm(g['chest'] - g['spine']) - .03) / (.46 * height)
+        put('pelvis', R1 @ np.diag([1, .92, low]), waist, spine)
+        put('chest', R2 @ np.diag([1, 1, high]), waist, spine)
+        up3 = unit(g['head'] - g['neck'])
+        l3 = unit(perp(g.get('head_left', l2), up3))
+        R3 = np.stack([np.cross(l3, up3), l3, up3], 1)
+        skull = J['head'] + np.array([.012, 0, .045])
+        put('head', R3, skull, g['head'] + up3 * .018)
+
+        for side in 'lr':
+            self._arm(A, g, fr, side, R2, put, finger_segments[side])
+            self._leg(A, g, side, R1, put)
+
+        if not skin:
+            return None
+        M = np.array([A[b][0] for b in self.bones])
+        T = np.array([A[b][1] for b in self.bones])
+        P = np.einsum('nk,nkij,nj->ni', self.ww, M[self.wi], self.rest) + np.einsum('nk,nki->ni', self.ww, T[self.wi])
+        for side in 'lr':                                       # short-foot drill: the inner arch rises
+            lift = fr.get('foot_arch_' + side)
+            if lift:
+                P += self._arch(side)[:, None] * np.array([0, 0, max(0., min(.025, lift[0]))])
+        s = self._smooth(P)
+        mushed = s + np.einsum('nij,nj->ni', self._tangents(s), self.delta)
+        P = P + self.mush * (mushed - P)
+        return self._press(P) if contact else P
+
+    def _arch(self, side):
+        J, p = self.J, side + '-'
+        a, b = J[p + 'ankle'], (J[p + 'toe-1-1'] + J[p + 'toe-4-1']) / 2
+        t = (self.rest[:, 0] - a[0] + .01) / (b[0] - a[0] + .01)
+        inner = np.clip(.5 + (b[1] - self.rest[:, 1]) * (1 if side == 'l' else -1) / .05, 0, 1)
+        return self.region('foot_' + side) * np.clip(4 * t * (1 - t), 0, 1) * inner
+
+    # ---- contact
+    def _surface(self, at, n):
+        """Distance from a point along n to the floor or the first box face, or None."""
+        best = at[2] / -n[2] if n[2] < -.3 else None
+        for c, h in self.boxes:
+            o = (at - c)
+            with np.errstate(divide='ignore', invalid='ignore'):
+                t1, t2 = (-h - o) / n, (h - o) / n
+            near, far = np.nanmax(np.minimum(t1, t2)), np.nanmin(np.maximum(t1, t2))
+            if near <= far and near > -.03 and (best is None or near < best):
+                best = near
+        return best
+
+    def _press(self, P):
+        """Skin rests on surfaces: what would sink into the floor or a box is flattened against the face it came from."""
+        P = P.copy()
+        P[:, 2] = np.maximum(P[:, 2], .001)
+        if not self.boxes:
+            return P
+        owner = self.wi[np.arange(len(P)), np.argmax(self.ww, 1)]
+        count = np.bincount(owner, minlength=len(self.bones))
+        centre = np.stack([np.bincount(owner, P[:, k], minlength=len(self.bones)) for k in range(3)], 1) / np.maximum(count, 1)[:, None]
+        for c, h in self.boxes:
+            inside = (np.abs(P - c) < h).all(1)
+            if not inside.any():
+                continue
+            out = np.abs(centre - c) - h
+            axis = np.argmax(out, 1)
+            sign = np.sign((centre - c)[np.arange(len(axis)), axis])
+            free = out[np.arange(len(axis)), axis] > -.01        # the body part itself is outside this box
+            i = np.nonzero(inside & free[owner])[0]
+            a, sg = axis[owner[i]], sign[owner[i]]
+            depth = h[a] - sg * (P[i, a] - c[a])
+            t = np.clip((depth - .05) / .05, 0, 1)              # deeper than skin can give: leave it to the pose
+            P[i, a] += sg * (depth + .001) * (1 - t * t * (3 - 2 * t))
+        return P
+
+    def _arm(self, A, g, fr, side, R2, put, fingers):
+        J, p = self.J, side + '-'
+        sh, el, wr = g['shoulder_' + side], g['elbow_' + side], g['wrist_' + side]
+        rs, re, rw, rc = J[p + 'shoulder'], J[p + 'elbow'], J[p + 'hand'], J[p + 'clavicle']
+        # collar bone: from the sternum to the shoulder, lifted a little with a raised arm
+        M2, t2 = A['chest']
+        base = M2 @ rc + t2
+        put('clav_' + side, swing(M2 @ (rs - rc), sh - base) @ M2, rs, sh)
+
+        ra, rf = unit(re - rs), unit(rw - re)
+        back_rest = perp((rs + rw) / 2 * 0 + (re - (rs + rw) / 2), unit(rw - rs))
+        back_rest = unit(back_rest * 1 + np.array([-.02, 0, 0]))
+        a, f = unit(el - sh), unit(wr - el)
+        carried = carry(R2, ra, a, back_rest, -1)             # upper arm without twist
+        bend = perp(el - (sh + wr) / 2, unit(wr - sh))
+        back = self._keep('bend', 'arm_' + side, bend + .025 * (carried @ back_rest))
+        ka, kf = np.linalg.norm(el - sh) / np.linalg.norm(re - rs), np.linalg.norm(wr - el) / np.linalg.norm(rw - re)
+        full = frame(a, back) @ frame(ra, back_rest).T
+        extra = self._keep('twist', 'arm_' + side, twist_angle(a, carried @ back_rest, back))
+        half = rotation(a, .45 * extra) @ carried
+        girth = 1.04
+
+        def along(rest_axis, k):
+            return np.eye(3) * girth + np.outer(rest_axis, rest_axis) * (k - girth)
+        put('arm1_' + side, half @ along(ra, ka), rs, sh)
+        put('arm2_' + side, full @ along(ra, ka), re, el)
+        fore = frame(f, back) @ frame(rf, back_rest).T
+
+        # hand axes, rest and posed
+        u, n, s, segs = (np.asarray(fingers[0], float), np.asarray(fingers[1], float), np.asarray(fingers[2], float), fingers[3])
+        ru = unit(J[p + 'finger-3-1'] - rw)
+        rsx = unit(perp(J[p + 'finger-2-1'] - J[p + 'finger-5-1'], ru))
+        rn = np.cross(ru, rsx) if side == 'l' else np.cross(rsx, ru)
+        H = np.stack([u, n, s], 1) @ np.stack([ru, rn, rsx], 1).T
+        turn = self._keep('twist', 'fore_' + side, twist_angle(f, fore @ rsx, H @ rsx))
+        put('fore1_' + side, rotation(f, .22 * turn) @ fore @ along(rf, kf), re, el)
+        put('fore2_' + side, rotation(f, .68 * turn) @ fore @ along(rf, kf), rw, wr)
+        flat = 0.
+        reach = self._surface(wr + u * .05, n) if self.contact else None
+        if reach is not None and len(segs) == 9:
+            grip = float(np.dot(unit(np.subtract(segs[0][1], segs[0][0])), n))
+            flat = (1 - smoothstep(reach, .055, .085)) * (1 - smoothstep(grip, .25, .5))
+        palm = .021                                             # wrist joint to palm skin
+        shift = flat * n * max(-.03, min(.03, (reach or 0) - palm)) if flat else 0
+        put('hand_' + side, H, rw, wr + shift)
+        self._fingers(A, side, H, segs, u, n, s, put, flat)
+
+    def _fingers(self, A, side, H, segs, u, n, s, put, flat=0.):
+        J, p = self.J, side + '-finger-'
+        Mh, th = A['hand_' + side]
+        for i in range(5):                                      # 0..3 = index..little, 4 = thumb
+            name = 1 if i == 4 else i + 2
+            pts = [J[f'{p}{name}-{k}'] for k in (1, 2, 3, 4)]
+            rest = [unit(b - a) for a, b in zip(pts, pts[1:])]
+            if i < 4:
+                own = segs[3*i:3*i+3] if len(segs) >= 14 else segs[2*i:2*i+2]
+                d1, d2 = unit(np.subtract(own[-2][1], own[-2][0])), unit(np.subtract(own[-1][1], own[-1][0]))
+                if len(own) == 3:
+                    d0 = unit(np.subtract(own[0][1], own[0][0]))
+                    dirs = [d0, d1, d2]
+                else:
+                    hinge = np.cross(d1, d2)
+                    ang = math.atan2(np.linalg.norm(hinge), np.dot(d1, d2))
+                    hinge = unit(hinge, np.cross(u, n))
+                    relaxed = math.radians(8)
+                    dirs = [d1, rotation(hinge, .8 * ang + relaxed) @ d1 if ang > .02 else rotation(np.cross(u, n), relaxed) @ d1,
+                            rotation(hinge, min(1.35 * ang, ang + .6) + 1.6 * relaxed) @ d1 if ang > .02 else rotation(np.cross(u, n), 1.8 * relaxed) @ d1]
+                ref_rest, ref = J[p + '2-1'] - J[p + '5-1'], s
+            else:
+                own = segs[-2:] if len(segs) in (10, 14) else segs[-1:]
+                last = unit(np.subtract(own[-1][1], own[-1][0]))
+                first = unit(np.subtract(own[0][1], own[0][0]))
+                natural = [H @ r for r in rest]
+                # keep the thumb's own shape; turn its two outer bones towards the authored direction
+                closed = 1 if len(own) == 2 else smoothstep(float(np.dot(last, n)), .2, .7)
+                dirs = [unit(natural[0] * (1 - .35 * closed) + first * .35 * closed),
+                        unit(natural[1] * (1 - .8 * closed) + first * .8 * closed),
+                        unit(natural[2] * (1 - .9 * closed) + last * .9 * closed)]
+                ref_rest = np.cross(rest[0], rest[2])
+                ref_rest = unit(ref_rest, (0, 0, 1))
+                ref = H @ ref_rest
+            if flat > 0:                                        # slight arch: knuckle up, fingertip down on the surface
+                for k, dip in enumerate((.05, .10, .02) if i < 4 else (.16, .06, 0.)):
+                    level = unit(perp(dirs[k], n)) + n * dip
+                    dirs[k] = unit(dirs[k] * (1 - flat) + unit(level) * flat)
+            at = Mh @ pts[0] + th
+            for k in range(3):
+                R = frame(dirs[k], ref) @ frame(rest[k], ref_rest).T
+                put(f'f{name}{k+1}_{side}', R, pts[k], at)
+                at = R @ (pts[k + 1] - pts[k]) + at
+
+    def _leg(self, A, g, side, R1, put):
+        J, p = self.J, side + '-'
+        hip, kn, an, toe = (g[f'{x}_{side}'] for x in ('hip', 'knee', 'ankle', 'toe'))
+        rh, rk, ra = J[p + 'upper-leg'], J[p + 'knee'], J[p + 'ankle']
+        ball_rest, tip_rest = J[p + 'toe-2-1'], (J[p + 'toe-1-3'] + J[p + 'toe-3-4']) / 2
+        ball_rest = (J[p + 'toe-1-1'] + J[p + 'toe-4-1']) / 2
+        fwd_rest = unit((ball_rest - ra) * [1, 1, 0])
+
+        # foot first: heel-ball-toes with toes flat on the floor when the heel is up
+        fd = unit(toe - an)
+        front_rest = np.array([1., 0, 0])
+        limb = unit(an - hip)
+        t, rt = unit(kn - hip), unit(rk - rh)
+        carried = carry(R1, rt, t, front_rest, 1)
+        bend = perp(kn - (hip + an) / 2, limb)
+        ahead = perp(fd, limb) + 1.1 * perp(carried @ front_rest, limb)
+        front = self._keep('bend', 'leg_' + side, bend + .03 * ahead)
+        # sole normal: away from the shin; with pointed toes the sole faces backwards, away from the knee cap
+        sole = perp(unit(an - kn), fd) - .3 * perp(unit(front), fd)
+        n = unit(perp(self._keep('bend', 'sole_' + side, sole), fd), (0, 0, -1))
+        an, foot, toes_dir = self._ground(an, fd, n, ra, ball_rest, tip_rest, self.contact)
+        fd, n = foot
+
+        s = unit(an - kn)
+        rsn = unit(ra - rk)
+        kt, ks = np.linalg.norm(kn - hip) / np.linalg.norm(rk - rh), np.linalg.norm(an - kn) / np.linalg.norm(ra - rk)
+        full = frame(t, front) @ frame(rt, front_rest).T
+        extra = self._keep('twist', 'leg_' + side, twist_angle(t, carried @ front_rest, front))
+        half = rotation(t, .5 * extra) @ carried
+
+        def along(axis, k):
+            return np.eye(3) + np.outer(axis, axis) * (k - 1)
+        put('thigh1_' + side, half @ along(rt, kt), rh, hip)
+        put('thigh2_' + side, full @ along(rt, kt), rk, kn)
+        shin = frame(s, front) @ frame(rsn, front_rest).T
+        Rf = np.stack([fd, np.cross(fd, n), n], 1) @ np.stack([fwd_rest, np.cross(fwd_rest, [0, 0, -1]), [0, 0, -1]], 1).T
+        turn = max(-.7, min(.7, twist_angle(s, shin @ front_rest, Rf @ fwd_rest))) * (1 - smoothstep(abs(float(np.dot(fd, s))), .6, .92))
+        turn = self._keep('twist', 'shin_' + side, turn)
+        put('shin1_' + side, rotation(s, .15 * turn) @ shin @ along(rsn, ks), rk, kn)
+        put('shin2_' + side, rotation(s, .5 * turn) @ shin @ along(rsn, ks), ra, an)
+        put('foot_' + side, Rf, ra, an)
+        at = Rf @ (ball_rest - ra) + an
+        side_axis = np.cross(fd, n)
+        bent = rotation(side_axis, toes_dir) @ Rf
+        put('toes_' + side, bent, ball_rest, at)
+
+    @staticmethod
+    def _ground(an, fd, n, ra, ball_rest, tip_rest, contact=True):
+        """Returns ankle, (foot direction, sole normal) and the toe bend (radians) that rests the toes on the floor."""
+        reach = float(np.linalg.norm((ball_rest - ra)[:2]))      # ankle to ball along the foot
+        sole = .077
+        pitch = math.asin(max(-1., min(1., -fd[2])))              # > 0: toes lower than the heel
+        old_tip = an + fd * .19 + n * .071
+        near = 1 - smoothstep(old_tip[2], .03, .075)              # the authored toe tip is on the floor
+        raised = smoothstep(pitch, math.radians(8), math.radians(25)) * near * (1 if n[2] < .35 else 0)
+        if raised <= 0 or not contact:
+            return an, (fd, n), 0.
+        axis = unit(np.cross(fd, n))                              # + rotation turns fd towards n (down)
+        lo, hi = -.35, .5
+        ball = lambda q: (an + (rotation(axis, q) @ fd) * reach + (rotation(axis, q) @ n) * (sole - .012))[2]
+        want = .014
+        best = min(np.linspace(lo, hi, 60), key=lambda q: (abs(ball(q) - want) > .004) * abs(ball(q) - want) * 50 + abs(q))
+        q = best * raised
+        R = rotation(axis, q)
+        fd2, n2 = R @ fd, R @ n
+        gap = (an + fd2 * reach + n2 * (sole - .012))[2] - want
+        an2 = an - np.array([0, 0, max(-.03, min(.045, gap)) * raised])
+        pitch2 = math.asin(max(-1., min(1., -fd2[2])))
+        return an2, (fd2, n2), -min(pitch2, math.radians(75)) * raised

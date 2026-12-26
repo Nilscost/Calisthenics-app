@@ -329,6 +329,58 @@ class Figure:
         place_basis(self.parts["head"], center + head_up * 0.02, head_up, head_left)
 
 
+class HumanFigure:
+    """Anatomical figure (9.8): one continuous skin over the same joints, see human_body.py and body/README.md."""
+
+    def __init__(self, frames, bar_grip=None, ring_grip=None, palm_marks=False, boxes=()):
+        from human_body import HumanBody
+        self.body, self.bar_grip, self.ring_grip, self.boxes = HumanBody(), bar_grip, ring_grip, boxes
+        self.parts, self.torso = {}, None
+        self.material = material("figure", (.42, .46, .50))
+        palm = material("palm_surface", (0.12, 0.38, 0.52)) if palm_marks else None
+        self.full = self._object("human", self.body.faces.tolist(), palm)
+        self.objects = [(self.full, None)]
+        self.hand = None
+        if palm_marks:
+            keep = self.body.region("fore2_r", "hand_r", "f11_r", "f12_r", "f13_r", *[f"f{i}{k}_r" for i in range(2, 6) for k in (1, 2, 3)])
+            faces = [f for f in self.body.faces.tolist() if all(keep[v] for v in f)]
+            self.hand = self._object("human_hand", faces, palm)
+            self.hand.hide_render = True
+            self.objects.append((self.hand, None))
+        self.skin = self.body.animate(frames, [self._hands(f) for f in frames], boxes)
+        self.pose(0)
+
+    def _object(self, name, faces, palm):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(v) for v in self.body.rest], [], [tuple(dict.fromkeys(f)) for f in faces])
+        me.update()
+        me.materials.append(self.material)
+        if palm:
+            me.materials.append(palm)
+            marked = self.body.palm_faces()
+            for poly in me.polygons:
+                if frozenset(poly.vertices) in marked:
+                    poly.material_index = 1
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+        ob = link(bpy.data.objects.new(name, me))
+        sub = ob.modifiers.new("skin", "SUBSURF")
+        sub.levels = sub.render_levels = 1
+        return ob
+
+    def _hands(self, fr):
+        hands = {}
+        for side in ("l", "r"):
+            _, u, n, s, segs = hand_segments(fr, side, self.bar_grip, self.ring_grip)
+            hands[side] = (tuple(u), tuple(n), tuple(s), [(tuple(a), tuple(b)) for a, b in segs])
+        return hands
+
+    def pose(self, index):
+        flat = self.skin[index].astype("f4").ravel()
+        for ob, _ in self.objects:
+            ob.data.vertices.foreach_set("co", flat)
+            ob.data.update()
+
+
 # ---------------------------------------------------------------- props
 def P(spec, fr):
     """Prop point: [x,y,z] or {"joint": name, "off": [dx,dy,dz]} (follows the figure)."""
@@ -578,7 +630,8 @@ def render(ex_id, engine, start_only):
     props_ = Props(data["props"], material("prop", PROP), data["frames"][0])
     pts = list(props_.points)
     ring_specs=[p for p in data['props'] if p['kind']=='ring'] if data.get('ring_grip') else None
-    fig = Figure(data["frames"][0], data.get("anatomy_detail", True), data.get("bar_grip"), ring_specs, palm_marks=bool(data.get("grip_detail")))
+    fig = HumanFigure(data["frames"][:5] if start_only else data["frames"], data.get("bar_grip"), ring_specs, palm_marks=bool(data.get("grip_detail")),
+                      boxes=[p for p in data["props"] if p["kind"] == "box"])
     for fr in data["frames"]:
         for k, v in fr.items():
             if not (k.endswith(("_up", "_left")) or k.startswith(("palmn_", "grip_", "finger_lift_", "foot_arch_")) or k == "head_detail"):
@@ -606,11 +659,10 @@ def render(ex_id, engine, start_only):
         detail_camera.data.lens = 42
         sc.camera = full_camera
     detail_hide=[]
+    if data.get("grip_detail"):
+        detail_hide.append(fig.full)
     if ring_specs:
         # The close-up isolates the right grip; the main view retains both rings.
-        keep=('fore_r','wrist_r_ball','palm_r','palm_pad_r','hand_back_r')
-        detail_hide=[ob for name,ob in fig.parts.items() if name not in keep and not name.startswith('fing_r_')]
-        if fig.torso:detail_hide.append(fig.torso.obj)
         for kind,obs,pr in props_.dynamic:
             if kind=='ring' and pr['joint']=='wrist_l':detail_hide.extend(obs)
     from bpy_extras.object_utils import world_to_camera_view
@@ -633,7 +685,7 @@ def render(ex_id, engine, start_only):
     frames = data["frames"][:1] if start_only else data["frames"]
     t0 = time.time()
     for i, fr in enumerate(frames):
-        fig.pose(fr)
+        fig.pose(i)
         props_.pose(fr)
         sc.render.filepath = os.path.join(out, f"{i:04d}.png")
         bpy.ops.render.render(write_still=True)
@@ -643,8 +695,10 @@ def render(ex_id, engine, start_only):
             sc.camera = detail_camera
             sc.render.filepath = os.path.join(detail_dir, f"{i:04d}.png")
             for ob in detail_hide:ob.hide_render=True
+            fig.hand.hide_render=False
             bpy.ops.render.render(write_still=True)
             for ob in detail_hide:ob.hide_render=False
+            fig.hand.hide_render=True
             sc.camera = full_camera
         if i == 0:
             sc.render.filepath = os.path.join(WORK, ex_id, "blender", "start.png")
@@ -699,7 +753,8 @@ def done_already(ex_id):
     fresh_after = os.path.getmtime(j)
     if not (data.get("grip_detail") or data.get("motion_profile")):
         fresh_after = max(fresh_after, os.path.getmtime(__file__),
-                          os.path.getmtime(os.path.join(os.path.dirname(__file__), "hand_axes.py")))
+                          *(os.path.getmtime(os.path.join(os.path.dirname(os.path.abspath(__file__)), f)) for f in
+                            ("hand_axes.py", "human_body.py", os.path.join("body", "human.npz"))))
     return names == expected and all(os.path.getmtime(os.path.join(out, f)) > fresh_after for f in names)
 
 
