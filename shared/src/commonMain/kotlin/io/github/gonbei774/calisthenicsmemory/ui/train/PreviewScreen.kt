@@ -179,12 +179,12 @@ private fun ExerciseRow(
     v: ExerciseVariation?,
     name: String,
     levels: Int,
+    playing: Boolean,
+    onToggleVideo: () -> Unit,
     onStep: (Int) -> Unit,
     onSwap: () -> Unit,
     onRemove: () -> Unit,
     onMove: (Int, Int) -> Unit,
-    onPreviewStart: () -> Unit,
-    onPreviewEnd: () -> Unit,
     dragController: DragReorderController,
     orderedKeys: List<String>,
     sfx: String = "",
@@ -195,34 +195,63 @@ private fun ExerciseRow(
 ) {
     val largeText = LocalDensity.current.fontScale > 1.2f
     val cardKey = "ex_${e.slotId}$sfx"
+    val levelLabel = if (e.free) stringResource(Res.string.preview_free_number)
+    else if (e.levelFiveEligible) stringResource(Res.string.preview_level_extension)
+    else if (chain != null) stringResource(Res.string.preview_chain_pos, chain.first + 1, chain.second)
+    else stringResource(Res.string.preview_level, e.tier, levels)
+    val minusEnabled = if (chain != null) chain.first > 0 else e.tier > 1
+    val plusEnabled = if (chain != null) chain.first < chain.second - 1 else true
+    @Composable
+    fun StepperBlock(compact: Boolean) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                FilledTonalIconButton(onClick = { onStep(-1) }, enabled = minusEnabled, modifier = Modifier.size(if (compact) 34.dp else 40.dp).testTag("level_minus_${e.slotId}$sfx")) {
+                    Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.stepper_decrease), modifier = Modifier.size(if (compact) 18.dp else 22.dp))
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        targetText(e.target, e.perSide, e.loadGrams, e.alternating),
+                        style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                        color = if (e.free) AppAccentTheme.colors.text else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        modifier = (if (onTypeNumber != null) Modifier.clickable(onClick = onTypeNumber).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically) else Modifier).testTag("exercise_target_${e.slotId}$sfx"),
+                    )
+                }
+                FilledTonalIconButton(onClick = { onStep(1) }, enabled = plusEnabled, modifier = Modifier.size(if (compact) 34.dp else 40.dp).testTag("level_plus_${e.slotId}$sfx")) {
+                    Icon(Icons.Filled.Add, stringResource(Res.string.stepper_increase), modifier = Modifier.size(if (compact) 18.dp else 22.dp))
+                }
+            }
+            Text(levelLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center, modifier = Modifier.testTag("level_${e.slotId}$sfx"))
+        }
+    }
     Card(
         Modifier.fillMaxWidth()
             .then(dragController.dragModifier(cardKey, index, count, onMove))
-            .then(dragController.holdToPreviewOrDragModifier(cardKey, index, count, onPreviewStart, onPreviewEnd, onMove, orderedKeys))
             .previewCardSemantics(
                 index = index,
                 count = count,
                 onMoveUp = { if (index > 0) onMove(index, index - 1) },
                 onMoveDown = { if (index < count - 1) onMove(index, index + 1) },
                 onRemove = onRemove,
-                onShowVideo = onPreviewStart,
+                onShowVideo = onToggleVideo,
             )
             .testTag("exercise_${e.slotId}$sfx"),
         shape = MaterialTheme.shapes.large,
     ) {
-        Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            // Row 1: grip (six dots), badge if any, slot tag + FULL exercise name (up to 2 lines), swap, minus.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 GripHandle(
                     Modifier.then(dragController.gripDragModifier(cardKey, index, count, onMove, orderedKeys))
                         .testTag("grip_${e.slotId}$sfx"),
                 )
-                if (badge != null) Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AppAccentTheme.colors.accent), contentAlignment = Alignment.Center) {
+                if (badge != null) Box(Modifier.size(24.dp).clip(CircleShape).background(AppAccentTheme.colors.accent), contentAlignment = Alignment.Center) {
                     Text(badge.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.background, modifier = Modifier.testTag("round_badge_${e.slotId}$sfx"))
                 }
-                io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(e.variationId, name, 44.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(stringResource(Res.string.preview_slot_tag, index + 1, stringResource(movementTag(v))), style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text, modifier = Modifier.testTag("slot_tag_${e.slotId}$sfx"))
-                    if (!largeText) Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
+                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
                     if (e.findingSet) Text(
                         stringResource(Res.string.preview_finding_chip),
                         style = MaterialTheme.typography.labelSmall,
@@ -231,21 +260,65 @@ private fun ExerciseRow(
                     )
                     swapKind?.let { Caption(stringResource(swapCaption(it)), Modifier.testTag("swap_kind_${e.slotId}$sfx")) }
                 }
-                if (v != null && v.primaryMuscles.isNotEmpty() && !largeText) io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 24.dp)
                 IconButton(onClick = onSwap, modifier = Modifier.size(36.dp).testTag("swap_${e.slotId}$sfx")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
                 IconButton(onClick = onRemove, modifier = Modifier.size(36.dp).testTag("remove_${e.slotId}$sfx")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_remove)) }
             }
-            // Give long exercise names the card width when system text is enlarged.
-            if (largeText) Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("exercise_name_${e.slotId}$sfx"))
-            // D3: the level stepper; the number between - and + is the target of that level
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                FilledTonalIconButton(onClick = { onStep(-1) }, enabled = if (chain != null) chain.first > 0 else e.tier > 1, modifier = Modifier.size(40.dp).testTag("level_minus_${e.slotId}$sfx")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.stepper_decrease)) }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(targetText(e.target, e.perSide, e.loadGrams, e.alternating), style = MaterialTheme.typography.headlineMedium, color = if (e.free) AppAccentTheme.colors.text else MaterialTheme.colorScheme.onSurface,
-                        modifier = (if (onTypeNumber != null) Modifier.clickable(onClick = onTypeNumber).heightIn(min = 40.dp).wrapContentHeight(Alignment.CenterVertically) else Modifier).testTag("exercise_target_${e.slotId}$sfx"))
-                Text(if (e.free) stringResource(Res.string.preview_free_number) else if (e.levelFiveEligible) stringResource(Res.string.preview_level_extension) else if (chain != null) stringResource(Res.string.preview_chain_pos, chain.first + 1, chain.second) else stringResource(Res.string.preview_level, e.tier, levels), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("level_${e.slotId}$sfx"))
+            // Row 2: 4:3 picture on white (tapping expands to full card width playing inline muted loop) + muscle map & level stepper.
+            if (playing) {
+                PreviewCardMedia(
+                    variationId = e.variationId,
+                    variation = v,
+                    name = name,
+                    playing = true,
+                    onToggle = onToggleVideo,
+                    toggleTag = "clip_toggle_${e.slotId}$sfx",
+                    playerTag = "inline_player_${e.slotId}$sfx",
+                )
+                if (largeText) {
+                    if (v != null && v.primaryMuscles.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 22.dp)
+                    }
+                    StepperBlock(compact = false)
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        if (v != null && v.primaryMuscles.isNotEmpty()) io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 20.dp)
+                        Box(Modifier.weight(1f)) { StepperBlock(compact = false) }
+                    }
                 }
-                FilledTonalIconButton(onClick = { onStep(1) }, enabled = if (chain != null) chain.first < chain.second - 1 else e.tier < levels || e.tier == levels, modifier = Modifier.size(40.dp).testTag("level_plus_${e.slotId}$sfx")) { Icon(Icons.Filled.Add, stringResource(Res.string.stepper_increase)) }
+            } else if (largeText) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    PreviewCardMedia(
+                        variationId = e.variationId,
+                        variation = v,
+                        name = name,
+                        playing = false,
+                        onToggle = onToggleVideo,
+                        toggleTag = "clip_toggle_${e.slotId}$sfx",
+                        playerTag = "inline_player_${e.slotId}$sfx",
+                    )
+                    if (v != null && v.primaryMuscles.isNotEmpty()) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 24.dp)
+                    }
+                }
+                StepperBlock(compact = false)
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    PreviewCardMedia(
+                        variationId = e.variationId,
+                        variation = v,
+                        name = name,
+                        playing = false,
+                        onToggle = onToggleVideo,
+                        toggleTag = "clip_toggle_${e.slotId}$sfx",
+                        playerTag = "inline_player_${e.slotId}$sfx",
+                    )
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (v != null && v.primaryMuscles.isNotEmpty()) {
+                            io.github.gonbei774.calisthenicsmemory.ui.components.BodyMap(v.primaryMuscles, v.secondaryMuscles, showNamesOnTap = false, tag = "muscles_${e.slotId}$sfx", viewWidth = 20.dp)
+                        }
+                        StepperBlock(compact = true)
+                    }
+                }
             }
         }
     }
@@ -391,7 +464,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
     var coolSwap by remember { mutableStateOf<Int?>(null) }   // R7-T13: the cool-down stretch being swapped
     var beforeLastRemoval by remember { mutableStateOf<PlanEdits?>(null) }
     var removedLabel by remember { mutableStateOf<String?>(null) }
-    var previewVideoId by remember { mutableStateOf<String?>(null) }
+    var playingVideoKey by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
     val dragController = remember(scrollState, scope) { DragReorderController(scrollState, scope) }
     var breakSlot by remember { mutableStateOf<Pair<String, Int?>?>(null) }   // slot and, in the Detailed edit, the one set it is for
@@ -604,6 +677,7 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                             val base = edits.order.takeIf { it.size == fallback.size && it.toSet() == fallback.toSet() } ?: fallback
                             edits = edits.copy(order = reorderIds(base, from, to))
                         }
+                        val cardKey = "ex_${e.slotId}$sfx"
                         ExerciseRow(
                             index = i,
                             count = allEntries.size,
@@ -612,6 +686,8 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                             v = data.catalog.variation(e.variationId),
                             name = names[e.variationId] ?: e.variationId,
                             levels = data.catalog.policyForVariation(e.variationId)?.tiers?.size ?: 5,
+                            playing = playingVideoKey == cardKey,
+                            onToggleVideo = { playingVideoKey = if (playingVideoKey == cardKey) null else cardKey },
                             onStep = { d ->
                                 if (rule.isRange) options.getOrNull(idx + d)?.let { o -> edits = edits.copy(swaps = edits.swaps + (e.slotId to o.id), tierOverrides = edits.tierOverrides - e.slotId, levelFiveTargets = edits.levelFiveTargets - e.slotId, freeTargets = edits.freeTargets.filterKeys { k -> k != e.slotId && !k.endsWith(":" + e.slotId) }) }
                                 else {
@@ -643,8 +719,6 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                                 )
                             },
                             onMove = moveEntry,
-                            onPreviewStart = { previewVideoId = e.variationId },
-                            onPreviewEnd = { if (previewVideoId == e.variationId) previewVideoId = null },
                             dragController = dragController,
                             sfx = sfx,
                             onTypeNumber = if (typed) ({ typeFor = e.slotId to st }) else null, badge = badge,
@@ -724,31 +798,57 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                                 val secs = cool.filter { it.variationId == id }.sumOf { it.durationSeconds }
                                 val removeThis = { edits = edits.copy(cooldownRemoved = edits.cooldownRemoved + id, cooldownAdded = edits.cooldownAdded - id) }
                                 val coolKey = "cool_$id"
-                                // 9.7 D7: hold shows the video, hold+drag or grip handle reorders, minus removes.
+                                val coolPlaying = playingVideoKey == coolKey
+                                val toggleCoolVideo = { playingVideoKey = if (coolPlaying) null else coolKey }
+                                val coolName = names[id] ?: id
+                                val coolVariation = data.catalog.variation(id)
+                                // T1: grip handle reorders; tapping the 4:3 picture plays the clip inline in the card.
                                 Card(
                                     Modifier.fillMaxWidth()
                                         .then(dragController.dragModifier(coolKey, i, ids.size, moveCool))
-                                        .then(dragController.holdToPreviewOrDragModifier(coolKey, i, ids.size, { previewVideoId = id }, { if (previewVideoId == id) previewVideoId = null }, moveCool, coolKeys))
                                         .previewCardSemantics(
                                             index = i,
                                             count = ids.size,
                                             onMoveUp = { if (i > 0) moveCool(i, i - 1) },
                                             onMoveDown = { if (i < ids.size - 1) moveCool(i, i + 1) },
                                             onRemove = removeThis,
-                                            onShowVideo = { previewVideoId = id },
+                                            onShowVideo = toggleCoolVideo,
                                         )
                                         .testTag("cooldown_stretch_$i"),
                                     shape = MaterialTheme.shapes.large,
                                 ) {
-                                    Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                                        GripHandle(Modifier.then(dragController.gripDragModifier(coolKey, i, ids.size, moveCool, coolKeys)).testTag("cooldown_grip_$i"))
-                                        io.github.gonbei774.calisthenicsmemory.ui.components.ExerciseThumb(id, names[id] ?: id, 44.dp)
-                                        Column(Modifier.weight(1f)) {
-                                            Text(names[id] ?: id, style = MaterialTheme.typography.titleMedium)
-                                            Text(formatClock(secs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                    Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            GripHandle(Modifier.then(dragController.gripDragModifier(coolKey, i, ids.size, moveCool, coolKeys)).testTag("cooldown_grip_$i"))
+                                            Text(coolName, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+                                            IconButton(onClick = { coolSwap = i }, modifier = Modifier.size(36.dp).testTag("cooldown_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, coolName)) }
+                                            IconButton(onClick = removeThis, modifier = Modifier.size(36.dp).testTag("cooldown_remove_$i")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_cooldown_remove, coolName)) }
                                         }
-                                        IconButton(onClick = { coolSwap = i }, modifier = Modifier.size(40.dp).testTag("cooldown_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, names[id] ?: id)) }
-                                        IconButton(onClick = removeThis, modifier = Modifier.size(40.dp).testTag("cooldown_remove_$i")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_cooldown_remove, names[id] ?: id)) }
+                                        if (coolPlaying) {
+                                            PreviewCardMedia(
+                                                variationId = id,
+                                                variation = coolVariation,
+                                                name = coolName,
+                                                playing = true,
+                                                onToggle = toggleCoolVideo,
+                                                toggleTag = "cooldown_clip_toggle_$i",
+                                                playerTag = "cooldown_inline_player_$i",
+                                            )
+                                            Text(formatClock(secs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                        } else {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                                                PreviewCardMedia(
+                                                    variationId = id,
+                                                    variation = coolVariation,
+                                                    name = coolName,
+                                                    playing = false,
+                                                    onToggle = toggleCoolVideo,
+                                                    toggleTag = "cooldown_clip_toggle_$i",
+                                                    playerTag = "cooldown_inline_player_$i",
+                                                )
+                                                Text(formatClock(secs), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                                            }
+                                        }
                                     }
                                 }
                             } }
@@ -775,11 +875,6 @@ private fun WorkoutPreview(modifier: Modifier, data: TrainData, stored: TrainSet
                 }
             }
         }
-        PreviewVideoOverlay(
-            variation = previewVideoId?.let { data.catalog.variation(it) },
-            onDismiss = { previewVideoId = null },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
         }
     }
 

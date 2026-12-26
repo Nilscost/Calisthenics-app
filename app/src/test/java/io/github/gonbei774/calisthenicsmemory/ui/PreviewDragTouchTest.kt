@@ -3,22 +3,28 @@ package io.github.gonbei774.calisthenicsmemory.ui
 import android.app.Application
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.calisthenics.domain.equipment.SeedProfiles as SeedProfilesForTest
 import app.calisthenics.domain.model.BlockType
 import app.calisthenics.domain.model.WorkoutFormat
 import app.calisthenics.domain.model.WorkoutPlan
+import app.calisthenics.domain.planner.PlanEdits
 import app.calisthenics.domain.routine.settingsForProgram
 import io.github.gonbei774.calisthenicsmemory.session.WorkoutSessionService
 import io.github.gonbei774.calisthenicsmemory.ui.theme.CalisthenicsMemoryTheme
+import io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraft
+import io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore
 import io.github.gonbei774.calisthenicsmemory.ui.train.PreviewScreen
 import io.github.gonbei774.calisthenicsmemory.ui.train.TrainSettingsStore
 import io.github.gonbei774.calisthenicsmemory.ui.train.circuitOf
+import io.github.gonbei774.calisthenicsmemory.ui.train.draftKey
 import io.github.gonbei774.calisthenicsmemory.ui.train.loadCatalog
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -104,20 +110,8 @@ class PreviewDragTouchTest {
         return json.decodeFromString(WorkoutPlan.serializer(), intent!!.getStringExtra(WorkoutSessionService.EXTRA_PLAN)!!)
     }
 
-    /** Perform a real hold past longPressTimeoutMillis, keeping the pointer pressed. */
-    private fun holdDown(tag: String, holdMs: Long = 600L) {
-        rule.mainClock.autoAdvance = false
-        val b = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        val start = Offset(b.center.x, b.top + 20f)
-        rule.onRoot().performTouchInput {
-            down(start)
-            advanceEventTime(holdMs)
-        }
-        rule.mainClock.advanceTimeBy(holdMs)
-    }
-
     /** Slowly move the active root pointer in small steps, advancing the main clock after each step. */
-    private fun movePointerSlowly(totalDy: Float, steps: Int = 10, stepDelayMs: Long = 32L) {
+    private fun movePointerSlowly(totalDy: Float, steps: Int = 10, stepDelayMs: Long = 24L) {
         val dy = totalDy / steps
         repeat(steps) {
             rule.onRoot().performTouchInput {
@@ -133,107 +127,152 @@ class PreviewDragTouchTest {
         rule.waitForIdle()
     }
 
-    /** 1. Hold: overlay opens with the right exercise's name; stays open while finger stays down; closes on release; order unchanged. */
-    @Test fun holdOpensVideoOverlayWithNameStaysOpenClosesOnReleaseAndKeepsOrder() {
-        showPreview()
-        val orderBefore = visibleExerciseOrder()
-        val targetSlot = orderBefore.first()
-        val expectedName = textOf("exercise_name_$targetSlot")
-
-        holdDown("exercise_$targetSlot")
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-        rule.onNodeWithTag("preview_video_title", useUnmergedTree = true).assertTextEquals(expectedName)
-
-        // Stay pressed longer: overlay must remain open.
-        rule.mainClock.advanceTimeBy(500L)
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-
+    private fun dragFromTagBy(tag: String, distanceY: Float, useUnmergedTree: Boolean = true) {
+        val start = rule.onNodeWithTag(tag, useUnmergedTree = useUnmergedTree).fetchSemanticsNode().boundsInRoot.center
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(start) }
+        movePointerSlowly(distanceY, steps = 16, stepDelayMs = 20L)
         releasePointer()
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
-        assertEquals(orderBefore, visibleExerciseOrder())
     }
 
-    /** 2. Hold, then drag down past two cards: overlay closes, order changes by two, the started plan has that order. */
-    @Test fun holdThenDragDownPastTwoCardsReordersAndMatchesStartedPlan() {
+    /** 1. Grip handle: drags immediately without hold and reorders down past two cards, matching started plan. */
+    @Test fun gripHandleDragsDownPastTwoCardsAndMatchesStartedPlan() {
         showPreview()
         val before = visibleExerciseOrder()
         assertTrue(before.size >= 4)
         val first = before[0]
         val third = before[2]
-        val firstCenterY = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot.center.y
-        val thirdBottomY = rule.onNodeWithTag("exercise_$third").fetchSemanticsNode().boundsInRoot.bottom
-        val distance = (thirdBottomY - firstCenterY) + 10f
+        rule.onNodeWithTag("exercise_$third").performScrollTo()
+        rule.waitForIdle()
+        val gripCenter = rule.onNodeWithTag("grip_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        val thirdBottom = rule.onNodeWithTag("exercise_$third").fetchSemanticsNode().boundsInRoot.bottom
+        val distance = (thirdBottom - gripCenter.y) + 10f
 
-        holdDown("exercise_$first")
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-
-        movePointerSlowly(distance, steps = 16, stepDelayMs = 24L)
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(gripCenter) }
+        movePointerSlowly(distance, steps = 16, stepDelayMs = 10L)
         releasePointer()
 
-        val after = visibleExerciseOrder()
         val expected = before.toMutableList().apply { add(2, removeAt(0)) }
-        assertEquals(expected, after)
-
+        assertEquals(expected, visibleExerciseOrder())
         val plan = startedPlan()
         assertEquals(expected, circuitOf(plan).map { it.slotId })
     }
 
-    /** 3. Hold, then drag up past two cards: overlay closes, order changes by two, the started plan has that order. */
-    @Test fun holdThenDragUpPastTwoCardsReordersAndMatchesStartedPlan() {
+    /** 2. Grip handle drags immediately up past two cards. */
+    @Test fun gripHandleDragsUpPastTwoCards() {
         showPreview()
         val before = visibleExerciseOrder()
         assertTrue(before.size >= 4)
         val first = before[0]
         val third = before[2]
-        val firstTopY = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot.top
-        val thirdCenterY = rule.onNodeWithTag("exercise_$third").fetchSemanticsNode().boundsInRoot.center.y
-        val distance = (firstTopY - thirdCenterY) - 10f
+        rule.onNodeWithTag("exercise_$third").performScrollTo()
+        rule.waitForIdle()
+        val firstTop = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot.top
+        val gripCenter = rule.onNodeWithTag("grip_$third", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        val distance = (firstTop - gripCenter.y) - 10f
 
-        holdDown("exercise_$third")
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-
-        movePointerSlowly(distance, steps = 16, stepDelayMs = 24L)
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(gripCenter) }
+        movePointerSlowly(distance, steps = 16, stepDelayMs = 10L)
         releasePointer()
 
-        val after = visibleExerciseOrder()
         val expected = before.toMutableList().apply { add(0, removeAt(2)) }
-        assertEquals(expected, after)
-
-        val plan = startedPlan()
-        assertEquals(expected, circuitOf(plan).map { it.slotId })
+        assertEquals(expected, visibleExerciseOrder())
     }
 
-    /** 4. Grip handle: drags at once without the hold. */
-    @Test fun gripHandleDragsImmediatelyWithoutHold() {
+    /** 3. Drag starting on picture, name, or stepper area does NOT reorder. */
+    @Test fun dragStartingOnPictureNameOrStepperDoesNotReorder() {
         showPreview()
         val before = visibleExerciseOrder()
         assertTrue(before.size >= 3)
         val first = before[0]
         val second = before[1]
-        val gripBounds = rule.onNodeWithTag("grip_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val firstBounds = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot
-        val secondBounds = rule.onNodeWithTag("exercise_$second").fetchSemanticsNode().boundsInRoot
-        val gripCenter = gripBounds.center
-        val secondBottom = secondBounds.bottom
-        val distance = (secondBottom - gripCenter.y) + 10f
+        val secondBottom = rule.onNodeWithTag("exercise_$second").fetchSemanticsNode().boundsInRoot.bottom
+        val firstTop = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot.top
+        val distance = (secondBottom - firstTop) + 20f
 
+        // Hold+drag on picture
+        val picStart = rule.onNodeWithTag("clip_toggle_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
         rule.mainClock.autoAdvance = false
-        rule.onRoot().performTouchInput {
-            down(gripCenter)
-        }
-        // Move immediately (well below 400ms long-press timeout).
-        movePointerSlowly(distance, steps = 8, stepDelayMs = 10L)
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+        rule.onRoot().performTouchInput { down(picStart); advanceEventTime(600L) }
+        rule.mainClock.advanceTimeBy(600L)
+        movePointerSlowly(distance)
         releasePointer()
+        assertEquals("Drag on picture must not reorder", before, visibleExerciseOrder())
 
-        val expected = before.toMutableList().apply { add(1, removeAt(0)) }
-        assertEquals(expected, visibleExerciseOrder())
+        // Hold+drag on name
+        val gripBounds = rule.onNodeWithTag("grip_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val nameBounds = rule.onNodeWithTag("exercise_name_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val nameStart = nameBounds.center
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(nameStart); advanceEventTime(600L) }
+        rule.mainClock.advanceTimeBy(600L)
+        movePointerSlowly(distance)
+        releasePointer()
+        assertEquals("Drag on name must not reorder (grip=$gripBounds name=$nameBounds start=$nameStart)", before, visibleExerciseOrder())
+
+        // Hold+drag on stepper area
+        val stepStart = rule.onNodeWithTag("exercise_target_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(stepStart); advanceEventTime(600L) }
+        rule.mainClock.advanceTimeBy(600L)
+        movePointerSlowly(distance)
+        releasePointer()
+        assertEquals("Drag on stepper must not reorder", before, visibleExerciseOrder())
+
+        // No floating video overlay anywhere
+        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
     }
 
-    /** 5. Quick swipe on a card: the page scrolls, nothing is reordered, no overlay. */
-    @Test fun quickSwipeOnCardScrollsPageWithoutReorderOrOverlay() {
+    /** 4. Tapping picture plays inline in the card, second tap closes, tapping B closes A. */
+    @Test fun tapPicturePlaysInlineSecondTapClosesAndPlayingBClosesA() {
+        showPreview()
+        val order = visibleExerciseOrder()
+        assertTrue(order.size >= 2)
+        val a = order[0]
+        val b = order[1]
+
+        val closedBounds = rule.onNodeWithTag("clip_toggle_$a", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val closedWidthDp = with(rule.density) { closedBounds.width.toDp().value }
+        assertTrue("Picture must be at least 150 dp wide (was $closedWidthDp dp)", closedWidthDp >= 150f)
+        rule.onNodeWithTag("inline_player_$a", useUnmergedTree = true).assertDoesNotExist()
+
+        // Tap A -> plays inline in A and grows to full card width
+        rule.onNodeWithTag("clip_toggle_$a", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("inline_player_$a", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+        val openBounds = rule.onNodeWithTag("inline_player_$a", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Expanded inline clip should be wider than still picture (${openBounds.width} > ${closedBounds.width})", openBounds.width > closedBounds.width * 1.4f)
+
+        // Tap B -> closes A and plays B
+        rule.onNodeWithTag("clip_toggle_$b", useUnmergedTree = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("inline_player_$a", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("inline_player_$b", useUnmergedTree = true).assertExists()
+
+        // Tap B again -> closes B
+        rule.onNodeWithTag("clip_toggle_$b", useUnmergedTree = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("inline_player_$b", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** 5. Holding a card does NOT open a floating overlay. */
+    @Test fun holdingCardDoesNotOpenOverlay() {
+        showPreview()
+        val first = visibleExerciseOrder().first()
+        val start = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot.center
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(start); advanceEventTime(700L) }
+        rule.mainClock.advanceTimeBy(700L)
+        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+        releasePointer()
+        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+    }
+
+    /** 6. Quick swipe on a card scrolls the page without reordering. */
+    @Test fun quickSwipeOnCardScrollsPageWithoutReorder() {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(exercisesPerRound = 8))
         showPreview()
         val orderBefore = visibleExerciseOrder()
@@ -251,58 +290,46 @@ class PreviewDragTouchTest {
 
         assertTrue("Expected page to scroll down on quick swipe (was $scrollBefore, now ${scrollValue()})", scrollValue() > scrollBefore + 100f)
         assertEquals(orderBefore, visibleExerciseOrder())
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
     }
 
-    /** 6. Drag in the middle of the screen: scroll position does NOT change (failing test for P5-01). */
-    @Test fun draggingInMiddleOfScreenDoesNotScroll() {
+    /** 7. Dragging grip in the middle of the screen does NOT scroll. */
+    @Test fun draggingGripInMiddleOfScreenDoesNotScroll() {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(exercisesPerRound = 8))
         showPreview()
-        // Scroll down a bit first so scrolling UP would be detectable (before P5-01 fix, card-local Y triggers scrollBy(-18f)).
         rule.onNodeWithTag("exercise_core").performScrollTo()
         rule.waitForIdle()
         val scrollBefore = scrollValue()
         assertTrue("Expected list to be scrolled down before test, got $scrollBefore", scrollBefore > 100f)
 
         val orderBefore = visibleExerciseOrder()
-        assertTrue(orderBefore.size >= 4)
         val rootBounds = rule.onRoot().fetchSemanticsNode().boundsInRoot
         val centerY = rootBounds.center.y
-        val middleTag = orderBefore.minByOrNull { slot ->
-            val b = rule.onNodeWithTag("exercise_$slot").fetchSemanticsNode().boundsInRoot
+        val middleSlot = orderBefore.minByOrNull { slot ->
+            val b = rule.onNodeWithTag("grip_$slot", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             kotlin.math.abs(b.center.y - centerY)
         }!!
 
-        holdDown("exercise_$middleTag")
-        movePointerSlowly(100f, steps = 4, stepDelayMs = 50L)
-        releasePointer()
-
+        dragFromTagBy("grip_$middleSlot", 100f)
         val scrollAfter = scrollValue()
         assertEquals(
-            "Dragging a card in the middle of the screen must not change scroll position",
+            "Dragging a grip in the middle of the screen must not change scroll position",
             scrollBefore,
             scrollAfter,
             1f,
         )
     }
 
-    /** 7a. Drag held at the bottom edge: the list scrolls down and continues without further pointer events. */
-    @Test fun dragHeldAtBottomEdgeAutoScrollsDownContinuously() {
+    /** 8a. Grip drag held at bottom edge auto-scrolls down continuously. */
+    @Test fun gripDragHeldAtBottomEdgeAutoScrollsDownContinuously() {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(exercisesPerRound = 9))
         showPreview()
         val vp = scrollNode().boundsInRoot
         val first = visibleExerciseOrder().first()
         val bottomEdgeY = vp.bottom - (vp.height * 0.05f)
-        val start = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot.center
+        val start = rule.onNodeWithTag("grip_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
 
         rule.mainClock.autoAdvance = false
-        rule.onRoot().performTouchInput {
-            down(start)
-            advanceEventTime(600L)
-        }
-        rule.mainClock.advanceTimeBy(600L)
-
-        // Move straight to the bottom edge so auto-scroll engages.
+        rule.onRoot().performTouchInput { down(start) }
         val steps = 10
         val dy = (bottomEdgeY - start.y) / steps
         repeat(steps) {
@@ -310,51 +337,34 @@ class PreviewDragTouchTest {
             rule.mainClock.advanceTimeBy(16L)
         }
         val scrollAtEdgeStart = scrollValue()
-
-        // Hold completely STILL at the bottom edge (no more pointer events).
         rule.mainClock.advanceTimeBy(160L)
         val scrollAfterFirstWait = scrollValue()
         rule.mainClock.advanceTimeBy(160L)
         val scrollAfterSecondWait = scrollValue()
-
         releasePointer()
 
-        assertTrue(
-            "Expected auto-scroll down at bottom edge (start=$scrollAtEdgeStart, after160ms=$scrollAfterFirstWait)",
-            scrollAfterFirstWait > scrollAtEdgeStart,
-        )
-        assertTrue(
-            "Expected auto-scroll to CONTINUE while finger rests at bottom edge (after160ms=$scrollAfterFirstWait, after320ms=$scrollAfterSecondWait)",
-            scrollAfterSecondWait > scrollAfterFirstWait,
-        )
+        assertTrue("Expected auto-scroll down at bottom edge ($scrollAtEdgeStart -> $scrollAfterFirstWait)", scrollAfterFirstWait > scrollAtEdgeStart)
+        assertTrue("Expected auto-scroll down to continue ($scrollAfterFirstWait -> $scrollAfterSecondWait)", scrollAfterSecondWait > scrollAfterFirstWait)
     }
 
-    /** 7b. Drag held at the top edge: the list scrolls up and continues without further pointer events. */
-    @Test fun dragHeldAtTopEdgeAutoScrollsUpContinuously() {
+    /** 8b. Grip drag held at top edge auto-scrolls up continuously. */
+    @Test fun gripDragHeldAtTopEdgeAutoScrollsUpContinuously() {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(exercisesPerRound = 9))
         showPreview()
         val vp = scrollNode().boundsInRoot
         rule.onNodeWithTag("all_sets_header").performScrollTo()
         rule.waitForIdle()
-        val initialScroll = scrollValue()
-        assertTrue("Expected list scrolled down before top-edge test, got $initialScroll", initialScroll > 500f)
+        assertTrue(scrollValue() > 500f)
 
-        // Pick the bottom-most visible exercise card inside the viewport.
         val target = visibleExerciseOrder().last { slot ->
-            val b = rule.onNodeWithTag("exercise_$slot").fetchSemanticsNode().boundsInRoot
-            b.height > 40f && b.center.y < vp.bottom - 20f
+            val b = rule.onNodeWithTag("grip_$slot", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            b.height > 20f && b.center.y < vp.bottom - 20f
         }
-        val start = rule.onNodeWithTag("exercise_$target").fetchSemanticsNode().boundsInRoot.center
+        val start = rule.onNodeWithTag("grip_$target", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
         val topEdgeY = vp.top + (vp.height * 0.05f)
 
         rule.mainClock.autoAdvance = false
-        rule.onRoot().performTouchInput {
-            down(start)
-            advanceEventTime(600L)
-        }
-        rule.mainClock.advanceTimeBy(600L)
-
-        // Move straight to the top edge so upward auto-scroll engages.
+        rule.onRoot().performTouchInput { down(start) }
         val steps = 10
         val dy = (topEdgeY - start.y) / steps
         repeat(steps) {
@@ -362,48 +372,40 @@ class PreviewDragTouchTest {
             rule.mainClock.advanceTimeBy(16L)
         }
         val scrollAtEdgeStart = scrollValue()
-
-        // Hold completely STILL at the top edge (no more pointer events).
         rule.mainClock.advanceTimeBy(160L)
         val scrollAfterFirstWait = scrollValue()
         rule.mainClock.advanceTimeBy(160L)
         val scrollAfterSecondWait = scrollValue()
-
         releasePointer()
 
-        assertTrue(
-            "Expected auto-scroll up at top edge (start=$scrollAtEdgeStart, after160ms=$scrollAfterFirstWait)",
-            scrollAfterFirstWait < scrollAtEdgeStart,
-        )
-        assertTrue(
-            "Expected auto-scroll up to CONTINUE while finger rests at top edge (after160ms=$scrollAfterFirstWait, after320ms=$scrollAfterSecondWait)",
-            scrollAfterSecondWait < scrollAfterFirstWait,
-        )
+        assertTrue("Expected auto-scroll up at top edge ($scrollAtEdgeStart -> $scrollAfterFirstWait)", scrollAfterFirstWait < scrollAtEdgeStart)
+        assertTrue("Expected auto-scroll up to continue ($scrollAfterFirstWait -> $scrollAfterSecondWait)", scrollAfterSecondWait < scrollAfterFirstWait)
     }
 
-    /** 8. Pairs format: after a drag the partners follow the new visible order. */
-    @Test fun pairsFormatPartnersFollowNewVisibleOrderAfterDrag() {
+    /** 9. Pairs format: after a grip drag the partners follow the new visible order. */
+    @Test fun pairsFormatPartnersFollowNewVisibleOrderAfterGripDrag() {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(format = WorkoutFormat.PAIRS, rounds = 2))
         showPreview()
         val before = visibleExerciseOrder()
         assertTrue(before.size >= 4)
         val first = before[0]
         val third = before[2]
-        val firstCenterY = rule.onNodeWithTag("exercise_$first").fetchSemanticsNode().boundsInRoot.center.y
-        val thirdBottomY = rule.onNodeWithTag("exercise_$third").fetchSemanticsNode().boundsInRoot.bottom
-        val distance = (thirdBottomY - firstCenterY) + 10f
+        rule.onNodeWithTag("exercise_$third").performScrollTo()
+        rule.waitForIdle()
+        val gripCenter = rule.onNodeWithTag("grip_$first", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        val thirdBottom = rule.onNodeWithTag("exercise_$third").fetchSemanticsNode().boundsInRoot.bottom
+        val distance = (thirdBottom - gripCenter.y) + 10f
 
-        holdDown("exercise_$first")
-        movePointerSlowly(distance, steps = 16, stepDelayMs = 24L)
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(gripCenter) }
+        movePointerSlowly(distance, steps = 16, stepDelayMs = 12L)
         releasePointer()
 
         val expectedOrder = before.toMutableList().apply { add(2, removeAt(0)) }
         assertEquals(expectedOrder, visibleExerciseOrder())
-
         val plan = startedPlan()
         assertEquals(WorkoutFormat.PAIRS, plan.format)
         assertEquals(expectedOrder, circuitOf(plan).map { it.slotId })
-
         val workByPair = plan.blocks
             .filter { it.type == BlockType.WORK && it.slotId != null && !it.slotId!!.startsWith("cond") }
             .groupBy { it.groupIndex }
@@ -413,62 +415,85 @@ class PreviewDragTouchTest {
         assertEquals(expectedOrder.chunked(2), workByPair)
     }
 
-    /** 9a. ProgramPreview hold opens video overlay with right name, stays open while pressed, closes on release, order unchanged. */
-    @Test fun programPreviewHoldOpensOverlayAndClosesOnRelease() {
+    /** 10. ProgramPreview: tap plays inline, grip drag reorders, name drag does not. */
+    @Test fun programPreviewTapPlaysInlineAndOnlyGripDrags() {
         val program = catalog.fixedPrograms.first { it.id == "army-ssd" }
+        assertTrue(program.items.size >= 4)
         showProgramPreview(program.id)
+        // Scroll so items 0, 1, and 2 are all visible in the viewport before dragging item 0 down.
         rule.onNodeWithTag("program_item_0").performScrollTo()
         rule.waitForIdle()
         val before = visibleProgramNames(program.items.size)
 
-        holdDown("program_item_0")
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-        rule.onNodeWithTag("preview_video_title", useUnmergedTree = true).assertTextEquals(before[0])
-        rule.mainClock.advanceTimeBy(400L)
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-        releasePointer()
-
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
-        assertEquals(before, visibleProgramNames(program.items.size))
-    }
-
-    /** 9b. ProgramPreview hold + drag down past two cards and grip drag back up work across multiple swaps. */
-    @Test fun programPreviewHoldDragDownAndGripDragUpReorder() {
-        val program = catalog.fixedPrograms.first { it.id == "army-ssd" }
-        assertTrue(program.items.size >= 4)
-        showProgramPreview(program.id)
-        // Scroll so items 0, 1, and 2 are all visible on screen (program_item_0 alone stops at the bottom edge).
-        rule.onNodeWithTag("program_item_3").performScrollTo()
+        // Tap plays inline; second tap closes
+        rule.onNodeWithTag("program_clip_toggle_0", useUnmergedTree = true).performClick()
         rule.waitForIdle()
-        val before = visibleProgramNames(program.items.size)
+        rule.onNodeWithTag("program_inline_player_0", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("program_clip_toggle_0", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("program_inline_player_0", useUnmergedTree = true).assertDoesNotExist()
 
-        // Drag item 0 down past item 2 (two swaps in one gesture!).
+        // Drag on name does NOT reorder
         val n0 = rule.onNodeWithTag("program_item_0").fetchSemanticsNode()
         val n2 = rule.onNodeWithTag("program_item_2").fetchSemanticsNode()
-        val item0CenterY = n0.positionInRoot.y + n0.size.height * 0.5f
-        val item2BottomY = n2.positionInRoot.y + n2.size.height
-        val downDistance = (item2BottomY - item0CenterY) + 10f
-
-        holdDown("program_item_0")
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-        movePointerSlowly(downDistance, steps = 16, stepDelayMs = 24L)
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
-        releasePointer()
-
-        val afterDown = before.toMutableList().apply { add(2, removeAt(0)) }
-        assertEquals(afterDown, visibleProgramNames(program.items.size))
-
-        // Drag item 2 back up to position 0 immediately via its grip handle (no hold).
-        val grip2Center = rule.onNodeWithTag("program_grip_2", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
-        val item0TopY = rule.onNodeWithTag("program_item_0").fetchSemanticsNode().positionInRoot.y
-        val upDistance = (item0TopY - grip2Center.y) - 10f
-
-        rule.mainClock.autoAdvance = false
-        rule.onRoot().performTouchInput { down(grip2Center) }
-        movePointerSlowly(upDistance, steps = 16, stepDelayMs = 10L)
-        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
-        releasePointer()
-
+        val downDistance = (n2.positionInRoot.y + n2.size.height - (n0.positionInRoot.y + n0.size.height * 0.5f)) + 10f
+        dragFromTagBy("program_item_name_0", downDistance)
         assertEquals(before, visibleProgramNames(program.items.size))
+
+        // Scroll so items 0, 1, and 2 are all visible in the viewport before dragging item 0 down.
+        rule.onNodeWithTag("program_item_2").performScrollTo()
+        rule.waitForIdle()
+        val grip0Bounds = rule.onNodeWithTag("program_grip_0", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val grip0Center = grip0Bounds.center
+        val item2Bounds = rule.onNodeWithTag("program_item_2").fetchSemanticsNode().boundsInRoot
+        val item2Bottom = item2Bounds.bottom
+        assertTrue("Expected grip0 visible on screen, got $grip0Bounds", grip0Bounds.height > 0f)
+        assertTrue("Expected item2 visible on screen, got $item2Bounds", item2Bounds.height > 0f)
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(grip0Center) }
+        movePointerSlowly((item2Bottom - grip0Center.y) + 10f, steps = 16, stepDelayMs = 10L)
+        releasePointer()
+        val expected = before.toMutableList().apply { add(2, removeAt(0)) }
+        assertEquals("grip0=$grip0Bounds item2=$item2Bounds scroll=${scrollValue()}", expected, visibleProgramNames(program.items.size))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class PreviewCardNameWidthTest {
+    @get:Rule val rule = createComposeRule()
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+
+    @Before fun clean() {
+        io.github.gonbei774.calisthenicsmemory.session.SessionBus.clear()
+        for (n in listOf("profiles", "mode", "planner_prefs", "train", "goal", "levels", "routine", "personal_targets", "preview_draft", "saved_routines")) {
+            app.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+        io.github.gonbei774.calisthenicsmemory.ui.screens.ProfileStore.save(app, SeedProfilesForTest.all)
+    }
+
+    @Test fun romanianDeadliftBodyweightIsNotEllipsisedAt360dp() {
+        val catalog = loadCatalog(app)
+        val rdl = catalog.variations.first { it.name == "Romanian Deadlift (bodyweight)" }
+        val settings = TrainSettingsStore.load(app)
+        PreviewDraftStore.put(app, PreviewDraft(draftKey(settings), PlanEdits(swaps = mapOf("push" to rdl.id))))
+        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { PreviewScreen(onBack = {}, onStarted = {}) } }
+        rule.waitForIdle()
+
+        rule.onNodeWithTag("exercise_name_push", useUnmergedTree = true).performScrollTo()
+        rule.waitForIdle()
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithTag("exercise_name_push", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue("Expected text layout result for Romanian Deadlift (bodyweight)", layouts.isNotEmpty())
+        val layout = layouts.first()
+        val nameBounds = rule.onNodeWithTag("exercise_name_push", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val maxWidthDp = with(rule.density) { layout.layoutInput.constraints.maxWidth.toDp().value }
+        assertTrue("Expected at least 180 dp width for exercise name at 360 dp (was $maxWidthDp dp)", maxWidthDp >= 180f)
+        assertEquals("Expected maxLines == 2", 2, layout.layoutInput.maxLines)
+        assertFalse(
+            "Romanian Deadlift (bodyweight) must not be ellipsised at 360 dp (lineCount=${layout.lineCount}, ellipsized=${layout.isLineEllipsized(layout.lineCount - 1)}, overflowW=${layout.didOverflowWidth}, overflowH=${layout.didOverflowHeight}, size=${layout.size}, bounds=$nameBounds, constraints=${layout.layoutInput.constraints})",
+            layout.isLineEllipsized(layout.lineCount - 1) || layout.didOverflowHeight,
+        )
     }
 }

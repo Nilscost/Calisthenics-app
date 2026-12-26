@@ -295,11 +295,12 @@ class PreviewScreenTest {
         assertTrue(before >= 2)
         rule.onNodeWithTag("cooldown_remove_0").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(before - 1, count())
-        // 9.7 D7: hold on cooldown stretch shows video (does NOT remove); minus button removes.
-        rule.onNodeWithTag("cooldown_stretch_0").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); rule.waitForIdle()
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
+        // T1: tapping picture plays inline in the card (does NOT remove); second tap closes; minus button removes.
+        rule.onNodeWithTag("cooldown_clip_toggle_0", useUnmergedTree = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cooldown_inline_player_0", useUnmergedTree = true).assertExists()
         assertEquals(before - 1, count())
-        rule.onNodeWithTag("preview_video_close").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cooldown_clip_toggle_0", useUnmergedTree = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cooldown_inline_player_0", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("cooldown_remove_0").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(before - 2, count())
         rule.onNodeWithTag("cooldown_add").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
@@ -609,18 +610,19 @@ class PreviewScreenTest {
         rule.onNodeWithTag("exercise_target_squat").assertExists() // other exercises untouched
     }
 
-    @Test fun holdShowsVideoAndMinusRemovesExerciseWithUndo() {
+    @Test fun talkBackActionsRemainTapPlaysInlineAndMinusRemovesExerciseWithUndo() {
         show(); rule.waitForIdle()
-        // 9.7 D7: hold shows video (does NOT remove); small minus removes directly with Undo.
         val actions = rule.onNodeWithTag("exercise_core").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
         assertTrue(actions.any { it.label == "Move up" })
         assertTrue(actions.any { it.label == "Move down" })
         assertTrue(actions.any { it.label == "Remove" })
         assertTrue(actions.any { it.label == "Show video" })
-        rule.onNodeWithTag("exercise_core").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); rule.waitForIdle()
-        rule.onNodeWithTag("preview_video_overlay").assertExists()
-        rule.onNodeWithTag("exercise_core").assertExists()
-        rule.onNodeWithTag("preview_video_close").performClick(); rule.waitForIdle()
+        // Triggering TalkBack "Show video" plays inline inside the card.
+        actions.first { it.label == "Show video" }.action(); rule.waitForIdle()
+        rule.onNodeWithTag("inline_player_core", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+        rule.onNodeWithTag("clip_toggle_core", useUnmergedTree = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("inline_player_core", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("remove_core").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_core").assertDoesNotExist()
         rule.onNodeWithTag("remove_undo").performClick(); rule.waitForIdle()
@@ -660,7 +662,8 @@ class PreviewScreenTest {
         val cards = rule.onAllNodes(SemanticsMatcher("exercise cards") { node ->
             val tag = androidx.compose.ui.semantics.SemanticsProperties.TestTag
             node.config.contains(tag) && node.config[tag].startsWith("exercise_") &&
-                node.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+                !node.config[tag].startsWith("exercise_name_") && !node.config[tag].startsWith("exercise_target_") &&
+                node.config.contains(androidx.compose.ui.semantics.SemanticsActions.CustomActions)
         }).fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
         assertEquals(2, cards.size)
         val first = cards.first(); val last = cards.last()

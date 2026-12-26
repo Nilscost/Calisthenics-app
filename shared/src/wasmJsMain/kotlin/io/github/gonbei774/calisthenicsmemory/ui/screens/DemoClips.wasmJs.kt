@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -70,8 +71,17 @@ actual object DemoClips {
 }""")
 private external fun createClipVideo(url: String): HTMLElement
 
-@JsFun("(v, x, y, w, h) => { const s = v.style; s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; s.visibility = 'visible'; }")
-private external fun placeClipVideo(v: HTMLElement, x: Double, y: Double, w: Double, h: Double)
+@JsFun("""(v, x, y, w, h, ct, cr, cb, cl, visible) => {
+  const s = v.style;
+  if (!visible || w <= 0 || h <= 0) { s.visibility = 'hidden'; return; }
+  s.left = x + 'px';
+  s.top = y + 'px';
+  s.width = w + 'px';
+  s.height = h + 'px';
+  s.clipPath = 'inset(' + ct + 'px ' + cr + 'px ' + cb + 'px ' + cl + 'px)';
+  s.visibility = 'visible';
+}""")
+private external fun placeClipVideo(v: HTMLElement, x: Double, y: Double, w: Double, h: Double, ct: Double, cr: Double, cb: Double, cl: Double, visible: Boolean)
 
 @JsFun("(v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} v.remove(); }")
 private external fun releaseClipVideo(v: HTMLElement)
@@ -84,7 +94,7 @@ private external fun toggleClipVideo(v: HTMLElement)
  * [controls] a tap on the clip toggles play/pause (Android shows a MediaController on tap).
  */
 @Composable
-actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Unit, minHeight: Dp, fit: Boolean) {
+actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Unit, minHeight: Dp, fit: Boolean, fillWidth: Boolean) {
     val description = stringResource(Res.string.demo_clip_description)
     val url = file.url
     val density = LocalDensity.current.density.toDouble()
@@ -93,14 +103,25 @@ actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Uni
         onLoad(url)
         onDispose { releaseClipVideo(video) }
     }
-    val size = if (fit) Modifier.heightIn(max = 260.dp).aspectRatio(4f / 3f)
-    else Modifier.fillMaxWidth().heightIn(min = minHeight, max = 260.dp).aspectRatio(4f / 3f)
+    val size = when {
+        fillWidth -> Modifier.fillMaxWidth().aspectRatio(4f / 3f)
+        fit -> Modifier.heightIn(max = 260.dp).aspectRatio(4f / 3f)
+        else -> Modifier.fillMaxWidth().heightIn(min = minHeight, max = 260.dp).aspectRatio(4f / 3f)
+    }
     Box(
         size
             .semantics { contentDescription = description }
             .onGloballyPositioned { c ->
-                val r = c.boundsInWindow()
-                placeClipVideo(video, r.left / density, r.top / density, r.width / density, r.height / density)
+                val pos = c.positionInWindow()
+                val vis = c.boundsInWindow()
+                val fullW = c.size.width / density
+                val fullH = c.size.height / density
+                val visible = vis.width > 0f && vis.height > 0f
+                val ct = if (visible) ((vis.top - pos.y) / density).coerceAtLeast(0.0) else 0.0
+                val cl = if (visible) ((vis.left - pos.x) / density).coerceAtLeast(0.0) else 0.0
+                val cr = if (visible) ((pos.x + c.size.width - vis.right) / density).coerceAtLeast(0.0) else 0.0
+                val cb = if (visible) ((pos.y + c.size.height - vis.bottom) / density).coerceAtLeast(0.0) else 0.0
+                placeClipVideo(video, pos.x / density, pos.y / density, fullW, fullH, ct, cr, cb, cl, visible)
             }
             .drawBehind { drawRect(Color.Transparent, blendMode = BlendMode.Clear) }
             .then(if (controls) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { toggleClipVideo(video) } else Modifier),

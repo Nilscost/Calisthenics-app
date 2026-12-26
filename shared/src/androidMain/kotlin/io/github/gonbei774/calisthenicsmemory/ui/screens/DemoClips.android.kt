@@ -81,11 +81,16 @@ fun VideoView.configureSilentDemo() {
  * defensively; [onLoad] is called with every path that is handed to the view (used by tests).
  */
 @Composable
-actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Unit, minHeight: androidx.compose.ui.unit.Dp, fit: Boolean) {
+actual fun DemoPlayer(file: DemoClip, controls: Boolean, onLoad: (String) -> Unit, minHeight: androidx.compose.ui.unit.Dp, fit: Boolean, fillWidth: Boolean) {
     val description = stringResource(Res.string.demo_clip_description)
     val path = file.absolutePath
+    val sizeModifier = when {
+        fillWidth -> Modifier.fillMaxWidth().aspectRatio(4f / 3f)
+        fit -> Modifier.heightIn(max = 260.dp).aspectRatio(4f / 3f)
+        else -> Modifier.fillMaxWidth().heightIn(min = minHeight, max = 260.dp).aspectRatio(4f / 3f)
+    }
     key(path) {
-        AndroidView(modifier = (if (fit) Modifier.heightIn(max = 260.dp).aspectRatio(4f / 3f) else Modifier.fillMaxWidth().heightIn(min = minHeight, max = 260.dp).aspectRatio(4f / 3f)).semantics { contentDescription = description }, factory = { c ->
+        AndroidView(modifier = sizeModifier.semantics { contentDescription = description }, factory = { c ->
             VideoView(c).apply {
                 configureSilentDemo()
                 tag = path

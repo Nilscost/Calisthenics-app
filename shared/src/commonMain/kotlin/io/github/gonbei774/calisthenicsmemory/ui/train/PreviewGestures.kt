@@ -1,12 +1,16 @@
 package io.github.gonbei774.calisthenicsmemory.ui.train
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,26 +19,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.calisthenics.domain.model.ExerciseVariation
 import io.github.gonbei774.calisthenicsmemory.platform.currentPlatformContext
 import io.github.gonbei774.calisthenicsmemory.shared.resources.*
+import io.github.gonbei774.calisthenicsmemory.ui.components.ExercisePicture
 import io.github.gonbei774.calisthenicsmemory.ui.icons.Icons
 import io.github.gonbei774.calisthenicsmemory.ui.icons.filled.Close
 import io.github.gonbei774.calisthenicsmemory.ui.screens.DemoClips
@@ -44,9 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
 
 /** 6-dot drag grip handle (no external icon needed; works cleanly on Android and Web). */
 @Composable
@@ -69,33 +71,41 @@ fun GripHandle(modifier: Modifier = Modifier) {
     }
 }
 
-/** Floating demo video card shown at the top while holding a Preview card (or via TalkBack "Show video"). */
+/**
+ * Inline 4:3 picture/clip for Preview cards.
+ * When closed: a 152 dp wide (114 dp tall) 4:3 picture on white with a small play mark.
+ * When playing: full card width at 4:3 on white, looping muted; tapping again closes it.
+ */
 @Composable
-fun PreviewVideoOverlay(variation: ExerciseVariation?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    if (variation == null) return
+fun PreviewCardMedia(
+    variationId: String,
+    variation: ExerciseVariation?,
+    name: String,
+    playing: Boolean,
+    onToggle: () -> Unit,
+    toggleTag: String,
+    playerTag: String,
+    modifier: Modifier = Modifier,
+) {
     val ctx = currentPlatformContext()
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.l, vertical = Spacing.s)
-            .zIndex(20f)
-            .testTag("preview_video_overlay"),
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 8.dp,
-        shadowElevation = 8.dp,
+    val showVideoLabel = stringResource(Res.string.preview_show_video)
+    val closeVideoLabel = stringResource(Res.string.preview_video_close)
+    val shape = RoundedCornerShape(12.dp)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val boxSize = if (playing) Modifier.fillMaxWidth().aspectRatio(4f / 3f) else Modifier.width(152.dp).aspectRatio(4f / 3f)
+    Box(
+        modifier
+            .then(boxSize)
+            .clip(shape)
+            .background(Color.White)
+            .border(BorderStroke(1.dp, borderColor), shape)
+            .clickable(role = Role.Button, onClickLabel = if (playing) closeVideoLabel else showVideoLabel, onClick = onToggle)
+            .testTag(toggleTag),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(variation.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).testTag("preview_video_title"))
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp).testTag("preview_video_close")) {
-                    Icon(Icons.Filled.Close, stringResource(Res.string.preview_video_close))
-                }
-            }
-            Box(
-                Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(12.dp)).background(Color.White),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (variation.demonstrationHold) {
+        if (playing) {
+            Box(Modifier.fillMaxSize().testTag(playerTag), contentAlignment = Alignment.Center) {
+                if (variation?.demonstrationHold == true) {
                     Text(
                         variation.instructions.joinToString(" ").ifBlank { stringResource(Res.string.progress_teaching_hold) },
                         Modifier.padding(Spacing.m),
@@ -103,9 +113,31 @@ fun PreviewVideoOverlay(variation: ExerciseVariation?, onDismiss: () -> Unit, mo
                         color = Color.Black,
                     )
                 } else {
-                    val clip = remember(variation.id) { DemoClips.file(ctx, variation.id) }
-                    if (clip != null) DemoPlayer(clip, controls = false, fit = true, minHeight = 180.dp)
-                    else Text(variation.instructions.firstOrNull().orEmpty(), Modifier.padding(Spacing.m), style = MaterialTheme.typography.bodyMedium, color = Color.Black)
+                    val clip = remember(variationId) { DemoClips.file(ctx, variationId) }
+                    if (clip != null) DemoPlayer(clip, controls = false, fillWidth = true)
+                    else Text(variation?.instructions?.firstOrNull().orEmpty().ifBlank { name }, Modifier.padding(Spacing.m), style = MaterialTheme.typography.bodyMedium, color = Color.Black)
+                }
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = closeVideoLabel, tint = Color.White, modifier = Modifier.size(16.dp))
+            }
+        } else {
+            ExercisePicture(variationId, name, Modifier.fillMaxSize())
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(6.dp).size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(11.dp)) {
+                    val p = Path().apply {
+                        moveTo(size.width * 0.2f, size.height * 0.1f)
+                        lineTo(size.width * 0.9f, size.height * 0.5f)
+                        lineTo(size.width * 0.2f, size.height * 0.9f)
+                        close()
+                    }
+                    drawPath(p, Color.White)
                 }
             }
         }
@@ -328,91 +360,6 @@ class DragReorderController(
         activeOnMove = null
     }
 
-    /**
-     * Long-press shows the video overlay while held down; moving past touchSlop AFTER long-press
-     * closes the video and drags the card. Moving BEFORE long-press cancels so page scroll is never stolen.
-     */
-    @Composable
-    fun holdToPreviewOrDragModifier(
-        key: String,
-        index: Int,
-        count: Int,
-        onPreviewStart: () -> Unit,
-        onPreviewEnd: () -> Unit,
-        onMove: (Int, Int) -> Unit,
-        orderedKeys: List<String> = emptyList(),
-    ): Modifier {
-        val viewConfig = LocalViewConfiguration.current
-        val haptic = LocalHapticFeedback.current
-        val indexRef = rememberUpdatedState(index)
-        val moveRef = rememberUpdatedState(onMove)
-        val startRef = rememberUpdatedState(onPreviewStart)
-        val endRef = rememberUpdatedState(onPreviewEnd)
-        val keysRef = rememberUpdatedState(orderedKeys)
-        var nodeCoords by remember(key) { mutableStateOf<LayoutCoordinates?>(null) }
-        return Modifier
-            .onGloballyPositioned { nodeCoords = it }
-            .pointerInput(key) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val slop = viewConfig.touchSlop
-                    var totalMove = 0f
-                    var lastLocalPos = down.position
-                    val longPressed = withTimeoutOrNull(viewConfig.longPressTimeoutMillis) {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
-                            if (!change.pressed) return@withTimeoutOrNull false
-                            val d = change.positionChange()
-                            lastLocalPos = change.position
-                            totalMove += abs(d.x) + abs(d.y)
-                            if (totalMove > slop) return@withTimeoutOrNull false
-                        }
-                        @Suppress("UNREACHABLE_CODE")
-                        false
-                    }
-                    if (longPressed == false) return@awaitEachGesture // moved before timeout or released -> let page scroll
-                    val holdStartViewportY = toViewportY(nodeCoords, lastLocalPos)
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    startRef.value()
-                    var dragging = false
-                    var dragAccum = 0f
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            val dy = change.positionChange().y
-                            val currentViewportY = toViewportY(nodeCoords, change.position)
-                            if (!dragging) {
-                                dragAccum += if (holdStartViewportY != null && currentViewportY != null) {
-                                    abs(currentViewportY - holdStartViewportY)
-                                } else {
-                                    abs(dy)
-                                }
-                                if (dragAccum > slop) {
-                                    dragging = true
-                                    endRef.value()
-                                    val anchorY = holdStartViewportY ?: currentViewportY ?: 0f
-                                    startDrag(key, keysRef.value, indexRef.value, anchorY, moveRef.value)
-                                    change.consume()
-                                    val vy = currentViewportY ?: anchorY
-                                    updateDragPosition(vy)
-                                }
-                            } else {
-                                change.consume()
-                                val vy = currentViewportY ?: lastFingerViewportY
-                                updateDragPosition(vy)
-                            }
-                        }
-                    } finally {
-                        endRef.value()
-                        if (dragging) finishDrag()
-                    }
-                }
-            }
-    }
-
     /** Immediate vertical drag modifier for the grip handle (works with both mouse and touch). */
     @Composable
     fun gripDragModifier(
@@ -432,6 +379,10 @@ class DragReorderController(
             .pointerInput(key) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    // Never hijack touches that fall outside the grip box itself (e.g. expanded touch bounds overlapping the exercise name).
+                    if (down.position.x < 0f || down.position.x > size.width.toFloat() ||
+                        down.position.y < 0f || down.position.y > size.height.toFloat()
+                    ) return@awaitEachGesture
                     down.consume()
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val startViewportY = toViewportY(gripCoords, down.position) ?: (viewportHeightPx * 0.5f)
@@ -468,7 +419,6 @@ fun Modifier.previewCardSemantics(
     val removeLabel = stringResource(Res.string.preview_remove)
     val showVideoLabel = stringResource(Res.string.preview_show_video)
     return this.semantics {
-        onLongClick(label = showVideoLabel) { onShowVideo(); true }
         customActions = buildList {
             if (index > 0) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
             if (index < count - 1) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })

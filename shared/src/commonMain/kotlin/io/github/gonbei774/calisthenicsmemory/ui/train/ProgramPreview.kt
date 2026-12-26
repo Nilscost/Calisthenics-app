@@ -24,8 +24,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -119,7 +121,7 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
     var removedLabel by remember { mutableStateOf<String?>(null) }
     var itemKeys by remember { mutableStateOf(List(mode.content.items.size) { "prog_tok_$it" }) }
     var nextItemKey by remember { mutableIntStateOf(mode.content.items.size) }
-    var previewVideoId by remember { mutableStateOf<String?>(null) }
+    var playingVideoKey by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val dragController = remember(scrollState, scope) { DragReorderController(scrollState, scope) }
@@ -237,54 +239,97 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
                     itemKeys = itemKeys.filterIndexed { k, _ -> k != i }
                 }
                 key(itemKey) {
+                val largeText = LocalDensity.current.fontScale > 1.2f
+                val itemPlaying = playingVideoKey == itemKey
+                val toggleItemVideo = { playingVideoKey = if (itemPlaying) null else itemKey }
+                val seconds = item.reps == null
+                val levelFiveTarget = item.levelFiveTarget
+                val explicitAppLevel = item.appLevel
+                val effectiveTier = explicitAppLevel?.let { level -> data.catalog.policyForVariation(item.exerciseId)?.tiers?.firstOrNull { it.index == level } }
+                val value = if (effectiveTier != null) maxOf(effectiveTier.target.shownValue(), levelFiveTarget ?: 0)
+                    else levelFiveTarget ?: item.reps ?: item.seconds ?: 1
+                val appLevel = programItemLevel(item, data.catalog)
+                @Composable
+                fun ProgramStepperBlock(compact: Boolean) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+                        val sideLabel = programSideText(v, item, value)
+                        if (sideLabel.isNotEmpty()) Text(sideLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                            if (data.catalog.policyForVariation(item.exerciseId) != null && v?.kind != Kind.STRETCH && v?.kind != Kind.MOBILITY) {
+                                FilledTonalIconButton(onClick = { content = content.copy(items = content.items.mapIndexed { k, it -> if (k == i) stepProgramItem(it, -1, data.catalog) else it }) }, enabled = appLevel == null || appLevel > 1 || item.levelFiveTarget != null, modifier = Modifier.size(if (compact) 34.dp else Spacing.touch).testTag("program_target_${i}_minus")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.stepper_decrease), modifier = Modifier.size(if (compact) 18.dp else 22.dp)) }
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Text(if (seconds) "$value s" else "$value x", style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.testTag("program_target_${i}_value"))
+                                }
+                                FilledTonalIconButton(onClick = { content = content.copy(items = content.items.mapIndexed { k, it -> if (k == i) stepProgramItem(it, 1, data.catalog) else it }) }, modifier = Modifier.size(if (compact) 34.dp else Spacing.touch).testTag("program_target_${i}_plus")) { Icon(Icons.Filled.Add, stringResource(Res.string.stepper_increase), modifier = Modifier.size(if (compact) 18.dp else 22.dp)) }
+                            } else Stepper(value, { nv -> content = content.copy(items = content.items.mapIndexed { k, it -> if (k == i) programItemWith(it, nv) else it }) },
+                                (if (seconds) 5 else 1)..999, tag = "program_target_$i", step = if (seconds) 5 else 1, valueText = { if (seconds) "$it s" else "$it x" })
+                        }
+                        if (levelFiveTarget != null) Text(stringResource(Res.string.preview_level_extension), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center, modifier = Modifier.testTag("program_level_$i"))
+                        else if (explicitAppLevel != null) Text(stringResource(Res.string.preview_level, explicitAppLevel, 5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center, modifier = Modifier.testTag("program_level_$i"))
+                        else if (appLevel != null) Text(stringResource(Res.string.preview_level, appLevel, 5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center, modifier = Modifier.testTag("program_level_$i"))
+                        else Text(stringResource(Res.string.program_level_authored), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center, modifier = Modifier.testTag("program_level_$i"))
+                    }
+                }
                 Card(
                     Modifier.fillMaxWidth()
                         .then(dragController.dragModifier(itemKey, i, content.items.size, moveItem))
-                        .then(dragController.holdToPreviewOrDragModifier(itemKey, i, content.items.size, { previewVideoId = item.exerciseId }, { if (previewVideoId == item.exerciseId) previewVideoId = null }, moveItem, itemKeys))
                         .previewCardSemantics(
                             index = i,
                             count = content.items.size,
                             onMoveUp = { if (i > 0) moveItem(i, i - 1) },
                             onMoveDown = { if (i < content.items.size - 1) moveItem(i, i + 1) },
                             onRemove = removeItem,
-                            onShowVideo = { previewVideoId = item.exerciseId },
+                            onShowVideo = toggleItemVideo,
                         )
                         .testTag("program_item_$i"),
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             GripHandle(Modifier.then(dragController.gripDragModifier(itemKey, i, content.items.size, moveItem, itemKeys)).testTag("program_grip_$i"))
-                            ExerciseThumb(item.exerciseId, name, 52.dp)
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                                 Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = AppAccentTheme.colors.text)
-                                Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("program_item_name_$i"))
+                                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("program_item_name_$i"))
                                 unavailable[item.exerciseId]?.let { Text(stringResource(Res.string.programs_missing_item, name, it.missing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("program_item_unavailable_$i")) }
                             }
-                            IconButton(onClick = { swapIndex = i }, modifier = Modifier.size(40.dp).testTag("program_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
-                            IconButton(onClick = removeItem, modifier = Modifier.size(40.dp).testTag("program_remove_$i")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_remove)) }
+                            IconButton(onClick = { swapIndex = i }, modifier = Modifier.size(36.dp).testTag("program_swap_$i")) { Icon(Icons.Filled.Refresh, stringResource(Res.string.preview_swap, name)) }
+                            IconButton(onClick = removeItem, modifier = Modifier.size(36.dp).testTag("program_remove_$i")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.preview_remove)) }
                         }
-                        val seconds = item.reps == null
-                        val levelFiveTarget = item.levelFiveTarget
-                        val explicitAppLevel = item.appLevel
-                        val effectiveTier = explicitAppLevel?.let { level -> data.catalog.policyForVariation(item.exerciseId)?.tiers?.firstOrNull { it.index == level } }
-                        val value = if (effectiveTier != null) maxOf(effectiveTier.target.shownValue(), levelFiveTarget ?: 0)
-                            else levelFiveTarget ?: item.reps ?: item.seconds ?: 1
-                        val appLevel = programItemLevel(item, data.catalog)
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.weight(1f)) {
-                                Text(programSideText(v, item, value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (levelFiveTarget != null) Text(stringResource(Res.string.preview_level_extension), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("program_level_$i"))
-                                else if (explicitAppLevel != null) Text(stringResource(Res.string.preview_level, explicitAppLevel, 5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("program_level_$i"))
-                                else if (appLevel != null) Text(stringResource(Res.string.preview_level, appLevel, 5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("program_level_$i"))
-                                else Text(stringResource(Res.string.program_level_authored), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.testTag("program_level_$i"))
+                        if (itemPlaying) {
+                            PreviewCardMedia(
+                                variationId = item.exerciseId,
+                                variation = v,
+                                name = name,
+                                playing = true,
+                                onToggle = toggleItemVideo,
+                                toggleTag = "program_clip_toggle_$i",
+                                playerTag = "program_inline_player_$i",
+                            )
+                            ProgramStepperBlock(compact = false)
+                        } else if (largeText) {
+                            PreviewCardMedia(
+                                variationId = item.exerciseId,
+                                variation = v,
+                                name = name,
+                                playing = false,
+                                onToggle = toggleItemVideo,
+                                toggleTag = "program_clip_toggle_$i",
+                                playerTag = "program_inline_player_$i",
+                            )
+                            ProgramStepperBlock(compact = false)
+                        } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                                PreviewCardMedia(
+                                    variationId = item.exerciseId,
+                                    variation = v,
+                                    name = name,
+                                    playing = false,
+                                    onToggle = toggleItemVideo,
+                                    toggleTag = "program_clip_toggle_$i",
+                                    playerTag = "program_inline_player_$i",
+                                )
+                                Box(Modifier.weight(1f)) { ProgramStepperBlock(compact = true) }
                             }
-                            if (data.catalog.policyForVariation(item.exerciseId) != null && v?.kind != Kind.STRETCH && v?.kind != Kind.MOBILITY) {
-                                FilledTonalIconButton(onClick = { content = content.copy(items = content.items.mapIndexed { k, it -> if (k == i) stepProgramItem(it, -1, data.catalog) else it }) }, enabled = appLevel == null || appLevel > 1 || item.levelFiveTarget != null, modifier = Modifier.size(Spacing.touch).testTag("program_target_${i}_minus")) { Icon(io.github.gonbei774.calisthenicsmemory.ui.theme.AppIcons.Remove, stringResource(Res.string.stepper_decrease)) }
-                                Text(if (seconds) "$value s" else "$value x", style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("program_target_${i}_value"))
-                                FilledTonalIconButton(onClick = { content = content.copy(items = content.items.mapIndexed { k, it -> if (k == i) stepProgramItem(it, 1, data.catalog) else it }) }, modifier = Modifier.size(Spacing.touch).testTag("program_target_${i}_plus")) { Icon(Icons.Filled.Add, stringResource(Res.string.stepper_increase)) }
-                            } else Stepper(value, { nv -> content = content.copy(items = content.items.mapIndexed { k, it -> if (k == i) programItemWith(it, nv) else it }) },
-                                (if (seconds) 5 else 1)..999, tag = "program_target_$i", step = if (seconds) 5 else 1, valueText = { if (seconds) "$it s" else "$it x" })
                         }
                     }
                 }
@@ -293,11 +338,6 @@ fun ProgramPreview(modifier: Modifier, data: TrainData, mode: ProgramMode, store
             }
             Spacer(Modifier.height(Spacing.l))
         }
-        PreviewVideoOverlay(
-            variation = previewVideoId?.let { data.catalog.variation(it) },
-            onDismiss = { previewVideoId = null },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
         }
     }
 

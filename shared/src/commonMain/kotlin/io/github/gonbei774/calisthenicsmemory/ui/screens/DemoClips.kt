@@ -22,4 +22,4 @@ expect object DemoClips {
  * Plays [file] muted in a loop. [onLoad] is called with every path handed to the player (used by tests).
  */
 @Composable
-expect fun DemoPlayer(file: DemoClip, controls: Boolean = true, onLoad: (String) -> Unit = {}, minHeight: Dp = 180.dp, fit: Boolean = false)
+expect fun DemoPlayer(file: DemoClip, controls: Boolean = true, onLoad: (String) -> Unit = {}, minHeight: Dp = 180.dp, fit: Boolean = false, fillWidth: Boolean = false)
