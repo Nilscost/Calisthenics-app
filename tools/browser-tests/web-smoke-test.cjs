@@ -259,10 +259,18 @@ async function run(engine, browserType, base, server, notes) {
     const collapsed = img;
     img = await click(195, 115); await shot('preview-settings');
     expect(blueIn(img, 16, 135, 374, 260) > 1500, 'Preview: no selected format segment after opening Settings');
-    img = await click(195, 115);
-    // the row itself keeps its hover shade, so compare the exercises below it
-    const below = im => im.data.subarray(im.width * 136 * 4, im.width * 770 * 4);
+    await page.mouse.click(195, 115); await page.mouse.move(5, 5); await sleep(600);
+    img = await settle(null);
+    // compare the Notes row and exercises below the Settings toggle (ignoring hover shade on Settings itself)
+    const below = im => im.data.subarray(im.width * 150 * 4, im.width * 760 * 4);
     expect(below(img).equals(below(collapsed)), 'Preview: Settings did not collapse again');
+    // 9.8 T1: tapping the first exercise's 4:3 picture plays an inline muted <video> inside the card; tapping again closes it
+    await page.mouse.click(105, 295); await sleep(1500);
+    const previewClips = await page.evaluate(() => [...document.querySelectorAll('video[data-cal-clip]')].map(v => ({ src: v.dataset.calClip, muted: v.muted, loop: v.loop })));
+    expect(previewClips.length === 1 && previewClips[0].muted && previewClips[0].loop, `Preview inline clip did not open: ${JSON.stringify(previewClips)}`);
+    await shot('preview-inline-clip');
+    await page.mouse.click(105, 295); await sleep(600);
+    expect(await page.evaluate(() => document.querySelectorAll('video[data-cal-clip]').length === 0), 'Preview inline clip did not close on second tap');
     // browser Back (history.back(), what the iOS/Android swipe does) and Escape go back inside the app, not out of it
     const trainShowing = i => near(px(i, 40, 725), BLUE);
     const historyLen = () => page.evaluate(() => history.length);
