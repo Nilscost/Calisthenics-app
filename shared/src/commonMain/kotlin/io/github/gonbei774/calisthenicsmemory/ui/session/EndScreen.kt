@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.calisthenics.domain.equipment.equipmentToOpen
 import app.calisthenics.domain.feedback.Execution
 import app.calisthenics.domain.history.overviewOf
 import app.calisthenics.domain.history.recordOfState
@@ -113,6 +114,7 @@ import io.github.gonbei774.calisthenicsmemory.shared.resources.end_finding_resul
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_exercise_level
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_exercise
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_exercise_name
+import io.github.gonbei774.calisthenicsmemory.shared.resources.end_next_needs
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_done_sessions
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_done_weekly
 import io.github.gonbei774.calisthenicsmemory.shared.resources.end_progress_mastery_sessions
@@ -160,7 +162,9 @@ import org.jetbrains.compose.resources.stringResource
  * The comparison with the names it mentions (so the cards need no catalog), and for each exercise the move on a "Too easy" rating offers
  * (null entries are left out: no button then).
  */
-data class EndProgress(val summary: SessionProgressSummary, val names: Map<String, String>, val moveOns: Map<String, Suggestion> = emptyMap())
+data class EndProgress(val summary: SessionProgressSummary, val names: Map<String, String>, val moveOns: Map<String, Suggestion> = emptyMap(),
+    /** 9.8: equipment the next exercise needs and the profile lacks, by exercise id. */
+    val needs: Map<String, String> = emptyMap())
 
 /** Replays history without and with this session. Throws when history cannot be read: the screen then shows only the header, editor and Done. */
 suspend fun loadEndProgress(ctx: PlatformContext, st: SessionState): EndProgress {
@@ -172,7 +176,8 @@ suspend fun loadEndProgress(ctx: PlatformContext, st: SessionState): EndProgress
     val moveOns = summary.exercises.mapNotNull { e -> moveOnFor(catalog, profile, after, e.variationId)?.let { e.variationId to it } }.toMap()
     val ids = summary.exercises.map { it.variationId } + summary.newExercises.map { it.variationId } +
         summary.exercises.mapNotNull { it.nextVariationId } + moveOns.values.mapNotNull { (it as? Suggestion.NextExercise)?.toVariationId }
-    return EndProgress(summary, ids.associateWith { id -> catalog.variation(id)?.name ?: id }, moveOns)
+    return EndProgress(summary, ids.associateWith { id -> catalog.variation(id)?.name ?: id }, moveOns,
+        summary.exercises.mapNotNull { it.nextVariationId }.distinct().mapNotNull { id -> equipmentToOpen(catalog, id, profile)?.let { id to it } }.toMap())
 }
 
 /** What one exercise card needs to let the person correct the log: its rounds and the ratings given so far. */
@@ -320,7 +325,7 @@ internal fun EndProgressCards(
                     // the next exercise only needs its thumbnail when it has no card of its own in this session
                     val next = e.nextVariationId
                     ExerciseCard(
-                        e, name(e.variationId), next?.let { NextStep(it, name(it), hasOwnCard = s.exercises.any { x -> x.variationId == it }, tier = e.nextVariationTier) },
+                        e, name(e.variationId), next?.let { NextStep(it, name(it), hasOwnCard = s.exercises.any { x -> x.variationId == it }, tier = e.nextVariationTier, needs = p.needs[it]) },
                         editors[e.variationId], p.moveOns[e.variationId], ::name, onSave, onAct,
                     )
                 }
@@ -350,7 +355,7 @@ internal fun EndProgressCards(
 }
 
 /** The exercise a mastered one leads on to. */
-internal data class NextStep(val variationId: String, val name: String, val hasOwnCard: Boolean, val tier: Int = 1)
+internal data class NextStep(val variationId: String, val name: String, val hasOwnCard: Boolean, val tier: Int = 1, val needs: String? = null)
 
 @Composable
 private fun goldBorder() = BorderStroke(1.5.dp, if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) GoldMarkOnLight else Gold)
@@ -445,10 +450,13 @@ private fun NextStepRow(vid: String, next: NextStep) {
     HorizontalDivider()
     Row(Modifier.semantics(mergeDescendants = true) {}.testTag("end_next_$vid"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         if (!next.hasOwnCard) ExerciseThumb(next.variationId, next.name, size = 44.dp)
-        Text(
-            if (next.hasOwnCard) stringResource(Res.string.end_next_exercise_name, next.name) else stringResource(Res.string.end_next_exercise_level, next.name, next.tier),
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                if (next.hasOwnCard || next.needs != null) stringResource(Res.string.end_next_exercise_name, next.name) else stringResource(Res.string.end_next_exercise_level, next.name, next.tier),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            next.needs?.let { Text(stringResource(Res.string.end_next_needs, it), style = MaterialTheme.typography.bodyMedium) }
+        }
     }
 }
 

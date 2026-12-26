@@ -80,3 +80,10 @@ Web walkthrough: copy `web/build/dist/wasmJs/productionExecutable` to `/clip-tmp
 (this Chromium has no H.264), then
 `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 TMPDIR=/clip-tmp WEB_DIST=/clip-tmp/dist98 WEB_SMOKE_ENGINES=chromium WEB_SMOKE_OUT=/workspace/smoke98 node tools/browser-tests/web-smoke-test.cjs`.
 LOOK at the screenshots of the Preview (closed and with a clip playing), prepare, work and rest, and fix what looks wrong before you report.
+
+## Added after review (2026-12-26)
+
+- **T5b:** exercises with a strong warning are never picked as stand-ins, only as a step of their own progression or by hand.
+- **T8, equipment message:** when a finished exercise leads to a step the equipment profile cannot do, and no alternative of that step
+  works either, its card on the end screen names what is needed ("Needs an ab wheel or rings"). Owner decision: only there, nothing in
+  the preview or Progress, no buttons.
