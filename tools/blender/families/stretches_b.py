@@ -165,7 +165,7 @@ def wrist_biceps():
     def key(yaw):
         return base_pose(pelvis=[0.0, 0.0, 0.975], p1=0, p2=0, hp=0, yaw=yaw,
                          wrist_r=[0.0, -0.743, 1.445], hand_r=[-1, 0, 0], palm_r=[0, -1, 0], grip_r=0.0,
-                         elbow_r=[1, 0, 0], wrist_l_rel=[0.02, 0.04, -0.565])
+                         elbow_r=[-.4, 0, -1], wrist_l_rel=[0.02, 0.04, -0.565])
     a = key(0)
     b = key(12)
     return dict(seconds=4.0, keys=rep(a, b), cam_az=131, cam_el=26, props=[wall],
