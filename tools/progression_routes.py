@@ -8,7 +8,7 @@ from __future__ import annotations
 ROUTES = [
   dict(id="pushup", name="Push-up", progressionGroup="pushup", goalVariationId="pushup-one-arm", mainPath="pushup-wall pushup-incline-high pushup-incline pushup-standard pushup-feet-elevated pushup-archer pushup-one-arm-elevated pushup-half-one-arm pushup-one-arm-negative pushup-one-arm", defaultPool=True, goalIds=["one-arm-pushup"], terminal=True),
   dict(id="power-pushup", name="Power push-up", progressionGroup="power-pushup", mainPath="pushup-pop-up-incline pushup-kneeling-push-off pushup-pop-up pushup-clap pushup-chest-strike", defaultPool=False, focus="POWER", goalIds=[]),
-  dict(id="dip", name="Dip", progressionGroup="dip", mainPath="dip-support-hold dip-negative dip-parallel dip-straight-bar", defaultPool=True, goalIds=[], terminal=True),
+  dict(id="dip", name="Dip", progressionGroup="dip", mainPath="dip-support-hold dip-negative dip-parallel dip-straight-bar dip-l-sit dip-forward-lean", defaultPool=True, goalIds=[], terminal=True),
   dict(id="hspu", name="Handstand push-up", progressionGroup="hspu", goalVariationId="hspu-free", mainPath="pike-pushup pike-pushup-elevated wall-handstand-hold hspu-wall-negative hspu-wall hspu-wall-deficit hspu-free-head hspu-free", defaultPool=False, goalIds=["hspu"], terminal=True),
   dict(id="handstand", name="Handstand balance", progressionGroup="handstand", goalVariationId="handstand-free", mainPath="handstand-wall-plank handstand-wall-walk-up wall-handstand-hold handstand-toe-pulls handstand-wall-one-foot handstand-kick-up handstand-free", defaultPool=False, goalIds=["handstand"]),
   dict(id="planche", name="Planche", progressionGroup="planche", goalVariationId="planche-full", mainPath="planche-frog-stand planche-lean planche-tuck planche-adv-tuck planche-straddle planche-full", defaultPool=False, goalIds=["planche"]),
@@ -222,9 +222,7 @@ cone-hops-front
 cone-hops-lateral
 copenhagen-adduction
 deep-squat-hold
-dip-forward-lean
 dip-korean
-dip-l-sit
 donkey-kick
 dumbbell-rdl
 dumbbell-row

@@ -21,7 +21,7 @@ class Release98CautionSubstituteTest {
     )
 
     /** Every stand-in in turn: whatever is chosen gets excluded, so the next choice shows up. */
-    private fun standIns(mastered: String, routeId: String, slotId: String, intent: Pattern, area: Area, focus: StrengthFocus, target: Int): List<String> {
+    private fun standIns(mastered: String, routeId: String, slotId: String, intent: Pattern, area: Area, focus: StrengthFocus, target: Int, profile: EquipmentProfile = this.profile): List<String> {
         val evs = listOf(1, 3, 5).map { day ->
             SessionEvidence(
                 sessionId = "s$day", variationId = mastered, familyId = catalog.variation(mastered)!!.familyId, day = day, prescribedTier = 5,
@@ -63,4 +63,12 @@ class Release98CautionSubstituteTest {
 
     @Test fun coreStandInsNeverCarryAStrongWarning() =
         check(standIns("body-saw", "anti-extension", "core", Pattern.CORE_ANTI_EXTENSION, Area.CORE, StrengthFocus.CORE, 15), "anti-extension")
+
+    @Test fun withoutALowBarAFinishedDipLeadsToTheLSitDip() {
+        val dipBarsOnly = EquipmentProfile("bars", "Bars", listOf(EquipmentItem("dip-support"), EquipmentItem("mat")), setOf("floor-space", "wall"))
+        assertTrue(standIns("dip-parallel", "dip", "push2", Pattern.PUSH_VERTICAL, Area.UPPER_BODY, StrengthFocus.UPPER_BODY, 10, dipBarsOnly).first() == "dip-l-sit")
+    }
+
+    @Test fun withALowBarTheStraightBarDipComesFirst() =
+        assertTrue(standIns("dip-parallel", "dip", "push2", Pattern.PUSH_VERTICAL, Area.UPPER_BODY, StrengthFocus.UPPER_BODY, 10).first() == "dip-straight-bar")
 }

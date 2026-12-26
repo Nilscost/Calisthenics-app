@@ -186,9 +186,9 @@ class StarterCatalogTest {
     }
 
     @Test fun rrChainsAreConnected() {   // V21b: the r/bodyweightfitness paths from docs/research/rr-live-check.md
-        assertRoutePath("dip", listOf("dip-support-hold", "dip-negative", "dip-parallel", "dip-straight-bar"))
+        assertRoutePath("dip", listOf("dip-support-hold", "dip-negative", "dip-parallel", "dip-straight-bar", "dip-l-sit", "dip-forward-lean"))
         assertEquals(listOf("dip-straight-bar"), catalog.policyForVariation("dip-parallel")!!.nextVariationIds.take(1))
-        assertRouteMember("library", "dip-l-sit", ProgressionRole.LIBRARY)
+        assertRouteGate("dip-forward-lean", "dip-l-sit", 3)   // 9.8: both are main steps now (they were library only)
         assertRouteMember("muscle-up", "dip-russian", ProgressionRole.SUPPORT, "pullup-sternum")
         assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("nordic", listOf("nordic-negative-banded", "nordic-banded", "nordic-curl"))

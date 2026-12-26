@@ -864,6 +864,14 @@ def _apply_route_prerequisites(catalog: dict[str, Any], routes: list[dict[str, A
         else:
             policy.pop("prerequisiteRule", None)
 
+    # 9.8: the L-sit dip needs dip bars only, so a finished dip opens it as well: without a low bar the straight-bar step is skipped.
+    l_sit_dip = policies.get("dip-l-sit")
+    if l_sit_dip is not None:
+        l_sit_dip["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "dip-straight-bar", "tier": 3}},
+            {"variationTierMet": {"variationId": "dip-parallel", "tier": 5}},
+        ]]}
+
     # The bar muscle-up keeps its compound chest-to-bar + straight-bar-dip
     # readiness gate in addition to the route's immediately previous negative.
     muscle_up = policies.get("muscle-up-bar")
