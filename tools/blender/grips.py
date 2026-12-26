@@ -14,7 +14,7 @@ BODY = {
     'squat-shrimp': ('shin',), 'squat-shrimp-intermediate': ('shin',), 'squat-shrimp-advanced': ('shin',),
     'squat-shrimp-two-hand': ('shin',), 'squat-shrimp-deficit': ('shin',),
     'stretch-knee-to-chest': ('shin',), 'stretch-figure-four': ('thigh',),
-    'pilates-rolling-like-a-ball': ('shin',), 'pilates-single-leg-stretch': ('shin',), 'pilates-double-leg-stretch': ('shin',),
+    'pilates-rolling-like-a-ball': ('shin',), 'pilates-double-leg-stretch': ('shin',),
     'pilates-scissors': ('shin', 'thigh'), 'pilates-open-leg-rocker': ('shin',), 'pilates-seal': ('shin',),
     'rolling-squat': ('shin',), 'jump-tuck-catch': ('shin',),
     'pullup-one-arm-assisted': ('fore',), 'stretch-overhead-arm-pull': ('fore',), 'stretch-sleeper': ('fore',),

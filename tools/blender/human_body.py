@@ -253,6 +253,7 @@ class HumanBody:
             self._arm(A, g, fr, side, R2, put, finger_segments[side], (self.grips or {}).get(side, ()))
             self._leg(A, g, side, R1, put)
 
+        self._keep('bend', 'together', self._together(g))
         if not skin:
             return None
         M = np.array([A[b][0] for b in self.bones])
@@ -311,6 +312,12 @@ class HumanBody:
             self._film_parts = film, np.linalg.solve(A, B), .7 * edge
         return self._film_parts
 
+    @staticmethod
+    def _together(g):
+        """1 with both legs straight and side by side; comes in gradually as the knees straighten."""
+        leg = {x: (unit(g['knee_' + x] - g['hip_' + x]), unit(g['ankle_' + x] - g['knee_' + x])) for x in 'lr'}
+        return smoothstep(float(leg['l'][0] @ leg['r'][0]), .955, .985) * smoothstep(min(float(t @ s) for t, s in leg.values()), .72, .985)
+
     def _seat(self, P, g, R1):
         """A bent hip rounds the seat: one smooth roll around both hip joints instead of a fold with a sharp corner."""
         mask = self._seat_mask()
@@ -366,7 +373,7 @@ class HumanBody:
         turn = sum(_flex(u, R1) for u in (unit(g['knee_' + x] - g['hip_' + x]) for x in 'lr')) / 2
         apart = float(unit(g['knee_l'] - g['hip_l']) @ unit(g['knee_r'] - g['hip_r']))
         straight = min(float(unit(g['knee_' + x] - g['hip_' + x]) @ unit(g['ankle_' + x] - g['knee_' + x])) for x in 'lr')
-        together = smoothstep(apart, .955, .985) * smoothstep(straight, .72, .985)         # comes in gradually as the knees straighten; pike and forward bends only
+        together = float(self._keep('bend', 'together', self._together(g)))   # pike and forward bends only
         fa, fy = H @ ang, H @ q[:, 1]
         v = self.rest - self.hips
         beside = np.nonzero((np.abs(v[:, 1]) > .045) & (np.abs(v[:, 1]) < .10) & (v[:, 0] < .0) & (v[:, 2] < .10) & (v[:, 2] > -.30))[0]
@@ -509,7 +516,8 @@ class HumanBody:
         u2 = unit(u * (1 - w) + u2 * w)
         n2 = unit(perp(n * (1 - w) - out * w, u2))
         goal = c + out * (r + PALM) - u2 * .075
-        return q, w, wr * (1 - w) + goal * w, u2, n2
+        shift = self._keep('bend', 'shift_' + side, (goal - wr) * w)   # eased over time, so a change of legs is no jump
+        return q, w, wr + shift, u2, n2
 
     def _arm(self, A, g, fr, side, R2, put, fingers, grips=()):
         J, p = self.J, side + '-'
@@ -613,6 +621,8 @@ class HumanBody:
             at = Mh @ pts[0] + th
             if firm > 0:
                 dirs = self._wrap(at, [HAND * np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])], dirs, u, n, s, thing, firm, i == 4)
+            if flat <= 0:                                       # fingers open and close over a few frames, seen from the hand
+                dirs = [unit(H @ self._keep('bend', f'finger_{side}{i}{k}', H.T @ d), d) for k, d in enumerate(dirs)]
             for k in range(3):
                 R = frame(dirs[k], ref) @ frame(rest[k], ref_rest).T * HAND
                 put(f'f{name}{k+1}_{side}', R, pts[k], at)
@@ -715,15 +725,19 @@ class HumanBody:
             return fd
         e = unit(e)
         flex = math.atan2(-float(fd @ s), float(fd @ e))         # 0: foot square to the shin, 90: folded against it
-        if flex <= math.radians(most):
+        if flex < -.9 * math.pi:
+            flex += 2 * math.pi
+        least = -96                                              # pointed: at most just past the line of the shin
+        if math.radians(least) <= flex <= math.radians(most):
             return fd
+        stop = math.radians(most if flex > 0 else least)
         clear = min(an[2] - .077, toe[2])
         for c, h in self.boxes:
             if (np.abs(an - c)[:2] < h[:2] + .05).all() and an[2] > c[2] + h[2]:
                 clear = min(clear, an[2] - .077 - c[2] - h[2])
         size = math.hypot(float(fd @ s), float(fd @ e))
         aside = fd - (fd @ s) * s - (fd @ e) * e
-        new = flex + (math.radians(most) - flex) * smoothstep(clear, .02, .09)
+        new = flex + (stop - flex) * smoothstep(clear, .02, .09)
         return unit(aside + size * (math.cos(new) * e - math.sin(new) * s))
 
     @staticmethod

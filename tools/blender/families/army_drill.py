@@ -115,7 +115,8 @@ def windmill_army():
             d=[(v[i] if side==low else -v[i])*q + (sg if i==1 else 0)*(1-q) for i in range(3)]
             norm=math.sqrt(sum(x*x for x in d));d=[x/norm for x in d]
             p['wrist_'+side]=[sh[side][i]+.568*d[i] for i in range(3)]
-            p['hand_'+side]=d;p['elbow_'+side]=[1,0,0]
+            p['hand_'+side]=d;p['elbow_'+side]=[-1,0,0]
+            p['palm_'+side]=[.6+.4*q,0,-.8*(1-q)]
         return p
     keys=[]
     for i in range(161):
@@ -215,7 +216,7 @@ def turn_and_lunge():
             target = [.38*d[0]+shift[0], .38*d[1]+shift[1], .035]
             p['wrist_'+s] = [rest[i]*(1-reach)+target[i]*reach if s==reach_side else rest[i] for i in range(3)]
             p['hand_'+s] = [d[0]*sink,d[1]*sink,sink-1]
-            p['palm_'+s] = [d[0]*(1-sink),d[1]*(1-sink),-sink]
+            p['palm_'+s] = [d[0]*(sink-1),d[1]*(sink-1),-sink]   # always square to the hand, so it never turns over
             p['elbow_'+s] = [-d[0]+.45*sign*left[0],-d[1]+.45*sign*left[1],0]
         # The first key remains the clearly readable standing start; there is
         # no kneeling/all-fours transition in either half of the loop.

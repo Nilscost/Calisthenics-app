@@ -76,7 +76,7 @@ def roll_up():
         j=solve(k,{});a=math.radians(180*(1-s))
         for side,sg in [('r',-1),('l',1)]:
             sh=j['shoulder_'+side];d=[math.cos(a),0,math.sin(a)]
-            k['wrist_'+side]=[sh[i]+.568*d[i] for i in range(3)];k['hand_'+side]=d;k['elbow_'+side]=[0,sg,0]
+            k['wrist_'+side]=[sh[i]+.568*d[i] for i in range(3)];k['hand_'+side]=d;k['elbow_'+side]=[0,sg,0];k['palm_'+side]=[d[2],0,-d[0]]
         return k
     return dict(seconds=5,keys=_dense(k),cam_az=24,cam_el=20,props=REPAIR_MAT)
 
@@ -150,7 +150,7 @@ def single_leg_circle():
     def k(t):
         a=4*math.pi*(t if t<=.5 else 1-t);r=.8695;th=math.radians(16)
         raised=[.03+r*math.sin(th)*math.cos(a),-.09+r*math.sin(th)*math.sin(a),.11+r*math.cos(th)]
-        return _pm_floor_arms(_lying([raised,[.899,.10,.08]],knees=[[1,0,0],[0,0,1]],feetdir=[[0,0,1],[1,0,0]]))
+        return _pm_floor_arms(_lying([raised,[.899,.10,.08]],knees=[[1,0,0],[0,0,1]],feetdir=[[math.sin(th)*math.cos(a)+.12,math.sin(th)*math.sin(a),math.cos(th)],[1,0,0]]))
     return dict(seconds=5,keys=_dense(k),cam_az=28,cam_el=24,props=MAT)
 
 def single_leg_stretch():
