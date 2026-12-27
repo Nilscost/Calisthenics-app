@@ -436,7 +436,90 @@ def swimmer():
     return dict(seconds=4,keys=keys,cam_az=32,cam_el=17,props=[])
 
 
+def _walkout(kneeling):
+    """Hands walk forward in small alternate steps to a long plank and back; the knees or toes stay put."""
+    near, far, steps = (0., .34, 4) if kneeling else (0., .42, 5)
+    step = (far-near)/steps
+
+    def pose(right, left, lift_r=0., lift_l=0.):
+        reach = (right+left)/2
+        # Straight line from the anchor (knee or toe) to the shoulders; it sinks as the hands move away.
+        base = [0, .05] if kneeling else [0, .22]
+        length = .94 if kneeling else 1.3698
+        lo, hi = 0., 60.
+        start = math.degrees(math.asin((.6048-base[1])/length))
+        sx0 = length*_c(start)
+        for _ in range(30):                                     # highest shoulder the slightly bent arm still reaches
+            a = (lo+hi)/2
+            sx, sz = length*_c(a), base[1]+length*_s(a)
+            if math.hypot(sx0+max(right, left)-sx, sz-.035) > .5698:
+                hi = a
+            else:
+                lo = a
+        a = min(lo, start)
+        sx, sz = length*_c(a), base[1]+length*_s(a)
+        hip = [sx-.50*_c(a), sz-.50*_s(a)]
+        k = base_pose(pelvis=[hip[0]+.03*_c(a), 0, hip[1]+.03*_s(a)], p1=90-a, p2=90-a, hp=0)
+        for side, sign, x, lift in (('r', -1, right, lift_r), ('l', 1, left, lift_l)):
+            del k['wrist_'+side+'_rel']
+            k['wrist_'+side] = [sx0+x, sign*.18, .035+lift]
+            k['elbow_'+side] = [-1, sign*.35, -.2]
+            k['hand_'+side] = [1, 0, 0]
+            k['palm_'+side] = [0, 0, -1]
+            k['grip_'+side] = 0.
+            if kneeling:
+                k['ankle_'+side] = [-.429, sign*.09, .08]
+                k['knee_'+side] = [1, 0, -1]
+                k['foot_'+side] = [-1, 0, 0]
+            else:
+                k['ankle_'+side] = [0, sign*.09, .22]
+                k['knee_'+side] = [0, 0, -1]
+                k['foot_'+side] = [0, 0, -1]
+        return k
+
+    moves, r, l = [], near, near                                # (right, left) after each hand step
+    for i in range(steps):
+        r = near+step*(i+1) if i % 2 == 0 or i == steps-1 else r
+        l = near+step*(i+1) if i % 2 == 1 or i == steps-1 else l
+        moves.append((r, l))
+    out = [(near, near)]
+    for a, b in moves:                                          # one hand at a time
+        if a != out[-1][0]:
+            out.append((a, out[-1][1]))
+        if b != out[-1][1]:
+            out.append((out[-1][0], b))
+    path = out+out[-2::-1]
+    hold, turn, one = .35, .9, .42
+    seconds = hold+turn+one*(len(path)-1)
+    keys, t = [(0, pose(near, near))], hold
+    for i in range(1, len(path)):
+        if i == len(out):
+            keys.append((t/seconds, pose(*path[i-1])))
+            t += turn
+        a, b = path[i-1], path[i]
+        for j in range(9):
+            u = j/8
+            q = u*u*(3-2*u)
+            up = .035*math.sin(math.pi*u)
+            keys.append(((t+one*u)/seconds, pose(a[0]+(b[0]-a[0])*q, a[1]+(b[1]-a[1])*q,
+                                                 up if a[0] != b[0] else 0., up if a[1] != b[1] else 0.)))
+        t += one
+    keys = [k for i, k in enumerate(keys) if i == 0 or k[0]-keys[i-1][0] > 1e-6]
+    props = [dict(kind='box', center=[-.2, 0, .003], size=[.62, .65, .006])] if kneeling else []
+    return dict(seconds=round(seconds, 2), keys=[k for k in keys if k[0] < .9999], cam_az=24, cam_el=14, props=props)
+
+
+def plank_walkout_knees():
+    return _walkout(True)
+
+
+def plank_walkout():
+    return _walkout(False)
+
+
 EXERCISES = {
+    "plank-walkout-knees": plank_walkout_knees,
+    "plank-walkout": plank_walkout,
     "plank-contralateral": plank_contralateral,
     "plank-arm-leg-reach": plank_arm_leg_reach,
     "body-saw": body_saw,
