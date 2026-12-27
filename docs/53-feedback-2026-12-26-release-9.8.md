@@ -91,3 +91,6 @@ LOOK at the screenshots of the Preview (closed and with a clip playing), prepare
   adduction raise), squat (deficit shrimp squat), push-up (one-arm, feet together), floor leg raise (dragon flag steps after the V-up),
   hanging leg raise (half and full windshield wiper). Tuck and advanced tuck dragon flag re-rated 32 and 36, above the V-up (30).
   Left out: one-arm rollout (strong warning). Open: a harder step after arch rocks, which needs a new exercise and video.
+- **T10, front core and leg raises without equipment (owner approved 2026-12-27):** two walkouts and a towel option for the kneeling rollout
+  continue front core after body saw; without a pull-up bar the floor leg-raise line fills the leg-raise slot, starting at straight leg raises
+  for someone with plank level 4 or hanging knee raises. The two new clips are rendered after the main library run.

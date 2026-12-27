@@ -186,6 +186,8 @@ TARGET_CLASS_OVERRIDES = {
     "pushup-single-leg": "unilateral_mid",
     # Anti-extension
     "rollout-ramp": "strength_moderate",
+    "plank-walkout-knees": "strength_entry",
+    "plank-walkout": "strength_moderate",
     "rollout-standing": "hard_strength",
     "rollout-one-arm": "unilateral_hard",
     "plank-contralateral": "hold_contralateral",
@@ -961,8 +963,15 @@ def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
         ]]}
     if "rollout-knees" in by_pol:
         by_pol["rollout-knees"]["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "plank-walkout-knees", "tier": 3}},
             {"variationTierMet": {"variationId": "body-saw", "tier": 3}},
             {"variationTierMet": {"variationId": "plank-long-lever", "tier": 4}},
+        ]]}
+    # 9.8: the walkouts join the line; whoever already did the kneeling rollout keeps the ramp open.
+    if "rollout-ramp" in by_pol:
+        by_pol["rollout-ramp"]["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "plank-walkout", "tier": 3}},
+            {"variationTierMet": {"variationId": "rollout-knees", "tier": 3}},
         ]]}
     if "hanging-knee-raise" in by_pol:
         by_pol["hanging-knee-raise"].pop("prerequisiteRule", None)

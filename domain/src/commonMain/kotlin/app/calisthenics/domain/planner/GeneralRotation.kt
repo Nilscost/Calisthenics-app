@@ -234,11 +234,14 @@ fun buildGeneralRoutine(
     // Rotating 3 (Pair 4): Core 1 -> front plank chain (A, incl. hollow fallback) | hanging knee/leg raise, fallback floor leg raise without bar (B)
     val customCoreRoute = customCore?.let { catalog.mainRouteFor(it)?.id }
     val core1A = RotatingOption("anti-extension", customCore?.takeIf { customCoreRoute == "anti-extension" } ?: "plank", Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("anti-extension", "hollow", "lsit"))
-    val hangingStart = usableInRoute(catalog, "hanging-legraise", profile, excluded)
+    // 9.8 (owner): without a pull-up bar the floor line fills this slot, also when dip bars would allow supported knee raises (they lead nowhere without a bar).
+    val hangingStart = catalog.routeById("hanging-legraise")?.mainPath?.firstOrNull { usableVariation(catalog, it, profile, excluded) }
     val core1B = if (hangingStart != null) {
         RotatingOption("hanging-legraise", hangingStart, Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("hanging-legraise", "floor-legraise"))
     } else {
-        RotatingOption("floor-legraise", "lying-knee-tuck", Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("hanging-legraise", "floor-legraise"))
+        // Someone with a strong plank or hanging knee raises starts at straight leg raises, not at knee tucks.
+        val floorStart = if (hasAdvancedCoreLevel(catalog, progress) || "hanging-knee-raise" in progress.variations) "leg-raise-lying" else "lying-knee-tuck"
+        RotatingOption("floor-legraise", floorStart, Pattern.CORE_ANTI_EXTENSION, Area.CORE, listOf("hanging-legraise", "floor-legraise"))
     }
     val core1Slot = if (customCore != null && customCoreRoute != "anti-extension" && customCoreRoute != "hanging-legraise" && customCoreRoute != "floor-legraise" &&
         lastOrd(catalog, progress, core1B) == 0

@@ -61,9 +61,9 @@ class StarterCatalogTest {
         val stretches = catalog.variations.filter { it.kind == Kind.STRETCH || it.kind == Kind.MOBILITY }
         assertEquals(119, legacyVariations.count { it.kind == Kind.REPS || it.kind == Kind.HOLD })
         assertEquals(35, legacyVariations.count { it.kind == Kind.STRETCH || it.kind == Kind.MOBILITY })
-        assertEquals(379, r8Ids.size)
-        assertEquals(475, strength.size)
-        assertEquals(356, strength.count { it.id in r8Ids })
+        assertEquals(381, r8Ids.size)
+        assertEquals(477, strength.size)
+        assertEquals(358, strength.count { it.id in r8Ids })
         assertEquals(44, stretches.count { it.kind == Kind.STRETCH })
         val areas = legacyVariations.filter { it.kind == Kind.REPS || it.kind == Kind.HOLD }.flatMap { it.areas }.toSet()
         assertEquals(setOf(Area.UPPER_BODY, Area.LOWER_BODY, Area.CORE), areas)
@@ -127,7 +127,7 @@ class StarterCatalogTest {
         assertRouteMember("side-plank", "side-plank-hip-raise", ProgressionRole.ALTERNATE, "side-plank")
         assertContractExtensions("copenhagen-side-plank", emptyList())
         assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl", "harop-curl"))
-        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "rollout-knees", "rollout-ramp", "rollout-negative", "rollout-standing"))
+        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "plank-walkout-knees", "rollout-knees", "plank-walkout", "rollout-ramp", "rollout-negative", "rollout-standing"))
         assertRouteGate("dead-bug-single-leg", "dead-bug-90-90", 3)
         assertRouteGate("dead-bug", "dead-bug-single-leg", 3)
         for (id in listOf("inverted-row-bent-knees", "inverted-row", "inverted-row-feet-elevated", "archer-row"))
@@ -346,7 +346,7 @@ class StarterCatalogTest {
     }
 
     @Test fun l08CorePlanes() {
-        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "rollout-knees", "rollout-ramp", "rollout-negative", "rollout-standing"))
+        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "plank-walkout-knees", "rollout-knees", "plank-walkout", "rollout-ramp", "rollout-negative", "rollout-standing"))
         assertRouteGate("plank", "dead-bug", 3)
         assertRoutePath("hollow", listOf("hollow-tuck", "hollow-one-leg", "hollow-hold", "hollow-rocks"))
         assertRoutePath("pallof-hold", listOf("pallof-hold")); assertRoutePath("pallof-press", listOf("pallof-press"))

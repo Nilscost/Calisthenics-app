@@ -20,6 +20,17 @@ class Release98RouteEndsTest {
         assertEquals(listOf("toes-to-bar", "hanging-windshield-wiper-half", "hanging-windshield-wiper"), tail("hanging-legraise", 3))
     }
 
+    /** Owner question 2026-12-27: front core must not stop at the RKC plank or body saw for lack of an ab wheel. */
+    @Test fun frontCoreGoesOnWithoutEquipmentUntilTheStandingRollouts() {
+        val path = catalog.progressionRoutes.first { it.id == "anti-extension" }.mainPath
+        val free = path.filter { id -> catalog.variation(id)!!.equipmentAlternatives.any { it.needs.isEmpty() && it.capabilities.isEmpty() } }
+        assertEquals(listOf("body-saw", "plank-walkout-knees", "rollout-knees", "plank-walkout"), free.takeLast(4))
+        assertEquals(path.take(free.size), free, "no step in between may need equipment")
+        assertEquals(listOf("rollout-ramp", "rollout-negative", "rollout-standing"), path.drop(free.size))
+        val ranks = path.drop(3).map { catalog.variation(it)!!.difficultyRank }
+        assertEquals(ranks.sorted(), ranks)
+    }
+
     @Test fun noNewStepCarriesAStrongWarning() =
         listOf("dip", "rdl-hinge", "side-plank", "squat", "pushup", "floor-legraise", "hanging-legraise").forEach { id ->
             assertTrue(tail(id, 6).none { catalog.variation(it)!!.cautionStrong }, id)
