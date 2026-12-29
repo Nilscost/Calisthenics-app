@@ -403,8 +403,11 @@ async function run(engine, browserType, base, server, notes) {
     expect(autoOn(img), 'the Automatic progression switch was not reset by the wipe');
     await scrollSettingsDown(); await shot('settings-bottom');
     await click(195, 430);                                                 // Backup and restore (9.3: "Routines from a chatbot" is the row below it)
-    // Check a backup file. A click right after the screen change can be lost on a loaded CI runner, so it is retried.
+    // Check a backup file. Playwright switches its file-chooser interception on asynchronously, when the first listener is
+    // added: a click straight after that can open a real chooser nobody catches, which then blocks the next ones. So the
+    // listener goes on first and stays on; the retry covers a click lost right after the screen change.
     let fileChooser = null;
+    page.on('filechooser', () => {}); await sleep(1500);
     for (let attempt = 1; attempt <= 3 && !fileChooser; attempt++) {
       const chooser = page.waitForEvent('filechooser', { timeout: 8000 });
       await page.mouse.click(103, 244);
