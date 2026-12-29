@@ -328,6 +328,8 @@ def _planted_row(mode):
     def key(ang):
         k = _row_pose(shoulder(ang),ang,_ankles(x,.08+lift),grip=.35)
         k.update(**both(elbow=[.55,.45,-1]))
+        if lift:  # heels on the box, toes up: a foot in line with the shin has no clear up side and rolls over
+            k.update(**both(foot=[.25,0,1]))
         k['head_detail'] = 1
         return k
     phases = rep(dict(ang=bottom),dict(ang=top),down_end=.42)
