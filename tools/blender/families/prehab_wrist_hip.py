@@ -232,6 +232,8 @@ def side_lying_leg_tuck():
         # A millimetre of slack avoids a fully locked IK singularity.
         ankle=[h[0]+.44*u[0]-.429,h[1]+.44*u[1],h[2]]
         return _side_pose(ankle_r=ankle,ankle_l=[-.834,0,.08],
+            wrist_r=[.015,-.075,.373],elbow_r=[-.18,-1,.55],
+            hand_r=[-1,.35,-.36],palm_r=[.36,0,-1],
             knee_r=u,knee_l=[0,0,1],foot_r=[-1,0,0],foot_l=[-1,0,0])
     return dict(seconds=3.4,keys=[(i/64,key(i/64)) for i in range(64)],cam_az=28,cam_el=20,props=[])
 

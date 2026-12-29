@@ -105,10 +105,13 @@ def _pass_through(half, radius):
     def key(angle):
         a = math.radians(angle)
         s, c = math.sin(a), math.cos(a)
+        # Rotate the pinch points with the palms, keeping the hand spacing fixed.
+        depth = .017 + radius
+        grip_point = [(span + .076)*s - depth*c, half, 1.448 - (span + .076)*c - depth*s]
         return base_pose(pelvis=[0, 0, .978], p1=0, p2=0,
                          **both(wrist_rel=[span*s, dy, -span*c], hand=[s, 0, -c],
-                                palm=[-c, 0, -s], grip=.92, elbow=[c, .2, s]))
-    rod = dict(kind="rod", a=pt("wrist_l"), b=pt("wrist_r"), r=radius)
+                                palm=[-c, 0, -s], grip=1., grip_offset=grip_point, elbow=[c, .2, s]))
+    rod = dict(kind="rod", a=pt("grip_offset_l", (0,.045,0)), b=pt("grip_offset_r", (0,-.045,0)), r=radius)
     return dict(seconds=5, keys=dense(key, rep(dict(angle=20), dict(angle=314)), 120),
                 cam_az=29, cam_el=9, props=[rod])
 

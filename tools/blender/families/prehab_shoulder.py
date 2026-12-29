@@ -310,6 +310,18 @@ def _standing(side_y=0):
       knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0])
 
 
+def _band_fist(p, side):
+    # Store the moving pinch point in the pose's three-component grip channel.
+    # Rod offsets are world-space, so a constant wrist offset won't follow a turn.
+    from hand_axes import axes
+    joints = solve(p, {})
+    w = joints['wrist_' + side]
+    u, n, _ = axes(w, joints['hand_' + side], joints['palmn_' + side], side)
+    p['grip_' + side] = 1.
+    p['grip_offset_' + side] = [w[i] + .076*u[i] + .025*n[i] for i in range(3)]
+    return p
+
+
 def external_rotation_band():
     def pose(q):
         a=math.radians(-12+66*q)
@@ -317,10 +329,11 @@ def external_rotation_band():
         sh=_shoulder([0,0,0.955],side="r")
         e=[sh[0],sh[1],sh[2]-0.30]
         w=[e[0]+0.27*math.cos(a),e[1]-0.27*math.sin(a),e[2]]
-        p.update(wrist_r=w,elbow_r=[0,0,-1],hand_r=[math.cos(a),-math.sin(a),0],palm_r=[0,0,-1],grip_r=.55)
-        return p
-    band=dict(kind="rod",a=[.34,.85,1.125],b=pt("wrist_r",(.04,-.025,0)),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=58,cam_el=32,props=[band],
+        p.update(wrist_r=w,elbow_r=[0,0,-1],hand_r=[math.cos(a),-math.sin(a),0],palm_r=[0,0,-1])
+        return _band_fist(p, 'r')
+    post=dict(kind='box',center=[.34,.88,.66],size=[.05,.06,1.32])
+    band=dict(kind="rod",a=[.34,.85,1.125],b=pt("grip_offset_r"),r=.008)
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=58,cam_el=32,props=[post,band],
                 camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
@@ -331,10 +344,11 @@ def external_rotation_band_90():
         sh=_shoulder([0,0,0.955],side="r")
         e=[sh[0],sh[1]-0.30,sh[2]]
         w=[e[0]+0.27*math.cos(a),e[1],e[2]+0.27*math.sin(a)]
-        p.update(wrist_r=w,elbow_r=[0,-1,0],hand_r=[math.cos(a),0,math.sin(a)],palm_r=[-math.sin(a),0,math.cos(a)],grip_r=.55)
-        return p
-    band=dict(kind="rod",a=[0.72,-0.48,1.425],b=pt("wrist_r"),r=.008)
-    return dict(seconds=4.0,keys=_wave(pose),cam_az=52,cam_el=22,props=[band],
+        p.update(wrist_r=w,elbow_r=[0,-1,0],hand_r=[math.cos(a),0,math.sin(a)],palm_r=[math.sin(a),0,-math.cos(a)])
+        return _band_fist(p, 'r')
+    post=dict(kind='box',center=[.75,-.48,.76],size=[.06,.05,1.52])
+    band=dict(kind="rod",a=[0.72,-0.48,1.32],b=pt("grip_offset_r"),r=.008)
+    return dict(seconds=4.0,keys=_wave(pose),cam_az=52,cam_el=22,props=[post,band],
                 camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
 
@@ -345,13 +359,16 @@ def band_pull_apart():
         a=math.radians(80*q)
         x=0.568*math.cos(a)
         span=0.568*math.sin(a)
-        return base_pose(pelvis=[0,0,0.955],p1=0,p2=0,hp=0,
+        p = base_pose(pelvis=[0,0,0.955],p1=0,p2=0,hp=0,
           ankle_l=[0,0.10,0.08],ankle_r=[0,-0.10,0.08],
           knee_l=[1,0,0],knee_r=[1,0,0],foot_l=[1,0,0],foot_r=[1,0,0],
           wrist_l_rel=[x,span,0.0],wrist_r_rel=[x,-span,0.0],
           elbow_l=[0,0,-1],elbow_r=[0,0,-1],hand_l=[math.cos(a),math.sin(a),0],hand_r=[math.cos(a),-math.sin(a),0],
-          palm_l=[0,0,1],palm_r=[0,0,1],grip_l=.8,grip_r=.8)
-    band=dict(kind="rod",a=pt("wrist_l"),b=pt("wrist_r"),r=.008)
+          palm_l=[0,0,1],palm_r=[0,0,1])
+        for side in 'lr':
+            _band_fist(p, side)
+        return p
+    band=dict(kind="rod",a=pt("grip_offset_l"),b=pt("grip_offset_r"),r=.008)
     return dict(seconds=4.0,keys=_wave(pose),cam_az=54,cam_el=26,props=[band],
                 camera_focus=['head','spine','elbow_r','elbow_l','wrist_l','wrist_r','hand_r','hand_l'],camera_padding=.17)
 
@@ -362,16 +379,15 @@ def face_pull():
         for side,sign in [('l',1),('r',-1)]:
             p['wrist_'+side]=[.568*(1-q)+.08*q,sign*(.18+.22*q),1.425+.225*q]
             p['elbow_'+side]=[-.15*q,sign, .25*q]
-            p['hand_'+side]=[1,0,0]
-            p['palm_'+side]=[0,0,-1]
-            p['grip_'+side]=.4
-        joints=solve(p,[])
+        joints=solve(p,{})
         for side in ('l','r'):
             d=[joints['wrist_'+side][i]-joints['elbow_'+side][i] for i in range(3)]
             p['hand_'+side]=d
             p['palm_'+side]=[d[2],0,-d[0]]
+            _band_fist(p, side)
         return p
-    props=[dict(kind='rod',a=[1,0,1.64],b=pt('wrist_'+s),r=.008) for s in ('l','r')]
+    props=[dict(kind='box',center=[1.03,0,.9],size=[.06,.05,1.8])]
+    props.extend(dict(kind='rod',a=[1,0,1.64],b=pt('grip_offset_'+s),r=.008) for s in 'lr')
     return dict(seconds=4,keys=_wave(pose),cam_az=30,cam_el=15,props=props)
 
 

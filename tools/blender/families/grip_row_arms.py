@@ -85,18 +85,34 @@ def row_one_arm(): return _row('close')
 
 
 def _bar_extension(curl):
-    ax, wx = (1.53, .145) if curl else (-1.46, .055)
+    ax = 1.53 if curl else -1.435
     def pose(q):
-        pitch = -39-15*q if curl else 44.7+23*q
+        pitch = -36.8-17.2*q if curl else 44.7+23*q
         a = math.radians(pitch)
-        dx = wx-ax-1.367*math.sin(a)
-        dz = .935-.08-1.367*math.cos(a)
-        return base_pose(pelvis=[ax+.897*math.sin(a), 0, .08+.897*math.cos(a)],
+        height = .08 if curl else .164
+        sx = ax+1.367*math.sin(a)
+        sz = height+1.367*math.cos(a)
+        if curl:
+            # Solve to the bar with the grip as an extension of the forearm.
+            dx,dz = .10-sx,1.-sz
+            reach = math.hypot(dx,dz)
+            length = math.hypot(.27+.065,.045)
+            bend = math.acos(max(-1,min(1,(reach**2+length**2-.30**2)/(2*reach*length))))
+            angle = math.atan2(dz,dx)+bend-math.atan2(.045,.335)
+            c,s = math.cos(angle),math.sin(angle)
+            hand,palm = [c,0,s],[-s,0,c]
+            x,z = .10-.065*c+.045*s,1.-.065*s-.045*c
+            elbow = [dz,0,-dx]
+        else:
+            x,z = .055,.935
+            hand,palm = [0,0,1],[1,0,0]
+            elbow = [z-sz,.04,sx-x]
+        return base_pose(pelvis=[ax+.897*math.sin(a), 0, height+.897*math.cos(a)],
                          p1=pitch, p2=pitch,
-                         **both(ankle=[ax, .10, .08], knee=[1, 0, 0],
-                                foot=[.45, 0, 1] if curl else [1, 0, 0],
-                                wrist=[wx, .20, .935], hand=[0, 0, 1], grip=.95,
-                                palm=[-1 if curl else 1, 0, 0], elbow=[dz, .04, -dx]))
+                         **both(ankle=[ax, .10, height], knee=[1, 0, 0],
+                                foot=[.45, 0, 1] if curl else [1, 0, -.86],
+                                wrist=[x, .20, z], hand=hand, grip=.95,
+                                palm=palm, elbow=elbow))
     return dict(seconds=3.8, keys=_cyclic_pose(pose), cam_az=17, cam_el=10,
                 props=[dict(kind='bar', x=.10, z=1., half=.65, r=.017)])
 

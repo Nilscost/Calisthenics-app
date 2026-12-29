@@ -37,10 +37,10 @@ def _bench_dip(bent=False, elevated=False):
             pz=.50-.23*t
             pitch=20-16*t
             a=math.radians(pitch)
-            px=.64+.03*math.sin(a)-math.sqrt(.8695**2-(pz-.03*math.cos(a)-.60)**2-.03**2)
+            px=.64+.03*math.sin(a)-math.sqrt(.8695**2-(pz-.03*math.cos(a)-.592)**2-.03**2)
             p=base_pose(pelvis=[px,0,pz],p1=pitch,p2=pitch,hp=0,
                 **both(wrist=[-.385,.18,.485],elbow=[-1,.2,0],hand=[1,0,0],palm=[0,0,-1],grip=0,
-                       ankle=[.64,.12,.60],knee=[0,0,1],foot=[1,0,0]))
+                       ankle=[.64,.12,.592],knee=[0,0,1],foot=[.25,0,1]))
             return p
         return dict(seconds=3,keys=dense(key,rep({'t':0},{'t':1}),48),cam_az=28,cam_el=12,props=props)
     else:

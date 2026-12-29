@@ -169,12 +169,16 @@ def flexed_arm_hang():
 
 def chair_assisted_pullup():
     from poses import both
-    chair = dict(kind='chair',x=.025,seat=.45)
+    # Explicit seat gives the ankle solver a support face at chair height.
+    chair = [dict(kind='box',center=[.025,0,.43],size=[.44,.44,.04]),
+             dict(kind='box',center=[-.175,0,.675],size=[.035,.44,.45])]
+    chair.extend(dict(kind='box',center=[.025+dx,dy,.205],size=[.035,.035,.41])
+                 for dx in (-.2,.2) for dy in (-.2,.2))
     hands = _hands(wz=1.86,grip=.30,elbow=(-.3,.55,-1))
-    feet = both(ankle=[.015,.1,.53],knee=[1,0,0],foot=[1,0,0])
+    feet = both(ankle=[.015,.1,.524],knee=[1,0,0],foot=[1,0,0])
     bottom = _pose(.837,-.035,-3,-6,hands,feet)
     top = _pose(1.36,-.065,-7,-12,hands,feet)
-    return dict(seconds=3.7,keys=rep(bottom,top,down_end=.38),cam_az=23,cam_el=8,props=[_bar(1.925),chair])
+    return dict(seconds=3.7,keys=rep(bottom,top,down_end=.38),cam_az=23,cam_el=8,props=[_bar(1.925),*chair])
 
 
 def chinup_full():
@@ -369,8 +373,12 @@ def towel_door_row():
 
 def kettlebell_one_arm_row():
     # Left hand and left knee on a bench (shin lying along it); right (near) arm pulls the kettlebell to the hip.
-    bench = dict(kind="box", center=[-0.20, 0.12, 0.225], size=[0.75, 0.25, 0.45])
-    kb = dict(kind="weight", type="kettlebell", joint="wrist_r", off=[0, 0, -0.05])
+    bench = dict(kind="box", center=[-.13, .12, .225], size=[.89, .25, .45])
+    # The renderer puts the crossbar 2 cm below the weight origin, at 45% of hand length.
+    kb = dict(kind="weight", type="kettlebell", joint="wrist_r", off=[.031, 0, .020])
+    # Join both ends of the crossbar to the bell, all following the same vertical fist.
+    cheeks = [dict(kind="rod", a=pt("wrist_r", (.031, y, -.0765)),
+                   b=pt("wrist_r", (.031, y, -.162)), r=.014) for y in (-.06, .06)]
 
     def key(right_wrist):
         return base_pose(pelvis=[-0.05, 0.0, 0.92], p1=90.0, p2=90.0, hp=0.0,
@@ -381,8 +389,8 @@ def kettlebell_one_arm_row():
                          grip_l=0.1, grip_r=0.9, elbow_l=[0.0, 1.0, 0.0], elbow_r=[-1.0, -.20, .60])
 
     top = key([0.18, -0.32, 0.84])
-    bottom = key([0.42, -0.22, 0.355])
-    return dict(seconds=3.0, keys=rep(bottom, top, down_end=.4), cam_az=25, cam_el=10, props=[bench, kb])
+    bottom = key([0.42, -0.27, 0.36])
+    return dict(seconds=3.0, keys=rep(bottom, top, down_end=.4), cam_az=25, cam_el=10, props=[bench, kb, *cheeks])
 
 
 def row_band():
@@ -393,14 +401,18 @@ def row_band():
 
     def key(wl, wr, elbow):
         return base_pose(pelvis=[-0.02, 0.0, 0.11], p1=0.0, p2=0.0, hp=0.0,
-                         wrist_l=wl, wrist_r=wr, palm_l=[1, 0, 0], palm_r=[1, 0, 0],
-                         hand_l=[1, 0, 0], hand_r=[1, 0, 0], grip_l=0.9, grip_r=0.9,
+                         wrist_l=wl, wrist_r=wr, palm_l=[0, -1, 0], palm_r=[0, 1, 0],
+                         hand_l=[1, 0, 0], hand_r=[1, 0, 0], grip_l=1., grip_r=1.,
                          elbow_l=elbow, elbow_r=[elbow[0], -elbow[1], elbow[2]], **legs)
 
     extended = key([0.55, 0.18, 0.58], [0.55, -0.18, 0.58], [0.0, 1.0, 0.0])
     pulled = key([0.10, 0.20, 0.36], [0.10, -0.20, 0.36], [-1.0, 1.0, 0.0])
-    props = [dict(kind="rod", a=anchor, b=pt("wrist_l"), r=0.008),
-             dict(kind="rod", a=anchor, b=pt("wrist_r"), r=0.008)]
+    props = [dict(kind='box', center=[1.13, 0, .38], size=[.06, .06, .76])]
+    for side, sign in (('l', 1), ('r', -1)):
+        grip = pt('wrist_' + side, (.076, -.03*sign, 0))
+        props.append(dict(kind='rod', a=anchor, b=grip, r=.008))
+        props.append(dict(kind='rod', a=pt('wrist_' + side, (.076, -.03*sign, -.057)),
+                          b=pt('wrist_' + side, (.076, -.03*sign, .057)), r=.013))
     return dict(seconds=3.0, keys=rep(extended, pulled), cam_az=30, cam_el=10, props=props)
 
 

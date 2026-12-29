@@ -117,6 +117,10 @@ def _burpee_pushup_cycle():
             length = math.sqrt(pole[0]*pole[0] + pole[2]*pole[2])
             pose["knee_"+side] = [pole[0]/length, 0., pole[2]/length] if length > 1e-8 else [1.,0.,0.]
         return pose
+    # Bring the hips over the landing feet rather than folding the thighs
+    # horizontally into the trunk while the hands are still planted.
+    crouch['pelvis'] = [-.045,0,.60]
+    crouch['p1'] = crouch['p2'] = 98
     for pose in (stand,crouch):
         knee_guides(pose)
     knee_guides(high)
@@ -258,9 +262,14 @@ def _burpee_pushup_cycle():
         knee_guides(pose)
     # Spread the return over half a second, with an intermediate forefoot
     # landing and settling crouch. The rise flows into the jump preload.
-    feet_in_land = _conditioning_stage([-.26,0,.50],85,
+    feet_in_land = _conditioning_stage([-.135,0,.58],89,
         [[-.08,-.13,.12],[-.08,.13,.12]], hand_contacts, hp=-8)
     knee_guides(feet_in_land)
+    # Release the floor as the heels settle, opening the hip before the
+    # backswing instead of squeezing the knees against a planted chest.
+    rebound = _conditioning_stage([-.13,0,.57],56,
+        [[0,-.10,.08],[0,.10,.08]],[[.31,-.23,.29],[.31,.23,.29]],hp=-5)
+    knee_guides(rebound)
     keys = [
         (0.00,stand),(.025,stand),(.09,lower),(.14,crouch),
         (.18,hop_back),(.215,hop_back_land),(.24,plank_transition),
@@ -268,7 +277,7 @@ def _burpee_pushup_cycle():
         (.28,plank_lower_mid),(.29,plank_lower_end),(.30,plank),
         (.39,bottom),(.48,high),(.50,feet_lift_departure),(.52,feet_lift_transition),
         (.54,feet_lift_mid),(.565,feet_lift),(.61,feet_in_hop),
-        (.645,feet_in_land),(.67,crouch),(.775,load),(.80,jump_start),
+        (.645,feet_in_land),(.67,rebound),(.775,load),(.80,jump_start),
         (.81,jump_q1),(.82,jump_apex),(.83,jump_q3),(.84,jump_land),
         (.90,recovery),(.997,stand)
     ]
@@ -376,10 +385,10 @@ def side_skip():
         p = _stride(0, (feet[0][1]+feet[1][1])/2, .91+.052*bounce, *feet, 0)
         for side, sign in (('l', 1), ('r', -1)):
             arc = direction*math.sin(math.pi*q)
-            arm = [.28, .37*arc+sign*.035, -.42+.64*bounce]
+            arm = [.32+.12*bounce, .285*arc+sign*.015, -.40+.57*bounce]
             p['wrist_'+side+'_rel'] = arm
             p['hand_'+side] = arm
-            p['elbow_'+side] = [-1, sign*.3, -.4]
+            p['elbow_'+side] = [0, sign*.72, -1]
         keys.append((t, p))
     return dict(seconds=3.2, keys=keys, cam_az=71, cam_el=12, props=[])
 

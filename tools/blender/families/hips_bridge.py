@@ -69,7 +69,7 @@ def bridge_wall_walkup():
         p1=-16*enter-49*q
         p2=-27*enter-113*q
         return _pose([px,0,pz],p1,p2,ankles,[hand(1),hand(-1)],hp=-6,
-                     palm_l=[-1,0,0],palm_r=[-1,0,0],hand_l=[0,0,1],hand_r=[0,0,1],
+                     palm_l=[-1,0,0],palm_r=[-1,0,0],hand_l=[0,0,-1],hand_r=[0,0,-1],
                      elbow_l=[.25,.7,1],elbow_r=[.25,-.7,1])
     return dict(seconds=12,keys=_keys(pose,288),interpolation='continuous',cam_az=18,cam_el=11,props=[wall])
 

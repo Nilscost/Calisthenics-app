@@ -246,7 +246,13 @@ def suitcase_carry():
     return dict(seconds=2.4,keys=keys,cam_az=39,cam_el=9,props=kb)
 
 
-PALLOF_BAND = dict(kind="rod", a=[0.0, -1.4, 1.25], b=pt("wrist_r"), r=0.010)
+def _pallof_props():
+    # Continue through the near fist to the far fist, even as the press changes the angle.
+    right = pt('wrist_r', (.076, 0, -.027))
+    left = pt('wrist_l', (.076, .04, -.027))
+    return [dict(kind='box', center=[.44, -1.13, .77], size=[.055, .06, 1.54]),
+            dict(kind='rod', a=[.44, -1.1, 1.223], b=right, r=.010),
+            dict(kind='rod', a=right, b=left, r=.010)]
 
 
 def _pallof(hx, bump=0.0, sway=0.0):
@@ -256,24 +262,23 @@ def _pallof(hx, bump=0.0, sway=0.0):
     out = hx > 0.4
     return base_pose(pelvis=[0.0, 0.0, 0.955 + bump], hp=0,
                      wrist_l=[hx, 0.045 + sway, 1.25], wrist_r=[hx, -0.045 + sway, 1.25], hand_l=[1, 0, 0], hand_r=[1, 0, 0],
-                     palm_l=[0, -1, 0], palm_r=[0, 1, 0], grip_l=0.9, grip_r=0.9,
+                     palm_l=[0, 0, -1], palm_r=[0, 0, -1], grip_l=1., grip_r=1.,
                      elbow_l=[0, 0.7, -1] if not out else [0, 0.2, -1], elbow_r=[0, -0.7, -1] if not out else [0, -0.2, -1],
                      ankle_l=[0.0, 0.20, 0.08], ankle_r=[0.0, -0.20, 0.08])
 
 
 def pallof_hold():
     start, out = _pallof(.2), _pallof(.534)
-    post = dict(kind='box',center=[0,-1.43,.85],size=[.08,.06,1.7])
     return dict(seconds=5,keys=[(0,start),(.16,out),(.5,_pallof(.534,-.003,-.006)),
                                 (.83,out),(.99,start)],cam_az=54,cam_el=14,
-                props=[post,PALLOF_BAND])
+                props=_pallof_props())
 
 
 def pallof_press():
     # Start with the hands at the sternum, press straight forward (away from the chest, at a right angle to the band) until the arms are straight, pause, return.
     a = _pallof(0.20)
     b = _pallof(0.53)
-    return dict(seconds=3.5, keys=rep(a, b, hold_top=0.12, down_end=0.46, hold_bottom=0.14), cam_az=58, cam_el=10, props=[PALLOF_BAND])
+    return dict(seconds=3.5, keys=rep(a, b, hold_top=0.12, down_end=0.46, hold_bottom=0.14), cam_az=58, cam_el=10, props=_pallof_props())
 
 
 EXERCISES = {

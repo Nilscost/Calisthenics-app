@@ -150,9 +150,9 @@ def split_front():
 def split_middle():
     import math
     def k(z):
-        p=55;hipz=z-.03*math.cos(math.radians(p));hy=math.sqrt(.8695**2-(hipz-.08)**2)+.09
+        p=55;hipz=z-.03*math.cos(math.radians(p));hy=math.sqrt(.8695**2-(hipz-.068)**2)+.09
         return base_pose(pelvis=[0,0,z],p1=p,p2=p,hp=-15,
-          ankle_r=[-.03*math.sin(math.radians(p)),-hy,.08],ankle_l=[-.03*math.sin(math.radians(p)),hy,.08],foot_r=[0,-1,0],foot_l=[0,1,0],knee_r=[0,0,1],knee_l=[0,0,1],
+          ankle_r=[-.03*math.sin(math.radians(p)),-hy,.068],ankle_l=[-.03*math.sin(math.radians(p)),hy,.068],foot_r=[0,-.25,1],foot_l=[0,.25,1],knee_r=[0,0,1],knee_l=[0,0,1],
           wrist_r=[.63,-.20,.035],wrist_l=[.63,.20,.035],hand_r=[1,0,0],hand_l=[1,0,0],palm_r=[0,0,-1],palm_l=[0,0,-1],elbow_r=[-1,0,0],elbow_l=[-1,0,0])
     return dict(seconds=3,keys=rep(k(.20),k(.18)),cam_az=80,cam_el=20,props=[])
 

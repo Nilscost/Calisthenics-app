@@ -143,7 +143,7 @@ def thoracic_rotation():
     def key(t):
         q=(1-math.cos(2*math.pi*t))/2
         phi=25-55*q
-        pose=_fours(0.0,ankle_x=-.46,pz=.50,wrist_l=[.47,.14,.04],elbow_l=[0,0,1],
+        pose=_fours(0.0,ankle_x=-.46,pz=.50,wrist_l=[.50,.18,.032],hand_l=[1,0,0],elbow_l=[-1,.35,0],
                     elbow_r=[0,-.6,-1+2*q],grip_r=.05,
                     thoracic_twist=phi,head_turn=-.3*phi,head_detail=1)
         joints=solve(pose,{})

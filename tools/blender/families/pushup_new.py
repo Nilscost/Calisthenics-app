@@ -161,7 +161,8 @@ def _explosive(kind):
                 x,y,z = 1.27,.026,.44
                 p['palm_'+side] = [0,-sg*lift,lift-1]
             elif kind=='chest':
-                x,y,z = 1.09,.10,.615
+                x,y,z = 1.145,.105,.611
+                p['elbow_'+side] = [-1,sg*(.5+lift),.4-1.35*lift]
                 p['palm_'+side] = [-.42*lift,-sg*math.sin(math.pi*lift),1.91*lift-1]
                 p['hand_'+side] = [1,-sg*.28*lift,.46*lift]
             p['wrist_'+side] = [wx+(x-wx)*lift,sg*(width+(y-width)*lift),.035+(z-.035)*lift]

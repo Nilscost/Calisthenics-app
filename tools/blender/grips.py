@@ -54,6 +54,27 @@ def held(data, frame):
                 v = v / max(np.linalg.norm(v), 1e-9)
                 return centre + v * radius, np.cross(normal, v)
             out[p['joint'][-1]].append(dict(key=f'ring{i}', at=at, r=p['tube'], limb=None))
+    if data['id'] == 'kettlebell-one-arm-row':
+        # Mirror Props._place_weight: only the horizontal crossbar is grasped.
+        kb = next(p for p in data['props'] if p['kind'] == 'weight')
+        c = .55 * g['wrist_r'] + .45 * g['hand_r'] + kb['off'] - [0, 0, .02]
+        out['r'].append(dict(key='kb', at=_line(c - [0, .06, 0], c + [0, .06, 0]), r=.014, limb=None))
+    if data['id'] in ('warmup-shoulder-band', 'warmup-shoulder-towel', 'pallof-press', 'pallof-hold', 'row-band'):
+        # Only transverse handles (both ends moving), never the tension strands.
+        for i, p in enumerate(data['props']):
+            if p['kind'] != 'rod' or not isinstance(p['a'], dict):
+                continue
+            a, b = (g[v['joint']] + v['off'] for v in (p['a'], p['b']))
+            for side in {v['joint'][-1] for v in (p['a'], p['b'])}:
+                out[side].append(dict(key=f'handle{i}', at=_line(a, b), r=p['r'], limb=None))
+    if data['id'] in ('external-rotation-band', 'external-rotation-band-90', 'face-pull', 'band-pull-apart'):
+        # A flexible end folds across the palm even when tension is along the forearm.
+        for side in 'lr':
+            c = g.get('grip_offset_' + side)
+            if c is not None:
+                axis = np.cross(g['hand_' + side] - g['wrist_' + side], g['palmn_' + side])
+                half = .045 * axis / np.linalg.norm(axis)
+                out[side].append(dict(key='band', at=_line(c - half, c + half), r=.008, limb=None))
     for limb in BODY.get(data['id'], ()):
         for s in 'lr':
             for t in 'lr':

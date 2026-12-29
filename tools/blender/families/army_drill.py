@@ -160,12 +160,8 @@ def turn_and_lunge():
             reach = 0.0
         elif u < .40:
             step, sink, reach = 1.0, 1.0, ease((u-.30)/.10)
-        elif u < .52:
-            step, sink, reach = 1.0, 1.0, 1.0
-        elif u < .63:
-            step, sink, reach = 1.0, 1.0, 1.0-ease((u-.52)/.11)
         elif u < .82:
-            step, sink, reach = 1.0, 1.0, 0.0
+            step, sink, reach = 1.0, 1.0, 1.0-ease((u-.70)/.12)
         else:
             step, sink, reach = 1.0-ease((u-.82)/.18), 1.0-ease((u-.82)/.18), 0.0
 
@@ -352,7 +348,9 @@ def side_to_side_knee_lifts():
         # Solve provisional leg, then put the opposite hand midpoint on the actual knee.
         J=solve(p,{})
         K=J['knee_l' if left_active else 'knee_r']
-        target=[K[0]+.05,K[1],K[2]+.085]
+        target=[K[0]+.08,K[1],K[2]+.085]
+        # Keep the reaching elbow on its own side until the forearm crosses.
+        p['elbow_r' if left_active else 'elbow_l']=[.25,-1 if left_active else 1,-.55]
         if left_active: p['wrist_r']=target; p['hand_r']=[0,0,-1]; p['palm_r']=[-1,0,0]; p['contact_r']=1
         else: p['wrist_l']=target; p['hand_l']=[0,0,-1]; p['palm_l']=[-1,0,0]; p['contact_l']=1
         return p

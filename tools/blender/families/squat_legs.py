@@ -118,14 +118,16 @@ def _shrimp(deficit):
     props = [dict(kind='box', center=[.075,-.15,h/2], size=[.34,.23,h])] if deficit else []
     def pose(q):
         # Build the folded leg from the rear knee; cup the heel on both sides.
-        pitch = 3+13*q
+        pitch = 3+9*q
         a = math.radians(pitch)
         x = -.105*q
-        z = (.944+h)*(1-q)+.487*q
-        rear = math.radians(-8-3*q)
+        # Sweep the rear thigh back, lowering the knee independently of
+        # the step. The bent knee skin sits above the joint's check radius.
+        rear = math.radians(-8-33*q)
+        z = (.944+h)*(1-q)+(.031+.44*math.cos(rear))*q
         kx, kz = x+.44*math.sin(rear), z-.44*math.cos(rear)
         ky = .03 if deficit else .01
-        ax = x-.19
+        ax = x-.19-.13*q
         az = kz+math.sqrt(.43**2-(kx-ax)**2)
         near = (dict(wrist_r_rel=[.51,-.06,-.03], hand_r=[1,0,0]) if deficit else
                 dict(wrist_r=[ax+.059,-.067,az+.058], hand_r=[-.6,1,-.6],

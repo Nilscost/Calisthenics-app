@@ -89,8 +89,10 @@ def pushup_incline_high():
 def pushup_wall():
     # Standing, hands on a wall at shoulder height (wall face at x=0.10), feet about an arm's length away.
     wall = [dict(kind="box", center=[0.125, 0, 1.2], size=[0.05, 1.6, 2.4])]
-    top = _stand_line(-1.15, 60, 0.10, 1.25)
-    bottom = _stand_line(-1.15, 44, 0.10, 1.25)
+    top = _stand_line(-1.15, 60.65, .082, 1.25)
+    bottom = _stand_line(-1.15, 47, .082, 1.25)
+    for pose in (top, bottom):
+        pose.update(both(hand=[0, 0, 1], palm=[1, 0, 0], elbow=[-.6, .65, -1]))
     return dict(seconds=2.5, keys=rep(top, bottom), cam_az=-30, cam_el=10, props=wall)
 
 

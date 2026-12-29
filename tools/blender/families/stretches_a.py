@@ -38,10 +38,11 @@ def stretch_90_90():
 
 def stretch_butterfly():
     # Seated, soles together (feet in front of the pelvis), knees dropped out to the sides, hands hold the feet.
-    feet = dict(ankle_r=[0.12, -0.05, 0.08], ankle_l=[0.12, 0.05, 0.08], knee_r=[0, -1, 0.5], knee_l=[0, 1, 0.5],
-                foot_r=[1, 0, 0], foot_l=[1, 0, 0])
-    hold = dict(wrist_r=[0.12, -0.05, 0.12], wrist_l=[0.12, 0.05, 0.12], hand_r=[0, 0, 1], hand_l=[0, 0, 1],
-                elbow_r=[0, -1, 0.4], elbow_l=[0, 1, 0.4])
+    feet = dict(ankle_r=[.31,-.073,.062], ankle_l=[.31,.073,.062], knee_r=[0,-1,.32], knee_l=[0,1,.32],
+                foot_r=[1,0,0], foot_l=[1,0,0])
+    hold = dict(wrist_r=[.35,-.106,.141], wrist_l=[.35,.106,.141],
+                hand_r=[1,.45,-.35], hand_l=[1,-.45,-.35], palm_r=[0,.35,-1], palm_l=[0,-.35,-1],
+                grip_l=.53, grip_r=.53, elbow_r=[-.5,-1,0], elbow_l=[-.5,1,0])
     # The knees are not on the floor; the pelvis is.
     a = base_pose(pelvis=[0.0, 0.0, 0.11], p1=0, p2=0, hp=0, **feet, **hold)
     b = base_pose(pelvis=[0.0, 0.0, 0.11], p1=45, p2=50, hp=0, **feet, **hold)

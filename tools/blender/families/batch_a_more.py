@@ -142,11 +142,12 @@ def plank_shoulder_tap():
         for sg, name, lift, cross_ in ((-1, 'r', rl, rc), (1, 'l', ll, lc)):
             floor = [wx, sg * wy, .035]
             opp = J0['shoulder_' + ('r' if name == 'l' else 'l')]
-            tap = [opp[0] - .055, opp[1] * .55, opp[2] - .095]
+            # Approach the near edge of the opposite deltoid from below.
+            tap = [opp[0] - .073, opp[1] * .19, opp[2] - .149]
             w = [floor[i] * (1 - cross_) + tap[i] * cross_ for i in range(3)]
             w[2] += .26 * lift * (1 - cross_)
-            k.update({'wrist_' + name: w, 'elbow_' + name: [-1, sg * .6, -.85],
-                      'hand_' + name: [1 - .32 * cross_, -sg * cross_, 0],
+            k.update({'wrist_' + name: w, 'elbow_' + name: [-1, sg * .6, -.85 - 2 * cross_],
+                      'hand_' + name: [1, -sg * .58 * cross_, .32 * cross_],
                       'palm_' + name: [sg * cross_ * (1-cross_), cross_ * (1-cross_), 2 * cross_ - 1], 'grip_' + name: 0.0})
         for sg, name in ((1, 'l'), (-1, 'r')):
             toe = [toe_x, sg * fy, az - .12]
