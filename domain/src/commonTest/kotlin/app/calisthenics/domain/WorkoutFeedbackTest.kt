@@ -53,6 +53,7 @@ class WorkoutFeedbackTest {
         assertEquals(BlockType.TRANSITION, plan.blocks[left + 1].type)
         assertEquals(5, plan.blocks[left + 1].durationSeconds)
         assertEquals(Side.RIGHT, plan.blocks[left + 2].side)
-        assertEquals(listOf(33, 33), plan.blocks.filter { it.type == BlockType.WORK }.map { it.durationSeconds })
+        // 9.7 P4-02: single-set fresh side plank is a finding set, so its hold window is capped at min(60, L5+15) = 45 s.
+        assertEquals(listOf(45, 45), plan.blocks.filter { it.type == BlockType.WORK }.map { it.durationSeconds })
     }
 }

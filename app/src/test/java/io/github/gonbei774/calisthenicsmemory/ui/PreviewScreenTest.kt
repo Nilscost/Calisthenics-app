@@ -22,6 +22,8 @@ import app.calisthenics.domain.model.WorkoutPlan
 import app.calisthenics.domain.model.BlockType
 import app.calisthenics.domain.planner.PlanResult
 import app.calisthenics.domain.planner.buildTrainPlan
+import app.calisthenics.domain.progression.ProgressSnapshot
+import io.github.gonbei774.calisthenicsmemory.ui.train.loadCatalog
 import io.github.gonbei774.calisthenicsmemory.session.WorkoutSessionService
 import io.github.gonbei774.calisthenicsmemory.ui.theme.CalisthenicsMemoryTheme
 import io.github.gonbei774.calisthenicsmemory.ui.train.PreviewScreen
@@ -70,6 +72,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("between_stretch").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("preview_button").performClick(); rule.waitForIdle()
 
+        openSettings()
         rule.onNodeWithTag("between_stretch").assertIsSelected()
         assertEquals(BetweenSetMode.STRETCH,
             io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)?.betweenSetMode)
@@ -137,6 +140,7 @@ class PreviewScreenTest {
         io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.put(app,
             io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraft(key, edits = PlanEdits(extraStretches = mapOf("push" to listOf(extraId))), rest = mapOf("push" to 75), betweenSetMode = BetweenSetMode.REST, ruleDefaultVersion = 1))
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("between_flow").performScrollTo().performClick(); rule.waitForIdle()
         val currentSettings = TrainSettingsStore.load(app)
         val currentDraft = io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.get(app, key)!!
@@ -265,6 +269,16 @@ class PreviewScreenTest {
         CalisthenicsMemoryTheme(darkTheme = false) { PreviewScreen(onBack = {}, onStarted = onStarted) }
     }
 
+    private fun openSettings() {
+        rule.onNodeWithTag("preview_settings_toggle").performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    private fun openNotes() {
+        rule.onNodeWithTag("preview_notes_toggle").performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
     // R7-T13 (D10): the cool-down is part of the Preview: timed minutes with - / +, or stretches that can be swapped
     @Test fun aTimedCooldownShowsItsMinutesAndTheyCanBeChanged() {
         app.getSharedPreferences("train", Context.MODE_PRIVATE).edit().putBoolean("cooldown", true).putString("cooldown_mode", "TIMED").commit()
@@ -283,7 +297,13 @@ class PreviewScreenTest {
         assertTrue(before >= 2)
         rule.onNodeWithTag("cooldown_remove_0").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(before - 1, count())
-        rule.onNodeWithTag("cooldown_stretch_0").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()   // long press removes too
+        // T1: tapping picture plays inline in the card (does NOT remove); second tap closes; minus button removes.
+        rule.onNodeWithTag("cooldown_clip_toggle_0", useUnmergedTree = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cooldown_inline_player_0", useUnmergedTree = true).assertExists()
+        assertEquals(before - 1, count())
+        rule.onNodeWithTag("cooldown_clip_toggle_0", useUnmergedTree = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cooldown_inline_player_0", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("cooldown_remove_0").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(before - 2, count())
         rule.onNodeWithTag("cooldown_add").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
         rule.onNodeWithTag("break_option_stretch-frog").performSemanticsAction(click); rule.waitForIdle()
@@ -301,6 +321,7 @@ class PreviewScreenTest {
     // R8.1-T05 (F5): Straight sets / Pairs / Circuit and the number of sets are chosen in the Preview too
     @Test fun theSetFormatAndTheNumberOfSetsAreChosenInThePreview() {
         show(); rule.waitForIdle()
+        openSettings()
         for (f in listOf("CIRCUIT", "PAIRS", "STRAIGHT")) rule.onNodeWithTag("preview_format_$f").performScrollTo().assertExists()
         rule.onNodeWithTag("preview_format_CIRCUIT").assertIsSelected()
         rule.onNodeWithTag("preview_format_STRAIGHT").performScrollTo().performClick(); rule.waitForIdle()
@@ -314,6 +335,7 @@ class PreviewScreenTest {
     // R8.2 (train-count): the exercises per round are chosen in the Preview too; same setting as Train, the list holds exactly that many
     @Test fun theExercisesPerRoundAreChosenInThePreviewAndStayInSyncWithTheSetting() {
         show(); rule.waitForIdle()
+        openSettings()
         fun shown() = rule.onNodeWithTag("preview_exercises_value").performScrollTo().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("").trim().toInt()
         val before = shown()
         rule.onNodeWithTag("preview_exercises_plus").performScrollTo().performClick(); rule.waitForIdle()
@@ -329,6 +351,7 @@ class PreviewScreenTest {
         val s = TrainSettingsStore.load(app)
         TrainSettingsStore.save(app, s.copy(betweenSetMode = BetweenSetMode.FLOW, flow = true, stretchOn = false))
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("preview_flow_switch").assertDoesNotExist()
         rule.onNodeWithTag("preparation_seconds_value").performScrollTo().assertTextEquals("5 s")
         rule.onNodeWithTag("preparation_seconds_plus").performScrollTo().performClick(); rule.waitForIdle()
@@ -347,9 +370,9 @@ class PreviewScreenTest {
         rule.onNodeWithTag("swap_option_pushup-knee").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
         rule.onNodeWithTag("level_plus_squat").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rest_pull_plus").performScrollTo().performClick(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("preview_format_PAIRS").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_core2").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        rule.onNodeWithTag("remove_core2").performScrollTo().performClick(); rule.waitForIdle()
         val level = rule.onNodeWithTag("level_squat").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.toString()
         fun rest() = rule.onNodeWithTag("rest_pull_value").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].joinToString()
         val rest = rest()
@@ -359,6 +382,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("exercise_core2").assertDoesNotExist()
         assertEquals(level, rule.onNodeWithTag("level_squat").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.toString())
         assertEquals(rest, rest())
+        openSettings()
         rule.onNodeWithTag("preview_format_PAIRS").assertIsSelected()
     }
 
@@ -382,7 +406,8 @@ class PreviewScreenTest {
     @Test fun headerSaysRoundsMinutesAndStyle() {
         show(); rule.waitForIdle()
         rule.onNodeWithTag("preview_header").assertTextContains("4 rounds", substring = true)
-        rule.onNodeWithTag("preview_header").assertTextContains("Reps", substring = true)
+        rule.onNodeWithTag("preview_header").assertTextContains("Circuit", substring = true)
+        rule.onNodeWithTag("preview_header").assertTextContains("min", substring = true)
     }
 
     @Test fun oneCardPerExerciseOfTheCircuit() {
@@ -422,10 +447,21 @@ class PreviewScreenTest {
         assertEquals(2, saved.revision) // a new revision, never an edit of the old one
     }
 
-    @Test fun previewListsTheEquipmentTheExercisesNeed() {
+    @Test fun previewListsTheEquipmentTheExercisesNeedInsideNotesRowFirst() {
         show(); rule.waitForIdle()
+        // Collapsed by default inside the Notes row; always shown even when there are no plan notes.
+        rule.onNodeWithTag("preview_notes_toggle").assertExists()
+        rule.onNodeWithTag("equipment_needed").assertDoesNotExist()
+        rule.onNodeWithTag("general_session_summary").assertDoesNotExist()
+        openNotes()
         rule.onNodeWithTag("equipment_needed").assertExists()
         rule.onNodeWithText("Equipment needed", ignoreCase = true).assertExists()
+        val eqTop = rule.onNodeWithTag("equipment_needed").fetchSemanticsNode().boundsInRoot.top
+        val summaryTop = rule.onNodeWithTag("general_session_summary").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Equipment needed must appear before Session A summary inside Notes row ($eqTop < $summaryTop)", eqTop < summaryTop)
+        // Lone dashed + under "All sets" is removed when the list is non-empty; + beside each break stays.
+        rule.onNodeWithTag("add_start").assertDoesNotExist()
+        rule.onNodeWithTag("add_after_push").performScrollTo().assertExists()
     }
 
     @Test fun todayOnlySwapLeavesTheUsualPlanAlone() {
@@ -458,18 +494,36 @@ class PreviewScreenTest {
         io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraftStore.put(app,
             io.github.gonbei774.calisthenicsmemory.ui.train.PreviewDraft(key, PlanEdits(swaps = mapOf("push" to "squat-air"))))
         show(); rule.waitForIdle()
-        // R8.1-T08 (F10): was asserting the "unreviewed draft" bubble; the row now only points at the notes, and no draft bubble exists anywhere in the Preview
+        // R8.1-T08 (F10) / 9.7 P4-03: non-pain notes sit behind the collapsed "Notes (n)" row and open in place.
+        rule.onNodeWithTag("preview_notes_toggle").assertExists()
+        rule.onNodeWithTag("plan_note_0").assertDoesNotExist()
+        openNotes()
         rule.onNodeWithTag("info_row").assertExists()
         rule.onNodeWithTag("plan_note_0").assertExists()
-        rule.onNodeWithTag("plan_note_2").assertDoesNotExist()   // at most two lines until More is opened
         rule.onNodeWithText("Check the notes", substring = true).assertDoesNotExist()
         rule.onNodeWithText("unreviewed draft", substring = true).assertDoesNotExist()
     }
 
-    // 9.6 T07 (D5, D7): general-strength Session A/B top line replaces Mix it up
+    // 9.8 T2: no "Finding your level" chip on Preview cards; level stepper stays and finding-set behavior stays.
+    @Test fun findingYourLevelChipIsRemovedWhileStepperAndFindingBehaviorStay() {
+        show(); rule.waitForIdle()
+        rule.onNodeWithTag("finding_chip_push", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Finding your level", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("level_minus_push", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("level_plus_push", useUnmergedTree = true).assertExists()
+        val settings = TrainSettingsStore.load(app)
+        val plan = (buildTrainPlan(loadCatalog(app), io.github.gonbei774.calisthenicsmemory.ui.screens.RoutineStore.load(app),
+            ProgressSnapshot(emptyMap(), emptyMap(), emptyMap(), emptyList()),
+            io.github.gonbei774.calisthenicsmemory.ui.screens.ProfileStore.selected(app), settings) as PlanResult.Ready).plan
+        assertTrue("Expected findingSet blocks to remain active in the plan", plan.blocks.any { it.findingSet })
+    }
+
+    // 9.6 T07 (D5, D7): general-strength Session A/B summary moves into collapsed Notes row (9.8 T3)
     @Test fun generalSessionSummaryAppearsAndMixItUpIsRemoved() {
         show(); rule.waitForIdle()
         rule.onNodeWithTag("mix_it_up").assertDoesNotExist()
+        rule.onNodeWithTag("general_session_summary").assertDoesNotExist()
+        openNotes()
         rule.onNodeWithTag("general_session_summary").assertExists().assertTextContains("Session A:", substring = true)
     }
 
@@ -585,13 +639,22 @@ class PreviewScreenTest {
         rule.onNodeWithTag("exercise_target_squat").assertExists() // other exercises untouched
     }
 
-    @Test fun longPressRemovesAnExerciseAfterConfirmationAndUndoRestoresIt() {
+    @Test fun talkBackActionsRemainTapPlaysInlineAndMinusRemovesExerciseWithUndo() {
         show(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_core").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").assertExists()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        val actions = rule.onNodeWithTag("exercise_core").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        assertTrue(actions.any { it.label == "Move up" })
+        assertTrue(actions.any { it.label == "Move down" })
+        assertTrue(actions.any { it.label == "Remove" })
+        assertTrue(actions.any { it.label == "Show video" })
+        // Triggering TalkBack "Show video" plays inline inside the card.
+        actions.first { it.label == "Show video" }.action(); rule.waitForIdle()
+        rule.onNodeWithTag("inline_player_core", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("preview_video_overlay").assertDoesNotExist()
+        rule.onNodeWithTag("clip_toggle_core", useUnmergedTree = true).performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("inline_player_core", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("remove_core").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_core").assertDoesNotExist()
-        rule.onNodeWithTag("edits_reset").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("remove_undo").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_core").assertExists()
     }
 
@@ -599,8 +662,7 @@ class PreviewScreenTest {
         TrainSettingsStore.save(app, TrainSettingsStore.load(app).copy(exercisesPerRound = 1,
             betweenSetMode = BetweenSetMode.REST, flow = false, stretchOn = false))
         show(); rule.waitForIdle()
-        rule.onNodeWithTag("exercise_pull").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("remove_pull").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("preview_empty").assertExists()
         rule.onNodeWithTag("start_button").assertIsNotEnabled()
         rule.onNodeWithTag("add_empty").performClick(); rule.waitForIdle()
@@ -612,8 +674,7 @@ class PreviewScreenTest {
         rule.onNodeWithTag("preview_empty").assertDoesNotExist()
         rule.onNodeWithTag("exercise_add-pushup-knee").assertExists()
         rule.onNodeWithTag("start_button").assertIsEnabled()
-        rule.onNodeWithTag("exercise_add-pushup-knee").performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("remove_add-pushup-knee").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("remove_undo").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("exercise_add-pushup-knee").assertExists()
         rule.onNodeWithTag("exercise_pull").assertDoesNotExist()
@@ -630,12 +691,13 @@ class PreviewScreenTest {
         val cards = rule.onAllNodes(SemanticsMatcher("exercise cards") { node ->
             val tag = androidx.compose.ui.semantics.SemanticsProperties.TestTag
             node.config.contains(tag) && node.config[tag].startsWith("exercise_") &&
-                node.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+                !node.config[tag].startsWith("exercise_name_") && !node.config[tag].startsWith("exercise_target_") &&
+                node.config.contains(androidx.compose.ui.semantics.SemanticsActions.CustomActions)
         }).fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
         assertEquals(2, cards.size)
         val first = cards.first(); val last = cards.last()
-        rule.onNodeWithTag(last).performScrollTo().performTouchInput { longClick() }; rule.waitForIdle()
-        rule.onNodeWithTag("remove_confirm").performClick(); rule.waitForIdle()
+        val lastSlot = last.removePrefix("exercise_")
+        rule.onNodeWithTag("remove_$lastSlot").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag(last).assertDoesNotExist()
         rule.onNodeWithTag(first).assertExists()
         visible = false; rule.waitForIdle(); visible = true; rule.waitForIdle()
@@ -688,7 +750,7 @@ class PreviewScreenTest {
 
     @Test fun specialistExerciseCategoriesRemainAvailableThroughManualAdd() {
         show(); rule.waitForIdle()
-        rule.onNodeWithTag("add_start").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
+        rule.onNodeWithTag("add_after_push").performScrollTo().performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
         for (category in listOf("squat", "conditioning", "warmup", "stretches")) {   // R8.2-T01: no Power category, the jumps are under Squat
             rule.onNodeWithTag("add_cat_$category").performScrollTo().assertExists()
         }
@@ -747,6 +809,7 @@ class PreviewScreenTest {
     // R7-T10 (O1, D12): under a range rule the stepper steps through the exercises of the chain and the numbers stay the range
     @Test fun underARepRangeTheStepperMovesToTheNextExerciseOfTheChainAndKeepsTheRange() {
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("rule_picker").assertDoesNotExist()   // 9.6 D11: collapsed by default under Workout settings
         rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_REP_RANGE").performScrollTo().performClick(); rule.waitForIdle()
@@ -768,6 +831,7 @@ class PreviewScreenTest {
     // ---- V21: the progression rule picker
     @Test fun theRuleDefaultsToAppLevelsAndRepRangeShowsRangesAndThreeSets() {
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_APP_LEVELS").performScrollTo().assertIsSelected()
         rule.onNodeWithTag("rule_REP_RANGE").performClick(); rule.waitForIdle()
@@ -780,6 +844,7 @@ class PreviewScreenTest {
 
     @Test fun customHasEditableSetsRangeAndSessions() {
         show(); rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag("workout_settings_toggle").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithTag("rule_CUSTOM").performScrollTo().performClick(); rule.waitForIdle()
         for (t in listOf("rule_sets", "rule_from", "rule_to", "rule_sessions")) rule.onNodeWithTag("${t}_value").assertExists()

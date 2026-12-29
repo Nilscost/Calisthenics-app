@@ -221,14 +221,23 @@ async function run(engine, browserType, base, server, notes) {
     const endWorkout = async () => {
       await tap(350, 32); await shot('session-menu');                      // overflow menu -> End workout
       await tap(315, 88); await sleep(500); await shot('end-confirm');     // confirm dialog
-      await tap(278, 478);                                                 // End workout
+      await tap(301, 464);                                                 // 9.7 "Save this workout?": Save (Keep training and Discard sit beside it)
       // the end screen's Done button sits under the exercise cards, so its height depends on them (9.3: rating chips on every card): find it
       const im = await waitPx(i => endDoneY(i) !== null && near(px(i, 200, 650), PAPER, 6), 'end screen');
       await sleep(1500);                                                   // "Saved to your history."
       // the cards can change height once the history comparison arrives: read Done's position again after it settled
       return waitPx(i => endDoneY(i) !== null, 'end screen settled');
     };
-    const openHistory = async () => { await goTab(243); return settle(null); };
+    // 9.7: workouts under 5 minutes bring up a "Clean up short workouts" card on top of History; answer "Not now" when it shows
+    const cleanupCard = im => { let n = 0; for (let y = 162; y < 182; y++) for (let x = 142; x < 198; x++) if (near(px(im, x, y), BLUE, 60)) n++; return n > 40; };
+    const openHistory = async () => {
+      await goTab(243); const im = await settle(null);
+      if (!cleanupCard(im)) return im;
+      await shot('history-cleanup-card');
+      const after = await click(170, 172);
+      expect(!cleanupCard(after), 'History: "Not now" did not close the clean-up card');
+      return after;
+    };
 
     // ---- Phase 4b: thumbnails (Progress tree), browser Back and Escape -------------------------------------------------
     const nonWhite = (im, x0, y0, x1, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (!near(px(im, x, y), WHITE, 30)) n++; return n; };
@@ -244,8 +253,24 @@ async function run(engine, browserType, base, server, notes) {
     await goTab(40);
     img = await click(313, 725);                                          // Workout preview
     expect(near(px(img, 175, 800), BLUE), 'Preview: Start workout button missing');
-    expect(near(px(img, 30, 213), BLUE), 'Preview: "Circuit" format segment not selected');
     await shot('preview');
+    // 9.7: format and rounds sit in a collapsed Settings row above the first exercise; open it, check the choice, close it
+    const blueIn = (im, x0, y0, x1, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (near(px(im, x, y), BLUE)) n++; return n; };
+    const collapsed = img;
+    img = await click(195, 115); await shot('preview-settings');
+    expect(blueIn(img, 16, 135, 374, 260) > 1500, 'Preview: no selected format segment after opening Settings');
+    await page.mouse.click(195, 115); await page.mouse.move(5, 5); await sleep(600);
+    img = await settle(null);
+    // compare the Notes row and exercises below the Settings toggle (ignoring hover shade on Settings itself)
+    const below = im => im.data.subarray(im.width * 150 * 4, im.width * 760 * 4);
+    expect(below(img).equals(below(collapsed)), 'Preview: Settings did not collapse again');
+    // 9.8 T1: tapping the first exercise's 4:3 picture plays an inline muted <video> inside the card; tapping again closes it
+    await page.mouse.click(105, 295); await sleep(1500);
+    const previewClips = await page.evaluate(() => [...document.querySelectorAll('video[data-cal-clip]')].map(v => ({ src: v.dataset.calClip, muted: v.muted, loop: v.loop })));
+    expect(previewClips.length === 1 && previewClips[0].muted && previewClips[0].loop, `Preview inline clip did not open: ${JSON.stringify(previewClips)}`);
+    await shot('preview-inline-clip');
+    await page.mouse.click(105, 295); await sleep(600);
+    expect(await page.evaluate(() => document.querySelectorAll('video[data-cal-clip]').length === 0), 'Preview inline clip did not close on second tap');
     // browser Back (history.back(), what the iOS/Android swipe does) and Escape go back inside the app, not out of it
     const trainShowing = i => near(px(i, 40, 725), BLUE);
     const historyLen = () => page.evaluate(() => history.length);
@@ -286,7 +311,7 @@ async function run(engine, browserType, base, server, notes) {
     const mustAdvance = engine === 'chromium' || process.platform === 'darwin';
     expect(!mustAdvance || new Set(samples.map(t => t.toFixed(2))).size >= 4, `demo clip time does not advance: ${JSON.stringify(samples)}`);
     expect(c2.muted && c2.loop && c2.inline && c2.pe === 'none', `clip flags: ${JSON.stringify(c2)}`);
-    expect(c2.w === 480 && c2.rect[2] > 200 && c2.rect[1] > 100 && c2.rect[1] + c2.rect[3] < 520, `clip overlay position: ${JSON.stringify(c2)}`);
+    expect(c2.w === 960 && c2.rect[2] > 200 && c2.rect[1] > 100 && c2.rect[1] + c2.rect[3] < 520, `clip overlay position: ${JSON.stringify(c2)}`);
     await shot('session-clip');
     const au = await audio();
     expect(au && au.state === 'running' && au.beeps >= 1, `Web Audio start cue not played: ${JSON.stringify(au)}`);
@@ -330,15 +355,16 @@ async function run(engine, browserType, base, server, notes) {
     expect(near(px(img, 300, 490), WHITE, 3), 'History does not show the second (recovered) workout');
 
     // ---- Phase 4b: backup round trip -----------------------------------------------------------------------------------
-    const region = (im, x0, y0, x1, y1) => { const out = []; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) out.push(px(im, x, y).join(',')); return out.join(';'); };
-    const ROUNDS = [272, 266, 300, 292];      // the "Rounds per workout" number on Settings
+    // the "Automatic progression" switch on Settings (on by default); the left end of its track is blue only when it is on
+    const autoOn = im => near(px(im, 331, 454), BLUE);
     const openSettings = async () => { await goTab(345); return settle(null); };
     const scrollSettingsDown = async () => { await page.mouse.move(200, 400); await page.mouse.wheel(0, 1000); await sleep(800); return settle(null); };
     const blueRowY = (im, x, y0, y1) => { for (let y = y0; y < y1; y++) if (near(px(im, x, y), BLUE, 30)) return y; return -1; };
     img = await openSettings();
-    img = await click(334, 278);                                           // Rounds per workout 4 -> 5 (a setting that must survive)
-    const roundsBefore = region(img, ...ROUNDS);
-    await shot('settings-rounds-5');
+    expect(autoOn(img), 'Settings: Automatic progression should start switched on');
+    img = await click(348, 454);                                           // switch it off (a setting that must survive)
+    expect(!autoOn(img), 'Settings: Automatic progression did not switch off');
+    await shot('settings-auto-off');
     await scrollSettingsDown();
     img = await click(195, 688);                                           // Open-source licences: the generated list, then browser Back
     let dark = 0; for (let y = 80; y < 200; y++) for (let x = 10; x < 380; x++) if (px(img, x, y).every(v => v < 90)) dark++;
@@ -374,7 +400,7 @@ async function run(engine, browserType, base, server, notes) {
     img = await openHistory(); await shot('history-wiped');
     expect(!near(px(img, 300, 420), WHITE, 3), 'History is not empty after wiping storage');
     img = await openSettings();
-    expect(region(img, ...ROUNDS) !== roundsBefore, 'the rounds setting was not reset by the wipe');
+    expect(autoOn(img), 'the Automatic progression switch was not reset by the wipe');
     await scrollSettingsDown(); await shot('settings-bottom');
     await click(195, 430);                                                 // Backup and restore (9.3: "Routines from a chatbot" is the row below it)
     // Check a backup file. A click right after the screen change can be lost on a loaded CI runner, so it is retried.
@@ -394,7 +420,7 @@ async function run(engine, browserType, base, server, notes) {
     img = await openHistory(); await shot('history-restored');
     expect(near(px(img, 300, 420), WHITE, 3) && near(px(img, 300, 490), WHITE, 3), 'History was not restored (two workouts expected)');
     img = await openSettings();
-    expect(region(img, ...ROUNDS) === roundsBefore, 'the rounds setting was not restored');
+    expect(!autoOn(img), 'the Automatic progression switch was not restored');
     await shot('settings-restored');
 
     // ---- Phase 5: offline reload (service worker) ----------------------------------------------------------------------

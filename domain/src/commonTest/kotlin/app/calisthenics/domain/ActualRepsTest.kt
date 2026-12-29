@@ -60,7 +60,8 @@ class ActualRepsTest {
         val ev = deriveEvidence("S", 20, plan, resolveFeedback(plan, plan.blocks.associate { it.id to (s.executions[it.id] ?: Execution.NOT_STARTED) }, emptyMap(), fb), { c.variation(it)!!.familyId }, { _, _ -> 2 })
         assertTrue(ev.single().anyBelow); assertFalse(ev.single().qualifying)
         val p = ProgressionEngine(c).replay(ev, listOf(UserAction.SelfAssessment(0, vid, tier.index))).variations.getValue(vid)
-        assertEquals(tier.index, p.tier); assertTrue(tier.index !in p.achievedTiers); assertTrue(p.streakDays.isEmpty())
+        // 9.7 D5: big miss (6,6,6 vs 10) moves to level 2 (target 6) and keeps stars
+        assertEquals(2, p.tier); assertTrue(tier.index !in p.achievedTiers); assertTrue(p.streakDays.isEmpty())
     }
 
     @Test fun acceptingTheTargetUnchangedCountsAsTheTarget() {

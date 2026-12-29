@@ -186,6 +186,8 @@ TARGET_CLASS_OVERRIDES = {
     "pushup-single-leg": "unilateral_mid",
     # Anti-extension
     "rollout-ramp": "strength_moderate",
+    "plank-walkout-knees": "strength_entry",
+    "plank-walkout": "strength_moderate",
     "rollout-standing": "hard_strength",
     "rollout-one-arm": "unilateral_hard",
     "plank-contralateral": "hold_contralateral",
@@ -281,6 +283,8 @@ TARGET_CLASS_OVERRIDES = {
     "copenhagen-adduction": "strength_entry",
 }
 RANK_OVERRIDES = {
+    # 9.8: the dragon flag steps follow the V-up (30); a tuck dragon flag is harder than that.
+    "dragon-flag-tuck": 32, "dragon-flag-adv-tuck": 36,
     "pushup-one-arm-elevated": 53,
     "calf-raise-step": 15,
     "front-lever-one-leg": 58,
@@ -864,6 +868,14 @@ def _apply_route_prerequisites(catalog: dict[str, Any], routes: list[dict[str, A
         else:
             policy.pop("prerequisiteRule", None)
 
+    # 9.8: the L-sit dip needs dip bars only, so a finished dip opens it as well: without a low bar the straight-bar step is skipped.
+    l_sit_dip = policies.get("dip-l-sit")
+    if l_sit_dip is not None:
+        l_sit_dip["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "dip-straight-bar", "tier": 3}},
+            {"variationTierMet": {"variationId": "dip-parallel", "tier": 5}},
+        ]]}
+
     # The bar muscle-up keeps its compound chest-to-bar + straight-bar-dip
     # readiness gate in addition to the route's immediately previous negative.
     muscle_up = policies.get("muscle-up-bar")
@@ -890,6 +902,10 @@ def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
             ]
 
     # Fix rollout-ramp instruction (standing wall-stop/ramp rollout after kneeling rollout).
+    # 9.8: the Harop curl is a main step after the Nordic curl, so it carries the same anchor warning.
+    if "harop-curl" in by_var and "nordic-curl" in by_var:
+        harop = by_var["harop-curl"]["instructions"]
+        harop += [line for line in by_var["nordic-curl"]["instructions"] if "Couch anchor" in line and line not in harop]
     if "rollout-ramp" in by_var:
         by_var["rollout-ramp"]["instructions"] = [
             s.replace("from the knees", "from standing") for s in by_var["rollout-ramp"]["instructions"]
@@ -947,8 +963,15 @@ def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
         ]]}
     if "rollout-knees" in by_pol:
         by_pol["rollout-knees"]["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "plank-walkout-knees", "tier": 3}},
             {"variationTierMet": {"variationId": "body-saw", "tier": 3}},
             {"variationTierMet": {"variationId": "plank-long-lever", "tier": 4}},
+        ]]}
+    # 9.8: the walkouts join the line; whoever already did the kneeling rollout keeps the ramp open.
+    if "rollout-ramp" in by_pol:
+        by_pol["rollout-ramp"]["prerequisiteRule"] = {"allOf": [[
+            {"variationTierMet": {"variationId": "plank-walkout", "tier": 3}},
+            {"variationTierMet": {"variationId": "rollout-knees", "tier": 3}},
         ]]}
     if "hanging-knee-raise" in by_pol:
         by_pol["hanging-knee-raise"].pop("prerequisiteRule", None)
@@ -992,6 +1015,7 @@ def _apply_r96_content_fixes(catalog: dict[str, Any]) -> None:
         "front-lever-row-tuck", "front-lever-row-adv-tuck", "front-lever-row-straddle",
         "front-lever-row-hang", "front-lever-row",
         # Dragon flag & hard rollouts / toes-to-bar
+        "harop-curl", "hanging-windshield-wiper-half", "hanging-windshield-wiper",   # 9.8: now main steps
         "dragon-flag-negative", "dragon-flag",
         "rollout-negative", "rollout-standing", "rollout-one-arm", "toes-to-bar",
     }
@@ -1168,6 +1192,42 @@ def _merge_successors(base: dict[str, Any], contract: dict[str, Any]) -> list[di
     return sorted(review, key=lambda item: item["parentId"])
 
 
+def _apply_r97_leg_reps(catalog: dict[str, Any]) -> None:
+    """Apply Release 9.7 D6 leg rep ladders and matching work windows."""
+    by_pol = {p["variationId"]: p for p in catalog["policies"]}
+    ladders: dict[str, list[int]] = {
+        # Per side (10/12/15/18/20)
+        "split-squat": [10, 12, 15, 18, 20],
+        "split-squat-bulgarian": [10, 12, 15, 18, 20],
+        "step-up": [10, 12, 15, 18, 20],
+        "step-up-deep": [10, 12, 15, 18, 20],
+        "lunge-reverse": [10, 12, 15, 18, 20],
+        "lunge-lateral": [10, 12, 15, 18, 20],
+        "squat-cossack": [10, 12, 15, 18, 20],
+        "single-leg-deadlift": [10, 12, 15, 18, 20],
+        "bridge-single-leg": [10, 12, 15, 18, 20],
+        "hip-thrust-single-leg": [10, 12, 15, 18, 20],
+        # Walking lunge: same per side (20/24/30/36/40 total)
+        "walking-lunge": [10, 12, 15, 18, 20],
+        # Both legs
+        "squat-air": [15, 20, 25, 30, 35],
+        "glute-bridge": [15, 20, 25, 30, 35],
+        "rdl-bodyweight": [15, 20, 25, 30, 35],
+        "squat-assisted": [12, 15, 20, 25, 30],
+        "squat-box": [10, 12, 15, 18, 20],
+        "squat-half": [10, 12, 15, 18, 20],
+    }
+    for vid, reps in ladders.items():
+        pol = by_pol.get(vid)
+        if pol is None:
+            raise ValueError(f"R9.7 leg rep override references missing policy: {vid}")
+        if len(pol["tiers"]) != len(reps):
+            raise ValueError(f"R9.7 leg rep override tier count mismatch for {vid}")
+        for tier, value in zip(pol["tiers"], reps):
+            tier["target"]["value"] = value
+            tier["workWindowSeconds"] = max(30, int(5 * round((value * 6 + 15) / 5)))
+
+
 def import_contract(base: dict[str, Any], contract: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
     """Pure import used by the CLI and fixture tests."""
     _validate_contract(base, contract)
@@ -1194,6 +1254,7 @@ def import_contract(base: dict[str, Any], contract: dict[str, Any]) -> tuple[dic
     _apply_route_main_successors(result, routes)
     _apply_route_prerequisites(result, routes)
     _apply_r96_content_fixes(result)
+    _apply_r97_leg_reps(result)
     updated_policies = {p["variationId"]: p for p in result["policies"]}
     route_next: dict[str, set[str]] = defaultdict(set)
     for route in routes:

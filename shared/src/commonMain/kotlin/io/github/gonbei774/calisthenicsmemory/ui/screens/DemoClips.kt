@@ -20,6 +20,7 @@ expect object DemoClips {
 
 /**
  * Plays [file] muted in a loop. [onLoad] is called with every path handed to the player (used by tests).
+ * [veil] fades the clip toward white (0f = normal, 0.65f = 65% white veil for rest/prepare).
  */
 @Composable
-expect fun DemoPlayer(file: DemoClip, controls: Boolean = true, onLoad: (String) -> Unit = {}, minHeight: Dp = 180.dp, fit: Boolean = false)
+expect fun DemoPlayer(file: DemoClip, controls: Boolean = true, onLoad: (String) -> Unit = {}, minHeight: Dp = 180.dp, fit: Boolean = false, fillWidth: Boolean = false, veil: Float = 0f)

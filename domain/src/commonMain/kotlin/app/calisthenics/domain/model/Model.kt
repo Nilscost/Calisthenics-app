@@ -56,6 +56,8 @@ data class ProgressionRoute(
     val defaultPool: Boolean = false,
     val focus: String? = null,
     val goalIds: List<String> = emptyList(),
+    /** 9.7 D4: explicit terminal flag when the top of this route has no successor (reps keep rising at level 5). */
+    val terminal: Boolean = false,
 )
 
 @Serializable enum class Side { NONE, LEFT, RIGHT, BOTH }
@@ -533,6 +535,17 @@ data class TimelineBlock(
      * Only a plan carrying it counts as a re-entry session for the engine. Never written when null, so older plans decode and serialize as before.
      */
     @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val reentryFromTier: Int? = null,
+    /**
+     * 9.7 P3-01: true only when [levelFiveEligible] comes from the app's own raised level-5 target ([VariationProgress.topTarget]);
+     * false for a target typed or picked by hand above level 5 (or fixed program); null for older plans saved without this field.
+     * Never written when null, so older plans decode and serialize as before.
+     */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val autoTopTarget: Boolean? = null,
+    /**
+     * 9.7 P4-02: true on the last set of a first-ever APP_LEVELS strength exercise to find the starting level.
+     * Never written when false, so older plans decode and serialize identically.
+     */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER) val findingSet: Boolean = false,
 ) {
     init { require(durationSeconds > 0) { "block $id must have positive duration" } }
 

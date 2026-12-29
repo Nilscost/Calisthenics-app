@@ -1,6 +1,7 @@
 // T08 — equipment profiles, suitability and substitution (spec §3, EQ-01..EQ-04).
 package app.calisthenics.domain.equipment
 
+import app.calisthenics.domain.model.Catalog
 import app.calisthenics.domain.model.EquipmentItem
 import app.calisthenics.domain.model.EquipmentNeed
 import app.calisthenics.domain.model.EquipmentProfile
@@ -129,4 +130,22 @@ fun missingForPlain(v: ExerciseVariation, profile: EquipmentProfile): String {
     val best = v.equipmentAlternatives.minByOrNull { set -> set.needs.count { !needSatisfied(it, profile) } + (set.capabilities - profile.capabilities).size } ?: return "equipment you do not have"
     val parts = (best.needs.filter { !needSatisfied(it, profile) }.map { equipmentPlainName(it.equipmentId) } + (best.capabilities - profile.capabilities).map(::equipmentPlainName)).distinct()
     return when (parts.size) { 0 -> "equipment you do not have"; 1 -> parts[0]; else -> parts.dropLast(1).joinToString(", ") + " and " + parts.last() }
+}
+
+/**
+ * 9.8: the equipment that would open [nextId], in plain words ("an ab wheel or rings"), every way of doing it listed.
+ * Null when nothing is missing: the exercise itself, or an alternative of the same step, can be done with [profile].
+ */
+fun equipmentToOpen(c: Catalog, nextId: String, profile: EquipmentProfile): String? {
+    val v = c.variation(nextId) ?: return null
+    if (isAvailable(v, profile)) return null
+    val sameStep = c.exerciseGroups.filter { it.mainVariationId == nextId }.flatMap { it.alternativeVariationIds }
+    if (sameStep.any { id -> c.variation(id)?.let { !it.demonstrationHold && isAvailable(it, profile) } == true }) return null
+    return v.equipmentAlternatives.map { set ->
+        val needs = set.needs.filter { !needSatisfied(it, profile) }.map { n ->
+            val tooLight = n.minMassGrams != null && profile.items.any { it.equipmentId == n.equipmentId }
+            if (tooLight) "a heavier " + equipmentPlainName(n.equipmentId).removePrefix("a ") else equipmentPlainName(n.equipmentId)
+        }
+        (needs + (set.capabilities - profile.capabilities).map(::equipmentPlainName)).distinct()
+    }.distinct().sortedBy { it.size }.joinToString(" or ") { it.joinToString(" and ") }
 }

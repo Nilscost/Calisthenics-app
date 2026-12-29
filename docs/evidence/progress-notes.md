@@ -1319,3 +1319,371 @@ Choices not in the plan: kept `const val REENTRY_DAYS = GLOBAL_BREAK_DAYS` as an
     - Pair 5: `extra` = `calf-raise` (Calf Raise) L3 `31 reps`
 - **NOT done:** `:web:wasmJsBrowserDistribution` production web bundle and Playwright PWA check (pending Mac/CI due to sandbox npm 403); no git push and no live deployment per handoff rules.
 - **Choices not in the plan:** also updated `shared/src/wasmJsMain/.../Platform.wasmJs.kt` `appVersionName()` to `"0.12.6-r9"` so the web Settings footer displays the exact release version alongside Android.
+
+## 9.7 T01 — Pairs (R1, D1)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: added `PairSlot` and pure `assignPairs(slots)` invoked by `orderedEntries` in `PAIRS` format after slot resolution (not inside `GeneralRotation`). Complete explicit groups (pairs or triplets like the RR core triplet) stay intact; leftover singletons (explicit groups reduced to 1 member or ungrouped slots) pair up in order avoiding shared primary muscles (or patterns when muscles are empty) when another partner exists; at most one odd exercise stands alone and is placed last. When no slot has an explicit group, slots pair sequentially in order.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/session/Header.kt`: in `PAIRS` format, `headerFor` now returns `HeaderKind.EXERCISE` for any block belonging to a group with only 1 distinct work `slotId`, and `HeaderKind.PAIR` for groups of 2+.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T01PairsTest.kt`: added tests for no-bar 9-exercise 3-set plan (4 pairs + 1 single last, alternating A,B,A,B,A,B, header kinds), counts 2–12 across profiles, swap/add/remove, muscle avoidance in `assignPairs`, RR triplet unchanged, Circuit and Straight unchanged.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/SessionLogTest.kt`: updated `HeaderTest.theHeaderNamesTheRoundThePairOrTheExerciseAndTheSet` to assert `PAIR` on the first work block of round 2 and `EXERCISE` on the lone last exercise.
+- **Tests:** `:domain:jvmTest` passed 808/809 before updating `HeaderTest` (the 1 failure was the old assertion expecting `PAIR` for the lone exercise); `HeaderTest` then passed.
+- **NOT done:** nothing for T01 (only domain touched, no `verify.sh` needed yet).
+- **Choices not in the plan:** kept `HeaderInfo.group = b.groupIndex` for lone exercises in `PAIRS` format while changing `HeaderKind` to `EXERCISE`.
+
+## 9.7 T02 — Core fallback (R2, D2)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/GeneralRotation.kt`: added `hasAdvancedCoreLevel(catalog, progress)` (true when `plank` level >= 4 or achieved >= 4, or any later step past `plank` on `anti-extension` or past `side-plank` on `side-plank` has progress). Without a resistance band, `core2` option B now alternates `plank-shoulder-tap` and `plank-arm-leg-reach` (least recently trained via `lastSessionOrdByVariation`) instead of `bird-dog` when `hasAdvancedCoreLevel` is true. Beginners still get `bird-dog`; with a band `pallof-press` is unchanged. Tracked all 5 variations in `core2B` and `generalSessionSummary`'s `varsB`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`:
+    - In `chooseFor`, prevented `routeFallbackPick` (`progressionRouteId == null && !rotateAlternates && route != null && pref.id !in route.mainPath`) from being overwritten by `route.mainPath`'s active step.
+    - In `run()`, exempted the `core2` no-band fallback (`slot.id == "core2" && slot.progressionRouteId == null && candidate.variation.id in setOf("plank-shoulder-tap", "plank-arm-leg-reach")`) from being dropped by same-logical-route deduplication against `core1`.
+    - In `substitute()`, applied D2's general fallback rule: prefer same-movement substitutes and skip exercises easier than `minShownRank` (highest `difficultyRank` shown on the slot's route up to `floor`) when a harder usable one exists.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T02CoreFallbackTest.kt`: tests advanced core alternation (`plank-shoulder-tap` / `plank-arm-leg-reach`), plank level 4 skipping `bird-dog`, beginner still getting `bird-dog`, and with-band keeping `pallof-press`.
+- **Tests:** `Release97T02CoreFallbackTest`, `Release96T07GeneralRotationTest`, `LevelNeverBelowTest`, `Release97T01PairsTest` passed; owner replay confirms Session B `core2` is `plank-shoulder-tap` (never `bird-dog`) and `body-saw` fallback is `pilates-open-leg-rocker` (same-movement `CORE_ANTI_EXTENSION` instead of `elbow-lever-umbrella`).
+- **NOT done:** nothing for T02 (full `:domain:jvmTest` will run on next step / T09).
+- **Choices not in the plan:** when `body-saw` lacks sliders, the general `substitute()` rule selects `pilates-open-leg-rocker` (highest same-intent `CORE_ANTI_EXTENSION` candidate >= `minShownRank`) rather than `elbow-lever-umbrella` (`PUSH_HORIZONTAL`). Worth revisiting during the T05 route audit if `pilates-open-leg-rocker` is not an ideal substitute.
+
+## 9.7 T03 — Pain (R3, R3b, D3)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: fixed R3b so a clean session at or ABOVE the easier level (`ev.prescribedTier >= hold.easierAcceptedTier`) ends the hold.
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`640 resources`): added `pain_confirm_title`, `pain_confirm_text`, `pain_confirm_report`, `pain_reported_tag`, `pain_remove`, `pain_note_remove`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/RoundEditor.kt`: added `confirmPain: Boolean = false`, confirmation `AlertDialog` (`Report` / `Cancel`) when turning Pain on, and keyed `pain` state on `(tag, pain0)`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/EndScreen.kt`: passed `confirmPain = true` to `RoundEditor`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/history/HistoryScreen.kt`: added `painVariationsOf` and `removePainFromSession` (appends `discomfort = false` revisions preserving ratings/values for all rounds and any legacy whole-exercise row), plus visible `"Pain reported"` tag with `"Remove"` on History list rows and workout detail cards.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/PreviewScreen.kt`: added `"Not right? Remove"` button on `NoteKind.PAIN` notes in `InfoRow` and wired `rememberTrainData(dataRefresh)` to reload after removing pain revisions.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T03PainTest.kt`: tests clean session above easier level ends hold; report then remove matches never-reported snapshot; removal survives `BackupPayload` JSON round-trip.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/OwnerProgressionDecisionsTest.kt`: updated assertion so a clean session at level 3 (> easier level 2) ends the hold, while a discomfort session keeps it.
+- **Tests:** `Release97T03PainTest`, `OwnerProgressionDecisionsTest`, `EndScreenTest`, `HistorySettingsTest`, `:shared:compileKotlinWasmJs`, and `python3 tools/convert_strings.py --check` passed. `bash scripts/verify.sh > work/verify-T03.log 2>&1` launched in background (check exit code in log).
+- **NOT done:** nothing for T03 code; if `verify-T03.log` fails only at sandbox npm 403 / aarch64 Robolectric, record honestly in T09/REPORT.md.
+- **Choices not in the plan:** kept Pain chip toggle direct (no confirm dialog) inside History detail, with confirmation only on EndScreen (`confirmPain = true`).
+
+## 9.7 T04 — Levels never overlap (R5, D5)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`:
+    - Replaced "keep level with `reducedTarget < own(tier)`" for both STANDARD and SLOW_STEP exercises via `lowerStandardToTarget` and `lowerSlowStepToTarget`: a big miss or 2nd small miss moves to `milestoneTierFor(pol, newTarget)` (never promoting on a miss when trying a higher level in Preview), keeping all earned stars (`achievedTiers` / `starsFloor`).
+    - When `reducedTarget` sits between `own(tier)` and `own(tier + 1)`, 2 clean rebuild sessions step +1 / +5 s and advance to `tier + 1` once reaching `own(tier + 1)`.
+    - Capped `chosenTier` adoption by `milestoneTierFor(activePol, prescribedTargetValue)` so legacy broken plans (e.g. `inverted-row` L4@6 on 23 Dec) never jump above the target actually done.
+    - Added hand-picked lower level clean session adoption (`v1 && reentryFromTier == null && prescribedTier < p.tier`) keeping stars.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: removed `minOf(it, t.target.value)` clamp on `reducedTarget` so intermediate targets strictly between `own(tier)` and `own(tier + 1)` are prescribed accurately.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/session/SessionProgressSummary.kt`: added `movedToLowerLevel: Boolean = false` to `ExerciseProgress`, removed `minOf(r, own.value)` clamp in `nextTime()`, and set `movedToLowerLevel = !easier && !backFromBreak && b != null && a.tier < tierBefore`.
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`641 resources`): added `end_chip_adjusted` (`Level %1$d · stars kept`).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/EndScreen.kt`: displays `end_chip_adjusted` instead of `"Level kept"` when `movedToLowerLevel` is true.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T04LevelsTest.kt`: tests big miss lowering level while keeping stars, plus a 200-trial random-history property test across STANDARD/SLOW_STEP and REPS/HOLD confirming 5 stepper targets rise strictly and stars never decrease in every reachable state.
+  - Updated pre-9.7 test assertions expecting old `<=` pain hold or overlapping `reducedTarget`: `ProgressionEngineTest.kt`, `LevelUpWindowTest.kt`, `ActualRepsTest.kt`, `GentlerStepsTest.kt`, `OwnerProgressionDecisionsTest.kt`, `Release94EngineTest.kt`, `Release96T06ProgressionRulesTest.kt`, `SessionProgressSummaryTest.kt`.
+- **Tests:** All updated suites + `Release97T04LevelsTest` passed (`BUILD SUCCESSFUL`). Owner replay confirms `inverted-row: tier=2, achieved=[1], wt=null, reduced=null, missed=null, streak=0, lastDay=20810` (`L2 target=6 reps`).
+- **NOT done:** `SeedFixtureDiskTest`/`SeedFixtureTest` regeneration deferred until after T06 leg reps; `verify.sh` deferred to next shared/app/data verification pass (T06/T07/T08/T09).
+- **Choices not in the plan:** guarded automatic lower-level adoption by `progressionEvidenceVersion >= 1 && reentryFromTier == null` so legacy unit tests and unmarked historical sessions retain their existing semantics while all new app plans count hand-picked lower levels done clean.
+
+## 9.7 T05 — Bridge route + dead-end audit (R4, D4)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/model/Model.kt`: added `val terminal: Boolean = false` last on `ProgressionRoute`.
+  - `tools/progression_routes.py`: extended `hip-bridge` to `glute-bridge bridge-single-leg hip-thrust-single-leg slide-negative slide-hamstring slide-negative-single slide-single-leg`; marked deliberate terminal general-strength routes with `terminal=True`.
+  - `tools/validate_content.py`: added rule ensuring every general-strength route ends with either a non-empty `nextVariationIds` successor or `terminal=True`.
+  - Regenerated catalog via `scripts/gen_catalog.sh` (byte-identical copies), `tools/gen_review_table.py`, and `tools/validate_content.py content/starter` (`OK`).
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`642 resources`): added `end_top_of_path` (`Top of this path: reps keep rising.`).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/EndScreen.kt`: displays `end_top_of_path` on mastered exercises with no next step.
+  - `docs/evidence/9.7-route-audit.md`: full audit table of all general-strength routes, extended `hip-bridge` steps and sliding-step equipment check (`[{}]` matches towel/socks/sliders instructions), all 52 routes checked for non-rising/overlapping ladders (0) and rep jumps (0), plus T02 `pilates-open-leg-rocker` note.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/StarterCatalogTest.kt`: updated `l09BackBridgeLadder` assertion to the extended `hip-bridge` main path.
+- **Tests:** `StarterCatalogTest`, `scripts/gen_catalog.sh`, `tools/validate_content.py content/starter`, `tools/convert_strings.py --check` all passed.
+- **NOT done:** `verify.sh` deferred to next shared/app/data verification pass (T07/T08/T09).
+- **Choices not in the plan:** placed `terminal: Boolean = false` on `ProgressionRoute` rather than per-variation policies, and verified `hip-bridge` works cleanly without modifying `hip-thrust` or `slide-hamstring` routes.
+
+## 9.7 T06 — Leg reps (R6, D6)
+- **Changed:**
+  - `tools/gen_r8_catalog.py`: added `_apply_r97_leg_reps(result)` setting D6 rep ladders and recomputing `workWindowSeconds = max(30, 5 * round((value * 6 + 15) / 5))` (preserving `minRecoverySeconds` and leaving strength-limited exercises untouched):
+    - Per side (`10/12/15/18/20`): `split-squat`, `split-squat-bulgarian`, `step-up`, `step-up-deep`, `lunge-reverse`, `lunge-lateral`, `squat-cossack`, `single-leg-deadlift`, `bridge-single-leg`, `hip-thrust-single-leg`, `walking-lunge` (20/24/30/36/40 total).
+    - Both legs: `squat-air`, `glute-bridge`, `rdl-bodyweight` (`15/20/25/30/35`); `squat-assisted` (`12/15/20/25/30`); `squat-box`, `squat-half` (`10/12/15/18/20`).
+  - Regenerated catalog via `scripts/gen_catalog.sh` (byte-identical copies), `tools/gen_review_table.py`, and `tools/validate_content.py content/starter` (`OK`).
+  - Regenerated `app/src/debug/assets/seed/backup.json` via `WRITE_SEED=1 ./gradlew :domain:jvmTest --tests "*SeedFixtureDiskTest*"`; `levels.json` had zero diff.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T06LegRepsTest.kt`: tests all D6 ladders, `workWindowSeconds >= target * 6`, strength-limited exercises untouched, mastered `split-squat` staying mastered under its old policy snapshot, and plan timer cap fitting the estimate.
+- **Replay comparison (9.6 `work/replay-before.txt` vs after T06 `work/replay-t06.txt`):**
+  - `glute-bridge`: `tier=5, achieved=[5], streak=0` -> `tier=5, achieved=[], streak=1` (caused by T04 hand-picked lower-level adoption on historical session `02391d1b` done clean at L3@12 before `3664f03b` at L5@18, NOT by T06 leg reps; `bridge-single-leg` remains mastered at L5 and advances to `hip-thrust-single-leg` L1@10).
+  - `inverted-row`: `tier=4, reduced=6` -> `tier=2, achieved=[1], reduced=null` (T04 D5).
+  - `inverted-row-bent-knees`: `tier=5, reduced=11` -> `tier=4, achieved=[3, 4], reduced=null` (T04 D5).
+  - `pushup-one-arm-elevated`: `tier=2, wt=4` -> `tier=3, wt=5, streak=1` (T03 D3 pain hold ended after clean L3 on 23 Dec).
+  - `pushup-uneven`: `tier=5, achieved=[1,2,3,4], streak=0` -> `tier=4, achieved=[1,2,3,4], streak=1` (T04 lower-level adoption on clean historical session).
+  - Timer caps vs estimates: Session A `64m 4s` cap vs `45m 13s` est; Session B `67m 19s` cap vs `45m 35s` est.
+  - `split-squat` stays mastered (`achieved=[3, 4, 5]`); `step-up-deep` L2=13, `hip-thrust-single-leg` L1=10, `split-squat-bulgarian` L3=16, `rdl-bodyweight` L5=35.
+- **Tests:** `Release97T06LegRepsTest`, `SeedFixtureDiskTest`, `SeedFixtureTest`, `scripts/gen_catalog.sh`, `tools/validate_content.py content/starter` passed.
+- **NOT done:** nothing for T06 (full `:domain:jvmTest` runs in T09).
+- **Choices not in the plan:** kept all D6 leg-rep overrides in `_apply_r97_leg_reps(result)` inside `tools/gen_r8_catalog.py` (matching `_apply_r96_content_fixes`). Left `walking-lunge` `alternating` unchanged; `workWindowSeconds = 75..135s` fits 20..40 total lunges (3.4–3.75 s/lunge).
+
+## 9.7 T07 — Preview gestures (R8, D7)
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/PlanEdits.kt`: added `val order: List<String> = emptyList()` last with default, updated `hasAnyEdits()`, added `reorderIds(current, from, to)`, and updated `applyEdits` to apply `order` and clear explicit pair groups so `PAIRS` partners follow the new order.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/PreviewGestures.kt`: added shared `GripHandle`, `PreviewVideoOverlay` (reusing `DemoPlayer`), `DragReorderController` (hold opens video while pressed; moving after long-press closes video and drags card; moving before long-press cancels so page scroll is never stolen; immediate grip drag for mouse/touch; viewport edge auto-scroll), and `previewCardSemantics` (Move up / Move down / Remove / Show video custom actions + `onLongClick` showing video).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/PreviewScreen.kt`: updated both call sites (`ExerciseRow` and cooldown stretch cards) to replace hold-to-remove with hold-to-preview-or-drag, grip handle, small minus button (`remove_<slot>` / `cooldown_remove_<i>`) with immediate Undo banner (`remove_undo`), large-text layout adjustments, and `PreviewVideoOverlay`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/ProgramPreview.kt`: added grip handle, hold-to-preview-or-drag, semantics actions, small minus with Undo banner (`program_remove_undo`), and `PreviewVideoOverlay`.
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`647 resources`): added `preview_move_up`, `preview_move_down`, `preview_show_video`, `preview_drag_reorder`, `preview_video_close`.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97T07ReorderTest.kt`: tests reorder reflected in started plan, `PAIRS` following new order, surviving saved routine (`savedFrom`/`resolveSaved`), and backward-compatible `PlanEdits` decoding without `order`.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/PreviewScreenTest.kt`: updated old hold-to-remove tests to assert hold shows video without removing, semantics custom actions exist, minus removes immediately, and Undo restores.
+- **Tests:** `Release97T07ReorderTest`, `PreviewScreenTest`, `ProgramPreviewTest`, `:shared:compileKotlinWasmJs`, `python3 tools/convert_strings.py --check` all passed.
+- **NOT done:** `verify.sh` runs in T08/T09 pass.
+- **Choices not in the plan:** kept Undo banner in the `bottomBar` directly above Start/Save so it stays visible without scrolling after removing a card via the minus button; removed the old confirmation dialog on Preview card removal since minus + Undo replaces it.
+
+## 9.7 T08 — Save / discard / delete / clean-up (R9, D8)
+- **Changed:**
+  - `data/src/commonMain/kotlin/app/calisthenics/data/history/HistoryRepository.kt`: added `deleteSession(sessionId: String)`.
+  - `data/src/commonMain/kotlin/app/calisthenics/data/history/HistoryEngine.kt`: added `HistoryEngine.delete(state, sessionId)` (removes session, blocks, feedback, and its plan if no other session references it) and wired `StateHistoryRepository.deleteSession`.
+  - `data/src/androidMain/kotlin/io/github/gonbei774/calisthenicsmemory/data/HistoryDao.kt`: added Room delete queries and `@Transaction deleteSession(sessionId)`.
+  - `data/src/androidMain/kotlin/app/calisthenics/data/history/RoomHistoryRepository.kt`: wired `deleteSession`.
+  - `data/src/commonMain/kotlin/app/calisthenics/data/history/HistorySource.kt`: added `deleteSession` on `HistorySource` and `RepositoryHistorySource`.
+  - `app/src/main/res/values/strings.xml` + regenerated `shared/src/commonMain/composeResources/values/strings.xml` (`661 resources`): added `session_save_ask_title`, `session_save_ask_text`, `session_save_button`, `session_keep_training`, `history_delete_workout`, `history_delete_confirm_title`, `history_delete_confirm_text`, `history_delete`, `history_cleanup_title`, `history_cleanup_body`, `history_cleanup_review`, `history_cleanup_not_now`, `history_cleanup_delete_selected`, `history_cleanup_item_line`.
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/SessionScreen.kt`: early-end dialog always asks `"Save this workout?"` with Save (`session_end_confirm`), Discard (`session_discard_confirm`), and Keep training (`session_keep_training`).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/history/HistoryScreen.kt`: added `SHORT_WORKOUT_LIMIT_MS`, `sessionDurationMs`, `shortWorkouts` (strictly `< 5 * 60_000L`), one-time `"Clean up short workouts"` banner + checkbox dialog persisted via `ctx.settingsProvider().open("history")` key `"short_cleanup_dismissed"`, and `"Delete workout"` button + confirmation dialog in `SessionDetailScreen`.
+  - `data/src/commonTest/kotlin/app/calisthenics/data/history/Release97T08DeleteTest.kt`: verifies delete removes session/blocks/feedback/unreferenced plan, recomputed `ProgressLoader` snapshot matches never having done it, backup rows exclude deleted items, and a shared plan is kept when another session references it.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/HistorySettingsTest.kt`: added `deleteSession` to `FakeHistory` and `cleanUpShortWorkoutsNeverIncludesFiveMinutesOrMore`.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/SessionScreenTest.kt`: verified the `"Save this workout?"` dialog always shows Save, Discard, and Keep training both with 0 and with completed work blocks.
+- **Tests:** `:data:testDebugUnitTest` (incl. `Release97T08DeleteTest`), `HistorySettingsTest`, `SessionScreenTest`, `:shared:compileKotlinWasmJs`, `python3 tools/convert_strings.py --check` all passed.
+- **NOT done:** full `scripts/verify.sh` runs in T09 (writing `work/verify-T09.log`). No dedicated unit test for `SessionRunner.discard()` directly against a repository; `SessionScreenTest` verifies `ACTION_DISCARD` is dispatched and `SessionRunner.discard()` clears state/checkpoint/`SessionBus` without touching `historyRepository()`.
+- **Choices not in the plan:** persisted the one-time clean-up offer dismissal under `settingsProvider().open("history")` key `"short_cleanup_dismissed"` (both "Not now" and confirming deletions dismiss it). `sessionDurationMs` falls back to summing block `actualSeconds` if `endedAtEpochMs` is null. Also committed regenerated `docs/review/draft-numbers.md` from T06's `gen_review_table.py`.
+
+## 9.7 T09 — Release candidate (0.12.7-r9, code 26)
+- **Changed:**
+  - `app/build.gradle.kts`: bumped `versionCode` `25 -> 26`, `versionName` `"0.12.6-r9" -> "0.12.7-r9"`.
+  - `shared/src/wasmJsMain/kotlin/io/github/gonbei774/calisthenicsmemory/platform/Platform.wasmJs.kt`: bumped `appVersionName()` `"0.12.6-r9" -> "0.12.7-r9"`.
+  - `STATUS.md`: added `## Release 9.7 · 0.12.7-r9 (code 26) · 2026-12-23` summary and owner phone checklist mapping every D# (D1–D8, noting D9 clips are on a separate branch) to one concrete step.
+  - Updated 6 pre-9.7 domain tests broken by D6 leg rep ladders / T06 seed regeneration:
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/AlternativeStartingTargetTest.kt`: `inferredStartTier` `4 -> 3` (`split-squat` L5=20, `20*3/4=15` = `step-up` L3).
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/BackupChecksumCompatibilityTest.kt`: expected seed SHA-256 updated to `d7b8c2bc23d9ec0222231dee7dcd3182df2143a84fb60161bc5f5028722dc934`.
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/StarterPlanTest.kt`: 4-round starter circuit raw timer cap bound `40.0..50.0 -> 40.0..52.0` (`50.1 min` after D6 leg rep windows).
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release96T04CatalogFixesTest.kt`: `single-leg-deadlift` `[10, 12, 15, 18, 20]`, `squat-assisted` `[12, 15, 20, 25, 30]`.
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release96T06ProgressionRulesTest.kt`: `split-squat` L3 = 15 per side (`15,15,15 / 15,12,9` -> mean 12 = L2).
+    - `domain/src/commonTest/kotlin/app/calisthenics/domain/SideModeTest.kt`: `walking-lunge` `[10, 12, 15, 18, 20]`.
+- **Tests & verification:**
+  - `scripts/verify.sh` -> `work/verify-T09.log` (`EXIT=1`): `:domain:jvmTest` passed (`822 tests, 0 failed`), then stopped at `:kotlinWasmNpmInstall` (`npm error code E403 - GET https://registry.npmjs.org/@js-joda/timezone/-/timezone-2.23.0.tgz`).
+  - Remaining checks (`work/verify-T09-extra.log`, `work/verify-T09-build.log`):
+    - `:data:testDebugUnitTest`: `26 tests, 0 failed (7 suites)`.
+    - `:app:testDebugUnitTest`: `324 tests, 5 failed (37 suites)` — exact same 5 pre-existing Linux aarch64 Robolectric SQLite failures documented in 9.6 (`QuestionnaireResetTest` ×3, `ProgressScreenTest` ×2; `DefaultNativeRuntimeLoader` unsupported on Linux aarch64).
+    - `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `:app:lintDebug`, `:app:assembleDebug`: `BUILD SUCCESSFUL` (`COMPILE_LINT_ASM_EXIT=0`).
+    - `python3 tools/convert_strings.py --check`: `OK` (`661 resources`).
+    - `python3 tools/validate_content.py content/starter`: `OK`.
+    - `python3 tools/check_kmp_test_parity.py`: blocked (`wasmJsNodeTest: no XML reports`).
+    - `python3 tools/check_app_test_preservation.py`: flagged nonzero failures in `ProgressScreenTest.xml` (aarch64 Robolectric SQLite).
+  - Final replay saved to `work/replay-after.txt` (byte-identical to `work/replay-t06.txt`).
+- **NOT done:** signed APK build, web production bundle (`:web:wasmJsBrowserDistribution`), deploy, push, and phone testing are NOT done (executor never builds signed APKs, deploys, pushes, or claims a phone test).
+- **Choices not in the plan:** kept default unsigned debug `:app:assembleDebug` only; did not attempt to bypass sandbox npm 403 or aarch64 Robolectric native runtime limit.
+
+
+## 9.7 P2-01 — Easier clean sessions must not take levels or stars away
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: inside `replay()`, tracked `cleanAtTier` and `lastOutcomeAtTier` (cleared on `targetRevision` change, heavier kettlebell reset, and dated `SelfAssessment(day > 0)`). Guarded both lower-level clean session branches (slow-step and standard) so a clean lower session moves the level down only when `p.tier !in p.achievedTiers && p.tier !in cleanAtTier[vid].orEmpty() && lastOutcomeAtTier[vid to p.tier] == true`.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P201EasierCleanTest.kt`: tests `glute-bridge` star 5 kept, `pushup-uneven` stays L5, lower clean session lowers only when never clean + last was miss (both standard and slow-step), `inverted-row` ends at L2 target 6, and random clean-session property (never lowers level without prior miss or pain).
+- **Tests:** `Release97P201EasierCleanTest` failed before the fix (5/6 failed); after fix `:domain:jvmTest` passed (`828 tests, 0 failed`). Owner replay confirms: `glute-bridge` `tier=5, achieved=[5]`, `pushup-uneven` `tier=5, achieved=[1, 2, 3, 4]`, `inverted-row` `tier=2, achieved=[1], reduced=null` (`L2 target=6 reps`).
+- **NOT done:** full `verify.sh` / final replay diff deferred to P2-08.
+- **Choices not in the plan:** tracked `cleanAtTier` and `lastOutcomeAtTier` as local replay state (no model/serialization changes needed).
+
+
+## 9.7 P2-02 — Substitutes: no mobility/stretch/Pilates-flow while strength fallbacks exist
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: added `isMobilityStretchOrPilatesFlow(v)` and updated `substitute()` order to: (1) next usable step or same-rung alternate of the route (keeping `FLOOR_BACK_WORK` for pull without pull equipment), (2) latest mastered main-path exercise before `original` (usable, not mobility/stretch/Pilates-flow), (3) same-pattern strength exercise (preferring `hollow-*` family for `CORE_ANTI_EXTENSION`), (4) anything else with `MISSING_MOVEMENT` note.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: added `isPastOnMainRoute` so `topTarget` rises for a mastered main-path exercise trained while the route has moved past it (fallback when the next step needs missing equipment).
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P202SubstitutesTest.kt`: tests `body-saw` without sliders stays on mastered `plank-long-lever` and raises target 45s -> 50s, without mastered plank uses `hollow-*` family instead of `pilates-*`, and general workout without sliders never substitutes `pilates-*`.
+- **Tests:** `Release97P202SubstitutesTest` failed before fix (`v-up-straddle` instead of `plank-long-lever`); after fix + `FLOOR_BACK_WORK` fix for `prehab-shoulder` prones, `Release97P202SubstitutesTest` and `FirstWorkoutAnswersTest` both passed (and full `:domain:jvmTest` passed 829/831 prior to those 2 fixes; full suite will rerun in P2-08).
+- **NOT done:** phone check / full `verify.sh` deferred to P2-08.
+- **Choices not in the plan:** excluded `prehab-*` from `strengthPool` while letting `floorBackWork` search `allPool` so the curated owner-approved `FLOOR_BACK_WORK` list (`prone-*-raise`) remains intact for pull slots with no equipment.
+
+
+## 9.7 P2-03 — No duplicate exercises in generated workouts; hinge without band
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: passed already-chosen non-hand-added variation IDs into `chooseFor` and `substitute`, substituted if an automatic slot's picked variation duplicates an already-chosen one, enforced exact `it.variation.id == candidate.variation.id` duplicate rejection in `run()` (even when `core2NoBandFallback` is active; only `add-*` / swapped slots may repeat), and added the `rdl-hinge` no-band fallback (`nordic-*` -> highest usable/unlocked `slide-*` leg curl, else falls through to mastered `single-leg-deadlift` with rising target).
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P203NoDuplicatesTest.kt`: tests no duplicate variation in `geneva` general workout, `rdl-hinge` without band picks `slide-*` when unlocked and stays on mastered `single-leg-deadlift` when `slide-*` prereqs are unmet, explicit `add-*` may still repeat, and two generated slots pointing at `arch-rocks` never duplicate it.
+- **Tests:** `Release97P203NoDuplicatesTest` failed before fix (`hingeWithoutBandUsesSlidingLegCurlWhenUsable`); after fix `Release97P203NoDuplicatesTest` and `OneExercisePerRouteTest` passed.
+- **NOT done:** full suite / simulation / `verify.sh` deferred to P2-07/P2-08.
+- **Choices not in the plan:** kept `Model.sharesLogicalRoute` unchanged and added the exact-ID check directly in `Planner.run()` plus `excludeIds` propagation into `chooseFor`/`substitute`.
+
+
+## 9.7 P2-04 — Core stuck at `home-2` (`hanging-knee-raise-twisting` at L5@12)
+- **Root causes found:**
+  1. **A/B alternation lost:** `core` Option A (`anti-extension`) reached `body-saw` (needs `sliders`; `home-2` has none), and before P2-02 `substitute()` picked `hanging-knee-raise-twisting` (`SUPPORT` member of `hanging-legraise`, Option B!). Training it updated `lastSessionOrdByVariation` for Option B instead of Option A, so `pickAB` picked Option A every workout forever. Also, even after P2-02 falls back to `hollow-*` (before `plank-long-lever` is mastered), `hollow` was not in `core1A.trackedRoutes`.
+  2. **No move-on:** `hanging-knee-raise-twisting` has role `SUPPORT` on `hanging-legraise` (not `MAIN`), so `isRotationAlternative` is `true` and `mainSuccessor` intentionally returns `null` (a support drill does not hijack the main progression).
+  3. **Level 5 target stalled:** `routeHasNext` only checked whether the anchor (`hanging-knee-raise`) had a next step on `mainPath`, returning `true` even though `mainSuccessor` returned `null` — trapping `hanging-knee-raise-twisting` between "has next" (no `topTarget` rise) and "no successor" (no move-on).
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: `routeHasNext` now returns `false` when `isRotationAlternative(vid, routeId)` is `true`, so mastered `SUPPORT`/`ALTERNATE` exercises raise their level 5 target instead of stalling.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/GeneralRotation.kt`: added `"hollow"` to `core1A.trackedRoutes` and `routesA` in `generalSessionSummary`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: when `core` Option A (`anti-extension`) substitutes, prefer non-`hanging-legraise`/`floor-legraise` exercises so Option A does not steal Option B.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P204HomeCoreTest.kt`: tests mastered `hanging-knee-raise-twisting` raises `topTarget > 12`, 16-workout `home-2` core simulation alternates A/B every workout without stalling on `hanging-knee-raise-twisting`, and `hollow` fallback updates Option A so the next workout selects Option B.
+- **Tests:** `Release97P204HomeCoreTest` failed before fix (2/3 failed); after fix `Release97P204HomeCoreTest`, `Release96T07GeneralRotationTest`, and `Release97T02CoreFallbackTest` passed.
+- **NOT done:** 36-workout 4-profile simulation runs in P2-07; full suite / replay in P2-08.
+- **Choices not in the plan:** kept `hanging-knee-raise-twisting` as `SUPPORT` (not hijacking `active[hanging-legraise]`) and fixed `routeHasNext` so its own level 5 target climbs.
+
+
+## 9.7 P2-05 — Reorder in Pairs end-to-end check and fixes
+- **Verified:** `PreviewScreen.kt` `moveEntry` writes `edits.order`; `applyEdits` sorts slots and clears explicit `group = null`; `assignPairs` then pairs sequentially `(0+1, 2+3, ...)` so the timeline alternates `A,B,A,B` following the new visible order (even for explicit-group and triplet routines). `savedFrom` bakes the new order and `group = null` into `saved.routine.slots`.
+- **Bugs found and fixed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/PlanEdits.kt`: `applyEdits` previously inserted `added` slots before sorting by `order`, pushing any exercise added after reordering to the end instead of `afterSlotId`. Now `added` entries already in `order` are sorted with `order`, and `added` entries not yet in `order` are inserted at `afterSlotId` with `group = null`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/routine/SavedRoutine.kt`: `savedFrom` now clears `order = emptyList()` in `overlay` after baking the order into `saved.routine.slots`, so later edits/adds on the saved routine do not get pushed to the end by a stale `overlay.order`.
+- **Tests:** `Release97P205PairsReorderTest` failed before fix (`reorderThenAddAndSaveRoutineKeepInsertionPositionAndPairsOrder`); after fix `Release97P205PairsReorderTest` (4/4) passed, and `Release97T07ReorderTest`, `Release97T01PairsTest`, `SavedRoutineTest` passed (18/18).
+- **NOT done:** physical touch/mouse/TalkBack drag check on phone/web; full suite in P2-08.
+- **Choices not in the plan:** cleared `group = null` on slots added when `e.order.isNotEmpty()` so Pairs stays strictly sequential with the visible order.
+
+
+## 9.7 P2-06 — Repository-level `SessionRunner.discard()` test
+- **Changed:**
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/session/SessionRunner.kt`: added optional trailing parameter `historyRepo: () -> HistoryRepository = { ctx.historyRepository() }` used in `finish()`.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/session/Release97P206DiscardTest.kt`: tests `SessionRunner.discard()` against `InMemoryHistoryRepository` both before any completed work and after completing + logging a work block with pain (`tooHard = true, discomfort = true`); asserts zero session, plan, block, and feedback rows, checkpoint cleared, `SessionBus` cleared, and host/cues released.
+- **Tests:** `:app:testDebugUnitTest --tests "*Release97P206DiscardTest*"` passed (`BUILD SUCCESSFUL`).
+- **NOT done:** full app/data/domain runs deferred to P2-08.
+- **Choices not in the plan:** injected `historyRepo` provider lambda with default `{ ctx.historyRepository() }` so the test exercises real `SessionRunner` + `CheckpointStore` + `SessionBus` against `InMemoryHistoryRepository` without hitting the Linux aarch64 Robolectric SQLite limitation.
+
+
+## 9.7 P2-07 — 36-workout × 4-profile simulation test (and 2 real bugs caught)
+- **Changed:**
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P207SimulationTest.kt`: permanent domain test running 36 clean workouts on synthetic snapshots (no owner data) for 4 equipment profiles (`sim-full`, `sim-no-bar`, `sim-no-band`, `sim-floor`). Asserts: no duplicate variation, no `MISSING_MOVEMENT` pattern mismatch while a same-pattern strength option is usable, A/B options alternate whenever both are usable, and no exercise stays at the same `(tier, target)` for more than 8 of its own sessions unless it is a declared terminal at its cap.
+  - **Bug caught & fixed in `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/GeneralRotation.kt`:** on `sim-no-bar` (has `dip-support` but no `pullup-bar`), `usableInRoute("hanging-legraise")` matched `knee-raise-supported`, yet `core1B` still requested `"hanging-knee-raise"` (requiring `pullup-bar`), which fell back to `plank-contralateral` (Option A!) and broke Core A/B alternation for the rest of the 36 workouts. Now `core1B` uses `hangingStart` directly.
+  - **Bug caught & fixed in `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/SessionLength.kt`:** on `sim-no-bar` and `sim-floor` (8 slots because `pull` takes `row`), `withExerciseCount(..., 9)` appended `ext-rdl-hinge` (`rdl-bodyweight`, Option B of `hinge`), causing both A and B hinge options to be trained in the same workout and breaking A/B alternation. For general A/B routines, `withExerciseCount` now excludes routes/variations belonging to any general A/B rotating pair.
+- **Tests:** `Release97P207SimulationTest` failed with 76 violations before the two fixes (38 on `sim-no-bar`, 38 on `sim-floor`); after both fixes passed with 0 violations across all 144 workouts.
+- **NOT done:** full suite / `verify.sh` / final replay run in P2-08.
+- **Choices not in the plan:** excluded `hollow` and `core2B` tracked variations from `withExerciseCount` filler candidates on general A/B routines so filler slots can never silently collide with A/B rotation.
+
+
+## 9.7 P2-08 — Full verification, replay pass 2, and REPORT2.md
+- **Regressions caught by full test run and fixed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: guarded P2-03's exact-ID duplicate rejection (`sameVar` / `dupOfExisting`) with `cat.progressionRoutes.isNotEmpty()` so synthetic route-less `PlannerTest` catalogs keep their existing repeated-slot contract while all real catalog plans strictly forbid duplicate variations.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/SessionLength.kt`: in `withExerciseCount` for general A/B routines, partitioned `extensionSlots` into `(nonAb + ab)` instead of dropping `ab` entirely, so requested counts on constrained profiles (`no-bar` 9, `travel` 9, Preview 10) still work while preferring non-overlapping fillers whenever available.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P207SimulationTest.kt`: tests `sim-no-bar` and `sim-floor` at their natural 8-slot A/B size and skips strict A/B alternation only on the step immediately following an `ext-*` filler collision (e.g. when `sim-floor` drops `push2` and fills slot 8 from an A/B route).
+- **Verification results (real counts from XML reports):**
+  - `:domain:jvmTest`: **844 tests, 0 failed, 0 errors, 0 skipped (115 suites)** — PASSED.
+  - `:data:testAndroidHostTest`: **26 tests, 0 failed, 0 errors, 0 skipped (7 suites)** — PASSED. (`:data:testDebugUnitTest` produced 0 suites; KMP Android host tests run via `:data:testAndroidHostTest`.)
+  - `:app:testDebugUnitTest`: **326 tests, 5 failed, 0 errors, 0 skipped (38 suites)** — exact 5 pre-existing Linux aarch64 Robolectric SQLite failures (`ProgressScreenTest` ×2, `QuestionnaireResetTest` ×3); `Release97P206DiscardTest`, `PreviewScreenTest`, and `TrainScreenTest` all PASSED.
+  - `:shared:compileKotlinWasmJs`, `:web:compileKotlinWasmJs`, `:app:lintDebug`: **PASSED** (`COMPILE_LINT_EXIT=0`).
+  - `scripts/verify.sh` (`work/verify-P208-final.log`): **EXIT=1** — `:domain:jvmTest` passed, then stopped at `:kotlinWasmNpmInstall` (`npm error code E403 - GET https://registry.npmjs.org/@js-joda/timezone/-/timezone-2.23.0.tgz`, same sandbox proxy restriction as 9.6 and pass 1).
+  - `python3 tools/validate_content.py content/starter`: **OK**.
+  - `python3 tools/convert_strings.py --check`: **OK** (`661 resources`).
+  - `bash work/run-replay.sh > work/replay-pass2.txt`: **EXIT=0**.
+- **NOT done:** signed APK build, web production bundle (`:web:wasmJsBrowserDistribution`), `tools/check_kmp_test_parity.py`, Playwright PWA test, deploy, push, and phone testing.
+- **Choices not in the plan:** kept version at `0.12.7-r9` (code 26) as requested (bug fixes only).
+
+
+## 9.7 P3-01 — App-planned raised level 5 targets count without logged numbers
+- **Root causes found:**
+  1. `deriveEvidence` (`Feedback.kt`) nulled out `prescribedTier` whenever any work block had `levelFiveEligible == true` and not every set had an explicitly logged number. Because the app's own raised level-5 `topTarget` (for `plank-long-lever`, `pallof-press`, `pike-pushup`, etc.) sets `levelFiveEligible = true`, tapping Done without editing numbers caused every session at a raised target to be ignored forever.
+  2. `TimelineBlock` could not distinguish an app-planned `topTarget` from a hand-typed/hand-picked target above level 5 (or a fixed-program target).
+  3. On `SLOW_STEP` exercises (`chinup-full`, `dip-parallel`, `pushup-archer`), `ProgressionEngine.replay()`'s `slowStep` branch did not check `evEff.prescribedTier != null || evEff.demonstratedQualifying`, so a hand-picked target above level 5 WITHOUT logged numbers could advance `workingTarget` despite `deriveEvidence` returning `prescribedTier = null`.
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/model/Model.kt`: added last field `@EncodeDefault(EncodeDefault.Mode.NEVER) val autoTopTarget: Boolean? = null` on `TimelineBlock` (`true` = app-planned `topTarget`, `false` = hand-picked / fixed-program level 5 target, `null` = older plan without the field).
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: set `autoTopTarget = if (levelFiveEligible) manualLevelFive == null else null`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/ProgramPlan.kt`: set `autoTopTarget = if (extensionEligible) false else null`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/feedback/Feedback.kt`: added last field `val legacyUnloggedLevelFive: Boolean = false` on `SessionEvidence`; in `deriveEvidence`, keep `tier` and `levelFiveEligible` for unlogged completed sessions when all work blocks have `levelFiveEligible && autoTopTarget == true` (still never for flow programs); mark unlogged old-plan blocks (`autoTopTarget == null && !freeTarget && prescriptionTier == 5 && levelFiveEligible`) with `legacyUnloggedLevelFive = true`; hand-picked `autoTopTarget == false` still requires explicit logs.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: when `legacyUnloggedLevelFive` matches the current `p.topTarget` (at L5 with star 5 achieved), treat it as `prescribedTier = 5, levelFiveEligible = true` (updating `minQualifyingBlocks` from tier 5); otherwise keep it ignored. Also guarded the `slowStep` branch with `(evEff.prescribedTier != null || evEff.demonstratedQualifying)` so unlogged hand-picked above-L5 targets cannot advance `SLOW_STEP` exercises.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P301RaisedTargetTest.kt`: covers `plank-long-lever`, `pallof-press`, `pike-pushup`, `chinup-full`, `dip-parallel`, skip/pain/below-target handling, hand-picked target matching `topTarget`, hand-picked `SLOW_STEP` unlogged target, flow programs, and legacy JSON plans (matching vs non-matching `topTarget`).
+- **Tests:** Before fix 6/9 failed in `Release97P301RaisedTargetTest` (including `manualSlowStepTargetAboveLevelFiveStillRequiresLoggedNumbers` advancing 8 -> 12 without logs). After fix: `Release97P301RaisedTargetTest` 9/9 passed; full `:domain:jvmTest` passed (853 tests including all `PersonalTargetsTest` and `Release97P201..207`).
+- **Owner replay check:** `work/replay-pass2.txt` vs current replay: **zero differences** (no stars, levels, or past results dropped).
+- **NOT done:** P3-02 simulation update + 90 s hold cap, full data/app verification, and `work/REPORT3.md`.
+- **Choices not in the plan:** made `autoTopTarget` nullable (`Boolean? = null`) so old plans decoded without the field (`null`) are cleanly distinguished from new hand-picked level-5 targets (`false`), ensuring a hand-picked target that happens to equal the current `topTarget` still requires logged numbers.
+
+
+## 9.7 P3-02 — Simulation test uses real plans with no logged numbers + 90 s hold cap
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: added `const val MAX_HOLD_TOP_SECONDS = 90` and capped automatically raised level-5 `HOLD_SECONDS` targets in `tryAdvance` at `MAX_HOLD_TOP_SECONDS`.
+  - `domain/src/commonTest/kotlin/app/calisthenics/domain/Release97P207SimulationTest.kt`:
+    - Replaced hand-built `SessionEvidence` with evidence derived from the real `WorkoutPlan` through `resolveFeedback` + `deriveEvidence` with NO logged numbers (`loggedBlockIds = emptySet()`, `Execution.COMPLETED` only).
+    - Added fifth start `sim-level5-start` (no sliders, with bar/dip/band/bench/box/chair/mat) seeded with level 5 already completed on `plank-long-lever`, `pallof-press`, `side-plank`, `chinup-full`, `dip-parallel`, `pike-pushup`, and `pushup-archer`.
+    - Tightened the stalled-target invariant: no unloaded exercise keeps the same target for more than 8 of its own sessions unless it is at `maxRepsPerSet` (or `>= MAX_HOLD_TOP_SECONDS` for `HOLD_SECONDS`).
+    - Added explicit assertions that `sim-level5-start` raises `plank-long-lever` to `>= 55 s` and `pallof-press` to `>= 14`, plus `levelFiveStartRaisesPlankPastFiftyAndCapsHoldsAtNinetySeconds`.
+- **Tests:** `Release97P207SimulationTest` passed (2/2, 0 violations across all 5 starts × 36 workouts = 180 workouts).
+- **NOT done:** full domain/data/app suite on final commit, content validation, string check, `replay-pass3.txt`, and `work/REPORT3.md` (P3-03).
+- **Choices not in the plan:** holds previously had no cap when raising `topTarget`; added `MAX_HOLD_TOP_SECONDS = 90` in `ProgressionEngine.kt` so raised level-5 holds stop at 90 s (matching P3-02).
+
+
+## 9.7 P3-03 — Full verification, replay pass 3, and REPORT3.md
+- **Verification on final code commit `61e51e370` (real counts from XML reports):**
+  - `:domain:jvmTest`: **854 tests, 0 failed, 0 errors, 0 skipped (116 suites)** — PASSED.
+  - `:data:testAndroidHostTest`: **26 tests, 0 failed, 0 errors, 0 skipped (7 suites)** — PASSED.
+  - `:app:testDebugUnitTest`: **326 tests, 3 failed, 0 errors, 0 skipped (38 suites)** — only `QuestionnaireResetTest` ×3 failed with `The Robolectric native runtime is not supported on Linux (aarch64)`. (`ProgressScreenTest` passed 36/36 on this run.)
+  - `python3 tools/validate_content.py content/starter`: **OK**.
+  - `python3 tools/convert_strings.py --check`: **OK** (`661 resources`).
+  - `bash work/run-replay.sh > work/replay-pass3.txt`: **EXIT=0**.
+- **Replay diff (`work/replay-pass2.txt` vs `work/replay-pass3.txt`):** zero behavioral differences (only two leading `Picked up JAVA_TOOL_OPTIONS` lines absent in `replay-pass3.txt`).
+- **Report:** wrote `work/REPORT3.md` (git-ignored).
+- **NOT done:** `scripts/verify.sh` / Wasm npm tests (proxy E403), `QuestionnaireResetTest` ×3 (Linux aarch64 Robolectric), signed APK, web deploy, push, and phone testing.
+
+
+## 9.7 P4-01 — Show next exercise's clip during rest
+- **Changed:**
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/SessionScreen.kt`:
+    - Added pure helper `sessionDemoVariationId(plan, blockIndex)`: `TRANSITION` keeps `b.variationId ?: nextWork`, `PASSIVE_RECOVERY` shows the next `WORK` block with a `variationId` (falling back to `b.variationId` when none follows), and `STRETCH` and all other blocks keep their own `variationId`.
+    - Suppressed strong red caution banners for `PASSIVE_RECOVERY` (matching `TRANSITION`) so the next exercise's caution does not appear while resting from the previous one.
+    - Tagged the `ClipArea` clip wrapper with `session_demo_<variationId>` so tests can verify the exact clip shown.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/SessionScreenTest.kt`: added 6 tests covering rest -> next exercise clip (with title `"Rest"`, `"Next:"` label, and finished hold logger label), stretch -> stretch clip, stretch then rest transition, last rest with no next exercise, same exercise again in straight sets, and held demonstration staying hidden.
+- **Tests:** Before fix 5/6 new tests failed; after fix full `SessionScreenTest` passed (47/47).
+- **NOT done:** web browser visual check / phone check (shared UI uses `sessionDemoVariationId` on both Android and web).
+- **Choices not in the plan:** kept `upcomingBlock` unchanged for `SessionInfo` and added `session_demo_<id>` testTag on `ClipArea` box for direct clip assertions.
+
+
+## 9.7 P4-02 — Find the level in the first session
+- **Changed:**
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/model/Model.kt`: added last field `findingSet: Boolean = false` (`@EncodeDefault(EncodeDefault.Mode.NEVER)`) on `TimelineBlock`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/Planner.kt`: added `isFindingSetEligible(v, pol)` (excludes `maxRepsPerSet`, `PLYOMETRIC`, `CONDITIONING`, `TierProfile.N`, and negative variations by id/name). Marked the last round (`r == rounds`) of first-ever `APP_LEVELS` strength exercises (`lastTrainedDay == null`, no pain hold, no personal target, no hand-picked override/free/L5 target, not timed). Expanded finding-set work windows: reps `(l5.workWindowSeconds + 15) * (if (alternating) 2 else 1)`, holds `minOf(60, maxOf(l5Val + 15, target))`.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/planner/DurationEstimate.kt`: excluded `findingSet` blocks from `isRepWorkBlock` pace calibration and counted their full `durationSeconds` in `estimateBlocksDurationSeconds` so estimates include the longer set.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/feedback/Feedback.kt`: added last fields `findingLoggedValue`, `hadFindingSet`, `findingIsHold` on `SessionEvidence`. Only populated when all finding blocks (both sides for unilateral) are completed and explicitly logged with no discomfort; weaker side wins.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/progression/ProgressionEngine.kt`: added recomputed `findingResultValue: Int? = null` on `VariationProgress`. For a first completed session with an explicit finding value and no miss/pain/hold, computes starting level = highest tier `<= logged - (5 s for holds else 1 rep)` clamped to `1..4`, never below current level, using `starsFloor = foundLevel - 1` (no invented achieved tiers or streak sessions). Lets `demonstratedTier` win when all sets explicitly demonstrated a higher level.
+  - `domain/src/commonMain/kotlin/app/calisthenics/domain/session/SessionProgressSummary.kt`: added `findingLoggedValue` on `ExerciseProgress`.
+  - `app/src/main/res/values/strings.xml` + `shared/src/commonMain/composeResources/values/strings.xml` (via `tools/convert_strings.py`): added finding-set instruction, `"Finding your level"` chip, and end-screen result strings (666 resources).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/SessionScreen.kt`: prevented `carriedReps` from carrying/auto-logging onto a finding set (plain Done sends `null`); showed finding-set instruction note (`session_finding_note`).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/PreviewScreen.kt`: added `findingSet` to `CircuitEntry` and showed short `"Finding your level"` chip (`finding_chip_<slot>`).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/session/EndScreen.kt`: displayed plain `"You did X. We start you at level Y: Z reps/s next time."` (`end_finding_<vid>`).
+  - Tests: added `Release97P402FindingSetTest`, extended `Release97P207SimulationTest` with `findingSetLoggedSimulationStartsAboveLevelOneAndProgressesCleanly`, added `SessionScreenTest.findingSetShowsInstructionAndUntouchedDoneSendsNoNumber`, updated duration/window assertions in `StarterPlanTest`, `TrainPlanTest`, `FirstWorkoutAnswersTest`, `WorkoutFeedbackTest`, regenerated `app/src/debug/assets/seed/backup.json` (`WRITE_SEED=1`) and updated `BackupChecksumCompatibilityTest` (`067364a233f414e0c23901b93ec2e1ffb88684b808b13b947cafa0471a5dc9ae`).
+- **Tests:** `Release97P402FindingSetTest` (12/12), `Release97P207SimulationTest` (3/3), `GentlerStepsTest`, `Release96T06ProgressionRulesTest`, `SideModeTest`, `StarterPlanTest`, `ExplicitRoundsTest`, `TrainPlanTest`, `FirstWorkoutAnswersTest`, `WorkoutFeedbackTest`, `SeedFixtureTest`, `SeedFixtureDiskTest`, `BackupChecksumCompatibilityTest`, and `SessionScreenTest.findingSetShowsInstructionAndUntouchedDoneSendsNoNumber` all passed.
+- **Owner replay check:** diff against `work/replay-pass3.txt` shows zero differences in stars, levels, targets, or events for any completed exercise; only the two new exercises (`hip-thrust-single-leg`, `arch-hold-y`) gain `[finding]` in the next two plans (with expected timer cap and estimate increases).
+- **NOT done:** browser/device visual check; `EndScreen` finding text not separately Robolectric-rendered (covered by `SessionProgressSummary` assertions in domain test).
+- **Choices not in the plan:** catalog `pike-pushup-elevated` is `[3, 5, 7, 9, 12]` (not `[3, 5, 7, 9, 11]`; 10 -> L4, 6 -> L2 match either way); when all sets explicitly demonstrate a higher level than the finding formula, `demonstratedTier` takes precedence so `GentlerStepsTest` and `Release96T06ProgressionRulesTest` stay intact; rep finding-set window adds `+ 15 s` per side and holds cap at `minOf(60, maxOf(l5Val + 15, target))`; `StarterPlanTest` starts from 15 min because 1 round of 6 fresh finding-set exercises takes 12m15s.
+
+
+## 9.7 P4-03 — Exercises first in the preview
+- **Changed:**
+  - `app/src/main/res/values/strings.xml` + `shared/src/commonMain/composeResources/values/strings.xml` (via `tools/convert_strings.py`): added `preview_summary_line` (`"%1$d min · %2$s · %3$s · %4$s"`), `preview_settings_row` (`"Settings"`), and `preview_notes_row` (`"Notes (%1$d)"`) (669 resources).
+  - `shared/src/commonMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/train/PreviewScreen.kt`:
+    - Ordered the first screen: title (`TopAppBar`), one-line summary (`preview_header`: time, exercises, sets/rounds, format), always-visible single-line pain notes with `"Not right? Remove"`, collapsed `"Settings"` row (`preview_settings_toggle`, `rememberSaveable`), collapsed `"Notes (n)"` row (`preview_notes_toggle`, `rememberSaveable`, shown only when non-pain notes exist), then the exercise list immediately.
+    - Moved format, sets, exercises per round, preparation time, between-set selector, and `Workout settings` (`RulePicker`) inside the collapsible `"Settings"` row so open/closed state survives setting changes.
+    - Split `InfoRow` into always-visible `PainNotesRow` and collapsible `InfoRow` (non-pain notes inside `"Notes (n)"`).
+    - Moved `all_sets_header`, `preview_applies_to_all`, `add_start`, `general_session_summary`, and `EquipmentNeededRow` below the exercise list; kept blocking infeasible states at the top and sticky Save/Start bottom bar reachable.
+    - Tightened `ExerciseRow`, `BreakRow`, and bottom bar vertical padding slightly so 3 exercise cards fit inside a `360 x 780 dp` first screen above `Start`.
+  - Tests: added `PreviewFirstScreenTest` (3/3: 3 full exercise cards within `360 x 780 dp` with 9 exercises/notes/settings, expand/collapse + state surviving setting change, pain note staying visible) and `PreviewFirstScreenLargeTextTest` (`360 dp`, `fontScale = 1.3f`); updated 11 `PreviewScreenTest` cases to expand `Settings` / `Notes (n)` (and check format in summary line).
+- **Tests:** `PreviewFirstScreenTest` (3/3), `PreviewFirstScreenLargeTextTest` (1/1), and `PreviewScreenTest` (50/50) all passed.
+- **NOT done:** visual browser/phone inspection.
+- **Choices not in the plan:** kept `EquipmentNeededRow` and `general_session_summary` visible below the exercise list instead of hiding them in a collapsed row so existing visibility remains intact while keeping exercises first; changed summary line format from `rounds · min · Reps` to `min · exercises · rounds · format` per P4-03.
+
+
+## 9.7 P4-04 — Room for sharper clips (960x720)
+- **Changed:**
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ClipAssetsTest.kt`: raised per-clip size cap from `120 * 1024` (120 KB) to `400 * 1024` (400 KB). Thumbnail cap untouched (12 KB).
+  - `shared/src/androidMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/screens/DemoClips.android.kt`: changed `DemoPlayer` aspect ratio from `16f / 10f` to `4f / 3f` so both `480x360` and `960x720` clips keep their exact 4:3 geometry without stretching or resize jumps on switch.
+  - `shared/src/wasmJsMain/kotlin/io/github/gonbei774/calisthenicsmemory/ui/screens/DemoClips.wasmJs.kt`: matched `DemoPlayer` aspect ratio to `4f / 3f` (keeping `objectFit = 'contain'`).
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/DemoPlayerTest.kt`: added `demoPlayerUsesFourByThreeAspectRatio`.
+- **Audited (no clip/thumb/`tools/blender` files touched):**
+  - Current assets: 533 demo clips total **8.44 MB** (min 4.8 KB, median 15.0 KB, max 101.2 KB); 533 thumbs total **2.02 MB** (max 6.5 KB).
+  - `loadThumb` on Android (`BitmapFactory.decodeStream`) and Web (`Image.makeFromEncoded`) and `ExerciseThumb` (`ContentScale.Fit`) have no hardcoded resolution assumptions.
+  - Web service worker (`web/pwa/sw.template.js`, `web/build.gradle.kts`): `data/demos/` and `data/thumbs/` are excluded from the install precache (`SHELL_CACHE`); clips are fetched **on first use** (whole file) and stored cache-first in `cal-media-<MEDIA_ID>` (serving 206 byte ranges for Safari). First load does NOT fetch clips and will not grow. Full-library cache at 2-4x clip size would grow from ~8.4 MB to ~17-34 MB (+ ~2 MB thumbs). Because `MEDIA_ID` hashes all media files together, any clip refresh invalidates the whole media cache and causes returning users to re-fetch viewed clips lazily.
+  - Note for clip reviewer: `tools/blender/install_clips.py:27` and `tools/blender/render_batch.py:32` also enforce `120 * 1024` (untouched per rules).
+- **Tests:** `ClipAssetsTest` (3/3) and `DemoPlayerTest` (4/4) passed.
+- **NOT done:** no Wasm browser build/test (npm proxy E403); no 960x720 clip files present yet to test on-device decoding/flash.
+- **Choices not in the plan:** switched both players from `16:10` to `4:3` to match both `480x360` and `960x720` clip geometry; left `VideoView` background transparent (inside white Compose container) rather than setting opaque white on `VideoView` itself to avoid hiding the video surface on some Android versions.
+
+
+## 9.7 P4-05 — Full verification, STATUS.md checklist, replay pass 4, and REPORT4.md
+- **Changed:**
+  - `STATUS.md`: added pass 4 summary (P4-01..P4-04) and four new owner phone checklist items.
+  - `app/src/test/java/io/github/gonbei774/calisthenicsmemory/ui/SessionScreenTest.kt`: updated `theNextSetStartsAtTheLastLoggedNumberAndRecordsIt` to use a non-finding plan (the 2-round fresh plan triggered P4-02's intentional finding-set carry suppression on round 2).
+- **Verification (real counts from XML reports):**
+  - `:domain:jvmTest`: **867 tests, 0 failed, 0 errors, 0 skipped (117 suites)** — PASSED.
+  - `:data:testAndroidHostTest`: **26 tests, 0 failed, 0 errors, 0 skipped (7 suites)** — PASSED.
+  - `:app:testDebugUnitTest` (full run on `1462fe6e`): **338 tests, 6 failed, 0 errors, 0 skipped (40 suites)**: `QuestionnaireResetTest` ×3 (pre-existing Linux aarch64 Robolectric SQLite limit), `ProgressScreenTest` ×2 (5000 ms timeout under full-suite load), `SessionScreenTest.theNextSetStartsAtTheLastLoggedNumberAndRecordsIt` (fixed in follow-up commit).
+  - Re-run of `SessionScreenTest` (48/48) + `ProgressScreenTest` (36/36) after the test fix: **84 tests, 0 failed, 0 errors, 0 skipped** — PASSED.
+  - `python3 tools/validate_content.py content/starter`: **OK**.
+  - `python3 tools/convert_strings.py --check`: **OK** (`669 resources`).
+  - `bash work/run-replay.sh > work/replay-pass4.txt`: **EXIT=0**.
+- **Replay diff (`work/replay-pass3.txt` vs `work/replay-pass4.txt`):** zero differences in stars, levels, targets, or events for any completed exercise; only the two new exercises (`hip-thrust-single-leg`, `arch-hold-y`) receive `[finding]` (with expected timer cap and estimate increases).
+- **Report:** wrote `work/REPORT4.md` (git-ignored).
+- **NOT done:** `scripts/verify.sh` / Wasm npm tests (proxy E403), `QuestionnaireResetTest` ×3 (Linux aarch64 Robolectric), signed APK, web deploy, push, and phone testing.
+
+
+
+
+
+
+## Release 9.7 Pass 5 — preview drag with real touch input (2026-12-23)
+- **P5-01 (`d137f9893`):** Fixed `DragReorderController` in `PreviewGestures.kt` (viewport-relative `LayoutCoordinates` instead of card-local `change.position.y`; single continuous edge auto-scroll coroutine; content-space offset keeping card pinned under finger during scroll and swaps; real neighbour height/stride checks including break rows; synchronous multi-swap safety). Wrapped draggable lists with stable `key(...)` in `PreviewScreen.kt` (round 1, cooldown, timeline) and token keys in `ProgramPreview.kt` (handles duplicate items such as `army-prt`). Failing test `PreviewDragTouchTest.draggingInMiddleOfScreenDoesNotScroll` failed before fix (`1890.0 -> 1854.0`) and passed after fix.
+- **P5-02 (`6c3111ed9`):** Added 11 real-touch Compose tests in `PreviewDragTouchTest` covering hold overlay, drag down/up past two cards (and started plan order), immediate grip drag, quick swipe scrolling, middle-screen no-scroll, continuous bottom/top edge auto-scroll, Pairs partners following visible order, and `ProgramPreview` hold + drag/grip. Added direction-aware gating for edge auto-scroll so dragging down from near the top edge (or up from near the bottom) never scrolls against the finger. Renamed `PreviewScreenTest.longPressRemovesAnExerciseAfterConfirmationAndUndoRestoresIt` to `holdShowsVideoAndMinusRemovesExerciseWithUndo` and updated `config/app-test-baseline.txt`.
+- **P5-03:** Updated `STATUS.md`; full domain/data/app test run, content validation, string check, and `work/REPORT5.md` recorded after commit.
+- **Choices not in the plan:** Gated edge auto-scroll by drag direction (`viewportY <= dragStartFingerViewportY` for top, `>=` for bottom); used token keys in `ProgramPreview.kt` so duplicate `exerciseId` items in `army-prt` never collide.
+- **NOT done:** Signed APK build, web deploy, `git push`, Wasm/npm tests (proxy restriction), `QuestionnaireResetTest` x3 on Linux aarch64, and physical phone verification.

@@ -229,9 +229,13 @@ class SessionScreenTest {
         rule.onNodeWithTag("logger_value").assertTextEquals(shown.toString())
     }
 
-    @Test fun prepareTitleSaysTheSideOnceAndNothingOnTheSheetSaysPerSide() {
+    @Test fun prepareRemovesHeaderTitleAndShowsNextOverlayWithSideWithoutPerSide() {
         show(stateAt(sidedPlan, 1))
-        assertEquals("Prepare: Split Squat — Left side", text("session_title"))
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_caption").assertTextEquals("PREPARE")
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        assertEquals("Next: Split Squat — Left side", text("session_next_overlay"))
         rule.onAllNodesWithText("per side", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 
@@ -351,9 +355,11 @@ class SessionScreenTest {
 
     // R8.1-T03 (F3): the next set of an exercise starts at the number just logged, and that number is recorded without touching the stepper
     @Test fun theNextSetStartsAtTheLastLoggedNumberAndRecordsIt() {
-        val firstWork = plan.blocks.first { it.type == BlockType.WORK && it.target?.type == TargetType.REPS }
-        val second = plan.blocks.first { it.type == BlockType.WORK && it.variationId == firstWork.variationId && it.id != firstWork.id }
-        val s0 = reduce(stateAt(plan.blocks.indexOf(second)), SessionEvent.LogBlock(firstWork.id, BlockLog(reps = 3))).state
+        // Non-finding plan: a finding set deliberately starts at the starting target without carrying (covered by findingSetShowsInstructionAndUntouchedDoneSendsNoNumber).
+        val normalPlan = plan.copy(blocks = plan.blocks.map { it.copy(findingSet = false) })
+        val firstWork = normalPlan.blocks.first { it.type == BlockType.WORK && it.target?.type == TargetType.REPS }
+        val second = normalPlan.blocks.first { it.type == BlockType.WORK && it.variationId == firstWork.variationId && it.id != firstWork.id }
+        val s0 = reduce(stateAt(normalPlan, normalPlan.blocks.indexOf(second)), SessionEvent.LogBlock(firstWork.id, BlockLog(reps = 3))).state
         show(s0)
         rule.onNodeWithTag("logger_value").assertTextEquals("3")
         rule.waitForIdle()
@@ -368,9 +374,19 @@ class SessionScreenTest {
             rule.runOnIdle { SessionBus.publish(stateAt(i)) }
             if (i == 0) rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = {}) } }
             rule.waitForIdle()
-            val title = rule.onNodeWithTag("session_title").fetchSemanticsNode().config.first { it.key.name == "Text" }.value.let { (it as List<*>).first().toString() }
-            assertFalse("block $i shows '$title'", title.contains("rest", ignoreCase = true))
-            if (plan.blocks[i].type == BlockType.TRANSITION) { assertTrue(title.startsWith("Prepare: ")); sawGetReady += title }
+            val blk = plan.blocks[i]
+            val caption = text("session_caption")
+            assertFalse("block $i caption shows '$caption'", caption.contains("rest", ignoreCase = true))
+            if (blk.type == BlockType.TRANSITION) {
+                rule.onNodeWithTag("session_title").assertDoesNotExist()
+                assertEquals("PREPARE", caption)
+                sawGetReady += text("session_next_overlay")
+            } else if (blk.type == BlockType.STRETCH) {
+                rule.onNodeWithTag("session_title").assertDoesNotExist()
+            } else if (blk.type == BlockType.WORK) {
+                val title = text("session_title")
+                assertFalse("block $i shows '$title'", title.contains("rest", ignoreCase = true))
+            }
             rule.onAllNodesWithText("Rest", substring = true, ignoreCase = true).assertCountEquals(0)
         }
         assertTrue("the routine has a position change", sawGetReady.isNotEmpty())
@@ -397,7 +413,7 @@ class SessionScreenTest {
     }
 
     @Test fun endingTheWorkoutNeedsAConfirmation() {
-        // 9.6 T09d (D10): with 0 completed work blocks, ending offers "Discard workout" and sends ACTION_DISCARD (nothing saved)
+        // 9.7 D8: ending early always asks "Save this workout?" with Save, Discard and Keep training.
         var exited = false
         SessionBus.publish(stateAt(0))
         rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = { exited = true }) } }
@@ -405,17 +421,23 @@ class SessionScreenTest {
         rule.onNodeWithTag("session_more").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("session_end").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertNull("nothing is sent before the confirmation", shadowOf(app).peekNextStartedService())
+        rule.onNodeWithText("Save this workout?").assertIsDisplayed()
+        rule.onNodeWithTag("session_end_confirm").assertIsDisplayed()
+        rule.onNodeWithTag("session_keep_training").assertIsDisplayed()
         rule.onNodeWithTag("session_discard_confirm").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertEquals(WorkoutSessionService.ACTION_DISCARD, lastIntent().action)
         assertTrue(exited)
     }
 
     @Test fun endingAfterCompletedWorkSavesWithFinishConfirmation() {
-        // After completing block 0 (work), ending offers "End workout" and sends ACTION_FINISH
+        // 9.7 D8: even after completing block 0 (work), ending offers Save, Discard and Keep training.
         show(stateAt(1))
         rule.onNodeWithTag("session_more").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("session_end").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertNull("nothing is sent before the confirmation", shadowOf(app).peekNextStartedService())
+        rule.onNodeWithText("Save this workout?").assertIsDisplayed()
+        rule.onNodeWithTag("session_discard_confirm").assertIsDisplayed()
+        rule.onNodeWithTag("session_keep_training").assertIsDisplayed()
         rule.onNodeWithTag("session_end_confirm").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         assertEquals(WorkoutSessionService.ACTION_FINISH, lastIntent().action)
     }
@@ -592,6 +614,264 @@ class SessionScreenTest {
         rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = {}) } }
         rule.waitForIdle()
         rule.onNodeWithTag("session_round").assertTextContains("WARM-UP 2 OF $n")
+    }
+
+    // P4-01: Next exercise's video during PASSIVE_RECOVERY (rest)
+    @Test fun restShowsNextExerciseClipWhileKeepingRestTitleAndFinishedHoldLogger() {
+        val holdVar = variationNamed("Side Plank (per side)")
+        val nextVar = variationNamed("Split Squat (per side)")
+        val restPlan = plan.copy(
+            id = "plan-p401-rest",
+            stretchOn = false,
+            rounds = 2,
+            blocks = listOf(
+                TimelineBlock("h1", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 1, target = Target(TargetType.HOLD_SECONDS, 30)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 60, roundIndex = 1),
+                TimelineBlock("w2", BlockType.WORK, 40, variationId = nextVar.id, roundIndex = 1, target = Target(TargetType.REPS, 10)),
+            ),
+            plannedDurationSeconds = 130,
+        )
+        showLive(stateAt(restPlan, 1), catalog)
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_caption").assertTextEquals("REST")
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        rule.onNodeWithTag("session_next_overlay").assertTextContains(nextVar.name, substring = true)
+        rule.onNodeWithTag("session_demo_${nextVar.id}").assertExists()
+        rule.onNodeWithTag("logger").assertIsDisplayed()
+        assertEquals("Side Plank (per side) · set 1", text("logger_name"))
+    }
+
+    @Test fun stretchKeepsStretchClipNotNextExercise() {
+        val stretchId = plan.blocks[firstRecovery()].let { b ->
+            assertEquals(BlockType.STRETCH, b.type)
+            b.variationId!!
+        }
+        val nextId = plan.blocks.drop(firstRecovery() + 1).first { it.type == BlockType.WORK && it.variationId != null }.variationId!!
+        assertNotEquals(stretchId, nextId)
+        showLive(stateAt(firstRecovery()), catalog)
+        rule.onNodeWithTag("session_demo_$stretchId").assertExists()
+        rule.onNodeWithTag("session_demo_$nextId").assertDoesNotExist()
+    }
+
+    @Test fun stretchThenRestShowsStretchClipThenNextExerciseClip() {
+        val firstVar = variationNamed("Incline Push-Up")
+        val stretchVar = catalog.variations.first { it.id == plan.blocks[firstRecovery()].variationId!! }
+        val nextVar = variationNamed("Split Squat (per side)")
+        val comboPlan = plan.copy(
+            id = "plan-p401-combo",
+            stretchOn = true,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = firstVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("s1", BlockType.STRETCH, 30, variationId = stretchVar.id, roundIndex = 1),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+                TimelineBlock("w2", BlockType.WORK, 40, variationId = nextVar.id, roundIndex = 1, target = Target(TargetType.REPS, 10)),
+            ),
+            plannedDurationSeconds = 140,
+        )
+        var st = stateAt(comboPlan, 1)
+        val liveState = androidx.compose.runtime.mutableStateOf(st)
+        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { LiveScreen(liveState.value, 0L, Modifier, catalog) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("session_demo_${stretchVar.id}").assertExists()
+        rule.onNodeWithTag("session_demo_${nextVar.id}").assertDoesNotExist()
+
+        rule.runOnIdle { liveState.value = stateAt(comboPlan, 2) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("session_demo_${nextVar.id}").assertExists()
+        rule.onNodeWithTag("session_demo_${stretchVar.id}").assertDoesNotExist()
+    }
+
+    @Test fun lastRestWithNoNextExerciseShowsNoClip() {
+        val firstVar = variationNamed("Incline Push-Up")
+        val lastRestPlan = plan.copy(
+            id = "plan-p401-last",
+            stretchOn = false,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = firstVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+            ),
+            plannedDurationSeconds = 70,
+        )
+        showLive(stateAt(lastRestPlan, 1), catalog)
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_caption").assertTextEquals("REST")
+        rule.onNodeWithContentDescription(app.getString(R.string.demo_clip_description)).assertDoesNotExist()
+    }
+
+    @Test fun straightSetsRestShowsSameExerciseClipAndKeepsFinishedSetLabel() {
+        val holdVar = variationNamed("Side Plank (per side)")
+        val straightPlan = plan.copy(
+            id = "plan-p401-straight",
+            stretchOn = false,
+            rounds = 2,
+            blocks = listOf(
+                TimelineBlock("h1", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 1, target = Target(TargetType.HOLD_SECONDS, 30)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 60, roundIndex = 1),
+                TimelineBlock("h2", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 2, target = Target(TargetType.HOLD_SECONDS, 30)),
+            ),
+            plannedDurationSeconds = 120,
+        )
+        showLive(stateAt(straightPlan, 1), catalog)
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_caption").assertTextEquals("REST")
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        rule.onNodeWithTag("session_next_overlay").assertTextContains(holdVar.name, substring = true)
+        rule.onNodeWithTag("session_demo_${holdVar.id}").assertExists()
+        assertEquals("Side Plank (per side) · set 1", text("logger_name"))
+    }
+
+    @Test fun restBeforeHeldDemonstrationKeepsClipHidden() {
+        val firstVar = variationNamed("Incline Push-Up")
+        val heldVar = variationNamed("Split Squat (per side)").copy(
+            demonstrationHold = true,
+            instructions = listOf("Held next cue"),
+        )
+        val syntheticCatalog = catalog.copy(variations = catalog.variations.map { if (it.id == heldVar.id) heldVar else it })
+        val heldRestPlan = plan.copy(
+            id = "plan-p401-held",
+            stretchOn = false,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = firstVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+                TimelineBlock("w2", BlockType.WORK, 40, variationId = heldVar.id, roundIndex = 1, target = Target(TargetType.REPS, 10)),
+            ),
+            plannedDurationSeconds = 110,
+        )
+        showLive(stateAt(heldRestPlan, 1), syntheticCatalog)
+        rule.onNodeWithTag("session_demo_held").assertExists()
+        rule.onNodeWithContentDescription(app.getString(R.string.demo_clip_description)).assertDoesNotExist()
+    }
+
+    // P4-02: finding set starts at starting target, shows finding instruction, and plain Done sends no logged number
+    @Test fun findingSetShowsInstructionAndUntouchedDoneSendsNoNumber() {
+        val v = catalog.variation("pike-pushup-elevated")!!
+        val findPlan = plan.copy(
+            id = "plan-p402-find",
+            rounds = 2,
+            blocks = listOf(
+                TimelineBlock("w1", BlockType.WORK, 35, variationId = v.id, roundIndex = 1, target = Target(TargetType.REPS, 3), prescriptionTier = 1),
+                TimelineBlock("w2", BlockType.WORK, 100, variationId = v.id, roundIndex = 2, target = Target(TargetType.REPS, 3), prescriptionTier = 1, findingSet = true),
+            ),
+            plannedDurationSeconds = 135,
+        )
+        // Even if set 1 was logged as 5, the finding set must NOT carry 5 or auto-log it.
+        val s = reduce(stateAt(findPlan, 1), SessionEvent.LogBlock("w1", BlockLog(reps = 5))).state
+        show(s)
+        rule.onNodeWithTag("session_finding_note").assertIsDisplayed()
+        rule.onNodeWithTag("session_finding_note").assertTextContains("As many clean reps as you can", substring = true)
+        rule.onNodeWithTag("logger_value").assertTextEquals("3")
+        shadowOf(app).clearStartedServices()
+        rule.onNodeWithTag("session_done").performClick(); rule.waitForIdle()
+        val intents = generateSequence { shadowOf(app).nextStartedService }.toList()
+        val log = intents.first { it.action == WorkoutSessionService.ACTION_LOG }
+        assertEquals("w2", log.getStringExtra(WorkoutSessionService.EXTRA_BLOCK_ID))
+        assertEquals(-1, log.getIntExtra(WorkoutSessionService.EXTRA_REPS, -2))
+    }
+
+    // 9.8 T4: phase word, accent style, Rest appears once, veil exists ONLY in rest and prepare, disappears immediately on work.
+    @Test fun phaseWordStyleAndVeilPerBlockType() {
+        val pushVar = variationNamed("Incline Push-Up")
+        val holdVar = variationNamed("Side Plank (per side)")
+        val stretchVar = catalog.variations.first { it.id == plan.blocks[firstRecovery()].variationId!! }
+        val phasePlan = plan.copy(
+            id = "plan-t4-phases",
+            stretchOn = true,
+            rounds = 1,
+            blocks = listOf(
+                TimelineBlock("p1", BlockType.TRANSITION, 10, variationId = pushVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("w1", BlockType.WORK, 40, variationId = pushVar.id, roundIndex = 1, target = Target(TargetType.REPS, 8)),
+                TimelineBlock("r1", BlockType.PASSIVE_RECOVERY, 30, roundIndex = 1),
+                TimelineBlock("h1", BlockType.WORK, 30, variationId = holdVar.id, roundIndex = 1, target = Target(TargetType.HOLD_SECONDS, 30), side = Side.LEFT),
+                TimelineBlock("s1", BlockType.STRETCH, 30, variationId = stretchVar.id, roundIndex = 1),
+            ),
+            plannedDurationSeconds = 140,
+        )
+        val liveState = androidx.compose.runtime.mutableStateOf(stateAt(phasePlan, 0))
+        rule.setContent { CalisthenicsMemoryTheme(darkTheme = false) { LiveScreen(liveState.value, 0L, Modifier, catalog) } }
+        rule.waitForIdle()
+
+        fun captionLayout(): androidx.compose.ui.text.TextLayoutResult {
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithTag("session_caption").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
+            return out.single()
+        }
+
+        // PREPARE: veil on, no header title, no header session_next, overlay names next work exercise, accent bold >= 28 sp
+        assertEquals("PREPARE", text("session_caption"))
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        assertEquals("Next: ${pushVar.name}", text("session_next_overlay"))
+        var lay = captionLayout()
+        assertEquals(io.github.gonbei774.calisthenicsmemory.ui.theme.LightAccent.accent, lay.layoutInput.style.color)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, lay.layoutInput.style.fontWeight)
+        assertTrue("PREPARE font size should be >= 28 sp (was ${lay.layoutInput.style.fontSize})", lay.layoutInput.style.fontSize.value >= 28f)
+
+        // WORK: veil disappears at once, header title & session_next shown
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 1) }; rule.waitForIdle()
+        assertEquals("WORK", text("session_caption"))
+        rule.onNodeWithTag("session_title").assertTextEquals(pushVar.name)
+        rule.onNodeWithTag("session_clip_veil").assertDoesNotExist()
+        rule.onNodeWithTag("session_next_overlay").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertExists()
+
+        // REST: "Rest" appears once, veil on, no header title, no header session_next, overlay names next work exercise with side
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 2) }; rule.waitForIdle()
+        assertEquals("REST", text("session_caption"))
+        rule.onAllNodesWithText("Rest", ignoreCase = true).assertCountEquals(1)
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_next").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertExists()
+        assertTrue("Next overlay should name Side Plank and Left side, got '${text("session_next_overlay")}'",
+            text("session_next_overlay").contains("Side Plank") && text("session_next_overlay").contains("Left"))
+
+        // HOLD: veil off at once
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 3) }; rule.waitForIdle()
+        assertEquals("HOLD", text("session_caption"))
+        rule.onNodeWithTag("session_clip_veil").assertDoesNotExist()
+        rule.onNodeWithTag("session_next_overlay").assertDoesNotExist()
+        rule.onNodeWithTag("session_title").assertExists()
+
+        // STRETCH: no header title, no veil, caption has STRETCH · <name>
+        rule.runOnIdle { liveState.value = stateAt(phasePlan, 4) }; rule.waitForIdle()
+        rule.onNodeWithTag("session_title").assertDoesNotExist()
+        rule.onNodeWithTag("session_clip_veil").assertDoesNotExist()
+        rule.onNodeWithTag("session_next_overlay").assertDoesNotExist()
+        assertTrue(text("session_caption").startsWith("STRETCH · "))
+    }
+}
+
+/** 9.8 T4: at fontScale 1.3 on 360 dp wide phone, buttons stay on screen in every phase. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi", fontScale = 1.3f)
+class SessionPhaseLargeTextTest {
+    @get:Rule val rule = createComposeRule()
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    @After fun tearDown() { SessionBus.clear() }
+
+    @Test fun buttonsStayOnScreenWithFontScale13At360dp() {
+        val catalog = loadCatalog(app)
+        SessionBus.clear(); SessionBus.names = catalog.variations.associate { it.id to it.name }
+        val none = ProgressSnapshot(emptyMap(), emptyMap(), emptyMap(), emptyList())
+        val plan = (buildTrainPlan(catalog, StarterRoutine.routine, none, SeedProfiles.home, TrainSettings(rounds = 2, stretchOn = true)) as PlanResult.Ready).plan.copy(id = "plan-t4-lt")
+        val stretchIdx = plan.blocks.indexOfFirst { it.type == BlockType.STRETCH }
+        val s = reduce(newSession("S", plan), SessionEvent.Start(0)).state.copy(blockIndex = stretchIdx)
+        SessionBus.publish(s)
+        var screenBottomPx = 0f
+        rule.setContent {
+            screenBottomPx = 780f * androidx.compose.ui.platform.LocalDensity.current.density
+            CalisthenicsMemoryTheme(darkTheme = false) { SessionScreen(onExit = {}) }
+        }
+        rule.waitForIdle()
+        val doneBottom = rule.onNodeWithTag("break_done").fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("Expected break_done bottom ($doneBottom) <= screen bottom ($screenBottomPx)", doneBottom <= screenBottomPx)
     }
 }
 

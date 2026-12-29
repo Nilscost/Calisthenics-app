@@ -224,7 +224,7 @@ class AlternativeStartingTargetTest {
         assertTrue("expected a ready plan, got $generated", generated is PlanResult.Ready)
         val work = (generated as PlanResult.Ready).plan.blocks.filter { it.type == BlockType.WORK }
         assertTrue(work.isNotEmpty())
-        assertTrue(work.all { it.variationId == alternative.id && it.inferredStartTier == 4 })
+        assertTrue(work.all { it.variationId == alternative.id && it.inferredStartTier == 3 }) // 9.7 D6: split-squat L5=20, 20*3/4=15 -> step-up L3
     }
 
     @Test fun rotationBlocksBothFamilyHoldsAndLoadedAlternativesDoNotGetTransferredTargets() {

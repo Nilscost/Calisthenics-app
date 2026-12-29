@@ -171,17 +171,17 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 
 | Exercise | Equipment | L1 | L2 | L3 | L4 | L5 | Unlocks after | Next exercise(s) |
 |---|---|---|---|---|---|---|---|---|
-| Assisted Squat (holding a door frame) | none | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 90 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | - | Air Squat |
-| Box Squat (sit and stand) | chair* | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Half Squat | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Air Squat | none | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 20 / 135 / 60 | Assisted Squat (holding a door frame) L3 | Split Squat (per side) |
+| Assisted Squat (holding a door frame) | none | 12 / 85 / 60 | 15 / 105 / 60 | 20 / 135 / 60 | 25 / 165 / 60 | 30 / 195 / 60 | - | Air Squat |
+| Box Squat (sit and stand) | chair* | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | - | — (top) |
+| Half Squat | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | - | — (top) |
+| Air Squat | none | 15 / 105 / 60 | 20 / 135 / 60 | 25 / 165 / 60 | 30 / 195 / 60 | 35 / 225 / 60 | Assisted Squat (holding a door frame) L3 | Split Squat (per side) |
 | Wall Sit | wall | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 45s / 48 / 60 | 60s / 63 / 60 | - | — (top) |
 | Horse Stance | none | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 45s / 48 / 60 | 60s / 63 / 60 | - | — (top) |
 | Close Squat | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Uneven Squat (per side) |
-| Split Squat (per side) | none | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Air Squat L3 | Bulgarian Split Squat (per side) |
+| Split Squat (per side) | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | Air Squat L3 | Bulgarian Split Squat (per side) |
 | Uneven Squat (per side) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Bulgarian Split Squat (per side) | chair* | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Split Squat (per side) L3 | Assisted Pistol Squat (per side) |
-| Cossack Squat (per side) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Bulgarian Split Squat (per side) | chair* | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | Split Squat (per side) L3 | Assisted Pistol Squat (per side) |
+| Cossack Squat (per side) | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | - | — (top) |
 | Beginner Shrimp Squat (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Bulgarian Split Squat (per side) L4 | Intermediate Shrimp Squat (per side) |
 | Intermediate Shrimp Squat (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Beginner Shrimp Squat (per side) L4 | Advanced Shrimp Squat (per side) |
 | Assisted Pistol Squat (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Bulgarian Split Squat (per side) L4 | Box Pistol Squat (per side) |
@@ -193,11 +193,11 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Pistol Squat (per side) | none | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Box Pistol Squat (per side) L4 or Counterbalance Pistol Squat (per side) L4 | — (top) |
 | Two-Hand Shrimp Squat (per side) | none | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | Deficit (Jumbo) Shrimp Squat (per side) |
 | Deficit (Jumbo) Shrimp Squat (per side) | step or box | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 55 / 60 | - | — (top) |
-| Reverse Lunge | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Lateral Lunge (per side) |
-| Walking Lunge | none | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 16 / 110 / 60 | Air Squat L3 | — (top) |
-| Lateral Lunge (per side) | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
-| Step-Up (stair) | step | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Deep Step-Up (chair height) |
-| Deep Step-Up (chair height) | chair* or box | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
+| Reverse Lunge | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | - | Lateral Lunge (per side) |
+| Walking Lunge | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | Air Squat L3 | — (top) |
+| Lateral Lunge (per side) | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | - | — (top) |
+| Step-Up (stair) | step | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | - | Deep Step-Up (chair height) |
+| Deep Step-Up (chair height) | chair* or box | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | - | — (top) |
 | Reverse Nordic | mat | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Assisted Sissy Squat | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Sissy Squat |
 | Sissy Squat | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Assisted Sissy Squat L3 | Natural Leg Extension |
@@ -210,13 +210,13 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 
 | Exercise | Equipment | L1 | L2 | L3 | L4 | L5 | Unlocks after | Next exercise(s) |
 |---|---|---|---|---|---|---|---|---|
-| Glute Bridge | none | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | - | Single-Leg Glute Bridge (per side) |
+| Glute Bridge | none | 15 / 105 / 60 | 20 / 135 / 60 | 25 / 165 / 60 | 30 / 195 / 60 | 35 / 225 / 60 | - | Single-Leg Glute Bridge (per side) |
 | Reverse Plank (straight bridge) | none | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | 45s / 48 / 60 | - | — (top) |
 | Table Bridge (reverse tabletop) | none | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Glute Bridge L4 | Incline Bridge (hands on a chair) |
 | Shoulder-Elevated Hip Thrust | bench or chair* | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | Single-Leg Hip Thrust (per side) |
-| Single-Leg Glute Bridge (per side) | none | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Glute Bridge L4 | — (top) |
+| Single-Leg Glute Bridge (per side) | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | Glute Bridge L4 | Single-Leg Hip Thrust (per side) |
 | Incline Bridge (hands on a chair) | chair* | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Table Bridge (reverse tabletop) L4 | Head-Supported Bridge |
-| Single-Leg Hip Thrust (per side) | bench or chair* | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Shoulder-Elevated Hip Thrust L3 | — (top) |
+| Single-Leg Hip Thrust (per side) | bench or chair* | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | Single-Leg Glute Bridge (per side) L3 or Shoulder-Elevated Hip Thrust L3 | Hamstring Slide Negative |
 | Head-Supported Bridge | none | 5s / 8 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | Incline Bridge (hands on a chair) L4 | Half Bridge |
 | Half Bridge | none | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | Head-Supported Bridge L3 | Full Back Bridge |
 | Full Back Bridge | none | 5s / 8 / 60 | 10s / 13 / 60 | 15s / 18 / 60 | 20s / 23 / 60 | 30s / 33 / 60 | Half Bridge L3 | Wall Walk-Down Bridge |
@@ -234,14 +234,14 @@ All numbers are the assistant's unreviewed DRAFT. Per level: **target / work win
 | Kettlebell Single-Leg RDL (per side) | kettlebell | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Controlled Kettlebell Deadlift L4 | Kettlebell Swing |
 | Kettlebell Swing | kettlebell | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 20 / 135 / 60 | Kettlebell Single-Leg RDL (per side) L3 and Controlled Kettlebell Deadlift L5 | One-Arm Kettlebell Swing (per side) |
 | One-Arm Kettlebell Swing (per side) | kettlebell | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | Kettlebell Swing L4 | — (top) |
-| Romanian Deadlift (bodyweight) | none | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 20 / 135 / 60 | - | Single-Leg Deadlift (per side) |
-| Single-Leg Deadlift (per side) | none | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Romanian Deadlift (bodyweight) L4 | Banded Nordic Curl Negative |
+| Romanian Deadlift (bodyweight) | none | 15 / 105 / 60 | 20 / 135 / 60 | 25 / 165 / 60 | 30 / 195 / 60 | 35 / 225 / 60 | - | Single-Leg Deadlift (per side) |
+| Single-Leg Deadlift (per side) | none | 10 / 75 / 60 | 12 / 85 / 60 | 15 / 105 / 60 | 18 / 125 / 60 | 20 / 135 / 60 | Romanian Deadlift (bodyweight) L4 | Banded Nordic Curl Negative |
 | Banded Nordic Curl Negative | foot-anchor + resistance-band* | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Single-Leg Deadlift (per side) L3 | Banded Nordic Curl |
 | Banded Nordic Curl | foot-anchor + resistance-band* | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | Banded Nordic Curl Negative L4 | Nordic Curl |
 | Harop Curl, Beginner | foot-anchor | 5 / 45 / 60 | 6 / 55 / 60 | 7 / 60 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | - | — (top) |
 | Nordic Curl | foot-anchor | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | Banded Nordic Curl L4 | — (top) |
 | Harop Curl, Intermediate | foot-anchor | 1 / 30 / 60 | 2 / 30 / 60 | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | - | — (top) |
-| Hamstring Slide Negative | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Single-Leg Deadlift (per side) L4 | Hamstring Slide |
+| Hamstring Slide Negative | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Single-Leg Deadlift (per side) L4 and Single-Leg Hip Thrust (per side) L3 | Hamstring Slide |
 | Hamstring Slide | none | 4 / 40 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | 10 / 75 / 60 | 12 / 85 / 60 | Hamstring Slide Negative L4 | Single-Leg Slide Negative (per side) |
 | Single-Leg Slide Negative (per side) | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Hamstring Slide L4 | Single-Leg Slide (per side) |
 | Single-Leg Slide (per side) | none | 3 / 35 / 60 | 4 / 40 / 60 | 5 / 45 / 60 | 6 / 50 / 60 | 8 / 65 / 60 | Single-Leg Slide Negative (per side) L4 | — (top) |

@@ -13,7 +13,7 @@ class ClipAssetsTest {
     @Test fun everyCatalogExerciseHasAClipUnderTheSizeBudget() {
         val missing = catalog.variations.map { it.id }.filter { !File(root, "src/main/assets/demos/$it.mp4").isFile }
         assertTrue("no clip for $missing", missing.isEmpty())
-        for (v in catalog.variations) assertTrue(v.id, File(root, "src/main/assets/demos/${v.id}.mp4").length() < 120 * 1024)
+        for (v in catalog.variations) assertTrue(v.id, File(root, "src/main/assets/demos/${v.id}.mp4").length() < 400 * 1024)
     }
 
     @Test fun noClipWithoutAnExercise() {

@@ -129,6 +129,14 @@ data class SessionEvidence(
     val shortfallSmallMiss: Boolean = false,
     /** 9.6 D2/T06: prescribed per-set target value on the work blocks (null for legacy synthetic evidence). */
     val prescribedTargetValue: Int? = null,
+    /** 9.7 P3-01: unlogged raised level-5 blocks from a plan without [TimelineBlock.autoTopTarget]; replay treats them as app-planned only if [prescribedTargetValue] equals [VariationProgress.topTarget]. */
+    val legacyUnloggedLevelFive: Boolean = false,
+    /** 9.7 P4-02: explicit logged value on a finding set (weaker side for per-side); null if untouched or not a finding set. */
+    val findingLoggedValue: Int? = null,
+    /** 9.7 P4-02: true when this exercise's session included a finding set. */
+    val hadFindingSet: Boolean = false,
+    /** 9.7 P4-02: true when the finding set is a hold (5 s margin instead of 1 rep). */
+    val findingIsHold: Boolean = false,
 ) {
     /** Spec §5 / ADR C2 exposure definition. */
     val qualifying: Boolean
@@ -227,7 +235,11 @@ fun deriveEvidence(
             }
         }
         if (flowProgram && !explicitlyLogged) return@mapNotNull null
-        val tier = tierByVariation[vid].takeUnless { (flowProgram || work.any { it.levelFiveEligible }) && !explicitlyLogged }
+        val allAutoTopTarget = work.isNotEmpty() && work.all { it.levelFiveEligible && it.autoTopTarget == true }
+        val legacyUnloggedLevelFive = !flowProgram && work.isNotEmpty() && !explicitlyLogged &&
+            work.all { it.levelFiveEligible && it.autoTopTarget == null && !it.freeTarget && it.prescriptionTier == 5 } &&
+            work.map { it.target?.value }.distinct().size == 1
+        val tier = tierByVariation[vid].takeUnless { (flowProgram || (work.any { it.levelFiveEligible } && !allAutoTopTarget)) && !explicitlyLogged }
         val demonstrated = demonstratedTier(vid, work, os, policySnapshot)
         val evidenceTier = demonstrated ?: tier
         val policyMinBlocks = evidenceTier?.let { t -> policySnapshot?.tiers?.firstOrNull { it.index == t }?.minQualifyingBlocks }
@@ -284,6 +296,21 @@ fun deriveEvidence(
             !b.freeTarget && !b.levelFiveEligible && t != null && level != null && level.target.type == t.type &&
                 t.value < app.calisthenics.domain.planner.cappedTarget(level.target, policySnapshot).value
         }
+        val findingBlocks = work.filter { it.findingSet }
+        val hadFindingSet = findingBlocks.isNotEmpty()
+        val findingIsHold = findingBlocks.firstOrNull()?.target?.type == TargetType.HOLD_SECONDS
+        val findingLoggedValue: Int? = if (!hadFindingSet || flowProgram || plan.rule.kind != RuleKind.APP_LEVELS || disc) null else {
+            val fOutcomes = findingBlocks.mapNotNull { fb -> os.firstOrNull { it.blockId == fb.id } }
+            val allCompleted = fOutcomes.size == findingBlocks.size && fOutcomes.all { it.execution == Execution.COMPLETED }
+            val allLogged = allCompleted && loggedBlockIds != null && findingBlocks.all { it.id in loggedBlockIds }
+            if (!allLogged) null else {
+                val vals = findingBlocks.map { fb ->
+                    val o = fOutcomes.first { it.blockId == fb.id }
+                    actualOf(o, fb)
+                }
+                if (vals.any { it == null }) null else vals.filterNotNull().minOrNull()
+            }
+        }
         SessionEvidence(
             sessionId = sessionId,
             variationId = vid,
@@ -304,7 +331,7 @@ fun deriveEvidence(
             ruleMet = ruleMetOf(vid),
             ruleSessions = plan.rule.sessions,
             progressionRouteId = routeByVariation[vid],
-            levelFiveEligible = work.isNotEmpty() && work.all { it.levelFiveEligible } && explicitlyLogged,
+            levelFiveEligible = work.isNotEmpty() && work.all { it.levelFiveEligible } && (explicitlyLogged || allAutoTopTarget),
             recordedAtEpochMs = recordedAtEpochMs,
             targetRevision = work.maxOfOrNull { it.targetRevision } ?: 0,
             inferredStartTier = plan.blocks.firstOrNull { it.type == BlockType.WORK && it.variationId == vid && it.inferredStartTier == tier }?.inferredStartTier?.takeIf { tier != null },
@@ -317,6 +344,10 @@ fun deriveEvidence(
             shortfallAvg = shortfallAvg,
             shortfallSmallMiss = shortfallSmallMiss,
             prescribedTargetValue = prescribedTargetVal,
+            legacyUnloggedLevelFive = legacyUnloggedLevelFive,
+            findingLoggedValue = findingLoggedValue,
+            hadFindingSet = hadFindingSet,
+            findingIsHold = findingIsHold,
         )
     }
 }

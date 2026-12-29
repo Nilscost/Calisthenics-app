@@ -117,7 +117,7 @@ class HeaderTest {
     @Test fun theHeaderNamesTheRoundThePairOrTheExerciseAndTheSet() {
         for ((f, kind) in listOf(WorkoutFormat.CIRCUIT to HeaderKind.ROUND, WorkoutFormat.PAIRS to HeaderKind.PAIR, WorkoutFormat.STRAIGHT to HeaderKind.EXERCISE)) {
             val p = plan(f)
-            val i = p.blocks.indexOfLast { it.type == BlockType.WORK && it.roundIndex == 2 }
+            val i = p.blocks.indexOfFirst { it.type == BlockType.WORK && it.roundIndex == 2 }
             val h = headerFor(p, p.blocks[i], i)
             assertEquals(kind, h.kind); assertEquals(2, h.set); assertEquals(3, h.sets)
             if (f == WorkoutFormat.CIRCUIT) assertNull(h.group) else assertNotNull(h.group)
@@ -125,6 +125,8 @@ class HeaderTest {
         val pairs = plan(WorkoutFormat.PAIRS)
         val second = pairs.blocks.indexOfFirst { it.slotId == "push2" && it.type == BlockType.WORK }
         assertEquals(2, headerFor(pairs, pairs.blocks[second], second).group)
+        val lone = pairs.blocks.indexOfLast { it.type == BlockType.WORK && it.roundIndex == 2 }
+        assertEquals(HeaderKind.EXERCISE, headerFor(pairs, pairs.blocks[lone], lone).kind)
     }
 
     @Test fun breaksAndGetReadyBlocksKeepTheirPairAndSet() {

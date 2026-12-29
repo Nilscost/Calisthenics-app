@@ -108,17 +108,25 @@ private class Planner(input: PlanInput) {
 
         // 3–5. choose variations
         val chosen = mutableListOf<Chosen>()
-        for (slot in slots) chooseFor(slot)?.let { candidate ->
-            val automaticSlot = slot.id.startsWith("ext-") || app.calisthenics.domain.goals.Goals.isSkillSlot(slot.id)
-            val explicitPick = draft.swaps.containsKey(slot.id) || slot.id.startsWith("add-")
-            if (automaticSlot && !explicitPick && !routeEligibleForAutomatic(candidate.variation, slot.id, draft)) return@let
-            // R8.1-T02 (F2): one exercise per logical route per session (main step, alternate and support alike), whatever kind of slot it is.
-            // Only an exercise the person picked or added by hand in the Preview may repeat a progression.
-            val repeats = chosen.firstOrNull { !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
-                cat.sharesLogicalRoute(it.variation.id, candidate.variation.id)) }
-            if (!explicitPick && repeats != null) {
-                note(NoteKind.INFO, "${candidate.variation.name} is left out: ${repeats.variation.name} already works the same movement.")
-            } else chosen += candidate
+        for (slot in slots) {
+            val chosenIds = chosen.filterNot { it.slot.id.startsWith("add-") }.map { it.variation.id }.toSet()
+            chooseFor(slot, chosenIds)?.let { candidate ->
+                val automaticSlot = slot.id.startsWith("ext-") || app.calisthenics.domain.goals.Goals.isSkillSlot(slot.id)
+                val explicitPick = draft.swaps.containsKey(slot.id) || slot.id.startsWith("add-")
+                if (automaticSlot && !explicitPick && !routeEligibleForAutomatic(candidate.variation, slot.id, draft)) return@let
+                // R8.1-T02 (F2) / 9.7 P2-03: a generated workout never holds the same variation twice or two exercises of the same logical route.
+                // Only an exercise the person picked or added by hand in the Preview may repeat.
+                val core2NoBandFallback = slot.id == "core2" && slot.progressionRouteId == null &&
+                    candidate.variation.id in setOf("plank-shoulder-tap", "plank-arm-leg-reach")
+                val sameVar = if (cat.progressionRoutes.isNotEmpty()) chosen.firstOrNull { !it.slot.id.startsWith("add-") && it.variation.id == candidate.variation.id } else null
+                val repeats = sameVar ?: if (core2NoBandFallback) null else chosen.firstOrNull {
+                    !it.slot.id.startsWith("add-") && ((automaticSlot && sameProgressionForSlots(it, candidate)) ||
+                        cat.sharesLogicalRoute(it.variation.id, candidate.variation.id))
+                }
+                if (!explicitPick && repeats != null) {
+                    note(NoteKind.INFO, "${candidate.variation.name} is left out: ${repeats.variation.name} already works the same movement.")
+                } else chosen += candidate
+            }
         }
         if (chosen.isEmpty()) return fail("nothing-available",
             "No exercise in this routine can be done with the current equipment, exclusions and holds.",
@@ -288,7 +296,7 @@ private class Planner(input: PlanInput) {
         return ag == bg
     }
 
-    private fun chooseFor(slot: RoutineSlot): Chosen? {
+    private fun chooseFor(slot: RoutineSlot, excludeIds: Set<String> = emptySet()): Chosen? {
         val prefId = draft.swaps[slot.id] ?: slot.preferredVariationId
         val prefOrNull = cat.variation(prefId)
         if (prefOrNull == null) { note(NoteKind.MISSING_MOVEMENT, "One exercise could not be found and was skipped."); needsAcceptance = true; return null }
@@ -310,7 +318,8 @@ private class Planner(input: PlanInput) {
         // An exercise the user picked (swap) or added is exactly that exercise: no route replacement, no alternative rotation.
         // The same holds for an alternate the person answered at the start (or trains on its own) while the rung's main step has no progress yet.
         val answeredAlternate = if (draft.swaps[slot.id] != null || slot.id.startsWith("add-")) null else answeredAlternateAtRung(pref, route, active)
-        val explicitPick = draft.swaps[slot.id] != null || slot.id.startsWith("add-") || answeredAlternate != null
+        val routeFallbackPick = slot.progressionRouteId == null && !slot.rotateAlternates && route != null && pref.id !in route.mainPath
+        val explicitPick = draft.swaps[slot.id] != null || slot.id.startsWith("add-") || answeredAlternate != null || routeFallbackPick
         var moveOnFrom: String? = null
         if (active != null && active != pref.id && !explicitPick) {
             // R8.1-T01 (F1): the route position is kept even when its exercise needs equipment that is missing today; the substitution below then stays at or above this rung
@@ -349,9 +358,10 @@ private class Planner(input: PlanInput) {
             pref = rotated
         }
         var v: ExerciseVariation = pref
-        if (!usable(v)) {
-            val why = if (isAvailable(v, input.profile)) "${v.name} is on your excluded list" else "You don't have ${missingForPlain(v, input.profile)}"
-            val sub = substitute(slot, v, route)
+        val dupOfExisting = cat.progressionRoutes.isNotEmpty() && draft.swaps[slot.id] == null && !slot.id.startsWith("add-") && v.id in excludeIds
+        if (!usable(v) || dupOfExisting) {
+            val why = if (dupOfExisting) "${v.name} is already in this workout" else if (isAvailable(v, input.profile)) "${v.name} is on your excluded list" else "You don't have ${missingForPlain(v, input.profile)}"
+            val sub = substitute(slot, v, route, excludeIds)
             if (sub == null) {
                 note(NoteKind.EQUIPMENT, "$why, so ${v.name} is left out and nothing similar fits.")
                 needsAcceptance = true
@@ -457,30 +467,93 @@ private class Planner(input: PlanInput) {
     private fun floorBackWork(pool: List<ExerciseVariation>): ExerciseVariation? =
         FLOOR_BACK_WORK.firstNotNullOfOrNull { id -> pool.firstOrNull { it.id == id && it.equipmentAlternatives.any { set -> set.needs.isEmpty() } } }
 
-    private fun substitute(slot: RoutineSlot, original: ExerciseVariation, route: ProgressionRoute?): Sub? {
+    private fun isMobilityStretchOrPilatesFlow(v: ExerciseVariation): Boolean =
+        v.kind == Kind.MOBILITY || v.kind == Kind.STRETCH ||
+            v.familyId == "pilates" || v.id.startsWith("pilates-") ||
+            v.familyId.startsWith("prehab-") ||
+            Pattern.STRETCH in v.patterns || Pattern.MOBILITY in v.patterns
+
+    private fun substitute(slot: RoutineSlot, original: ExerciseVariation, route: ProgressionRoute?, excludeIds: Set<String> = emptySet()): Sub? {
         val floor = route?.let { routeFloor(it) } ?: -1
         fun belowFloor(c: ExerciseVariation): Boolean {
             if (route == null || floor < 0) return false
             val idx = cat.routeAnchorFor(c.id, route)?.let { route.mainPath.indexOf(it) } ?: return false
             return idx in 0 until floor
         }
-        val pool = cat.variations.filter { !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id && cat.policyFor(it) != null && !belowFloor(it) && app.calisthenics.domain.goals.Goals.unmet(cat, it.id, input.progress).isEmpty() }
+        // 9.8: an exercise with a strong warning only comes up as a step of its own progression or when added by hand, never as a stand-in.
+        val ownSteps = route?.let { r -> r.mainPath.toSet() + r.members.map { it.variationId } }.orEmpty()
+        val allPool = cat.variations.filter {
+            !it.demonstrationHold && !it.routineOnly && usable(it) && it.id != original.id && it.id !in excludeIds &&
+                (!it.cautionStrong || it.id in ownSteps) &&
+                cat.policyFor(it) != null && app.calisthenics.domain.goals.Goals.unmet(cat, it.id, input.progress).isEmpty()
+        }
+        val strengthPool = allPool.filterNot(::isMobilityStretchOrPilatesFlow)
+        val pool = strengthPool.filter { !belowFloor(it) }
+        val masteredBefore = if (route != null) {
+            val origIdx = cat.routeAnchorFor(original.id, route)?.let { route.mainPath.indexOf(it) } ?: -1
+            if (origIdx > 0) {
+                route.mainPath.take(origIdx).asReversed()
+                    .firstOrNull { id ->
+                        val v = cat.variation(id)
+                        val vp = input.progress.variations[id]
+                        id !in excludeIds && v != null && vp != null && 5 in vp.achievedTiers &&
+                            !v.demonstrationHold && !v.routineOnly && usable(v) && cat.policyFor(v) != null && !isMobilityStretchOrPilatesFlow(v)
+                    }
+                    ?.let { cat.variation(it) }
+            } else null
+        } else null
+        fun notMastered(c: ExerciseVariation): Boolean =
+            5 !in input.progress.variations[c.id]?.achievedTiers.orEmpty()
+        val minShownRank = if (route != null && floor >= 0) {
+            route.mainPath.take(floor + 1).mapNotNull { cat.variation(it)?.difficultyRank }.maxOrNull() ?: 0
+        } else 0
+        val masteredMinRank = maxOf(minShownRank, masteredBefore?.difficultyRank ?: 0)
         fun rank(list: List<ExerciseVariation>) = list.sortedWith(compareBy({ kotlin.math.abs(it.difficultyRank - original.difficultyRank) }, { it.id }))
+        fun rankNotEasier(list: List<ExerciseVariation>): ExerciseVariation? {
+            val hardEnough = list.filter { it.difficultyRank >= masteredMinRank }
+            return rank(if (masteredBefore != null) hardEnough else hardEnough.ifEmpty { list }).firstOrNull()
+        }
+        // (1) Next usable, not-mastered step or same-rung alternate of the route (never mobility, stretch, or Pilates flow).
         val sameRungAlternatives = if (route == null || cat.progressionRoutes.isEmpty()) pool else pool.filter { candidate ->
             route.members.any { it.variationId == candidate.id && it.role == ProgressionRole.ALTERNATE && it.atVariationId == original.id } &&
                 cat.exerciseGroups.any { it.mainVariationId == original.id && candidate.id in it.alternativeVariationIds }
         }
-        rank(sameRungAlternatives.filter { slot.intent in it.patterns && slot.area in it.areas }).firstOrNull()?.let { return Sub(it, true) }
+        rank(sameRungAlternatives.filter { notMastered(it) && slot.intent in it.patterns && slot.area in it.areas }).firstOrNull()?.let { return Sub(it, true) }
         // still the same route: a step or alternate of this progression at or above the rung already shown, never below it
         if (route != null && floor >= 0) {
             rank(pool.filter { c ->
-                slot.intent in c.patterns && slot.area in c.areas &&
+                notMastered(c) && slot.intent in c.patterns && slot.area in c.areas &&
                     (c.id in route.mainPath || route.members.any { it.variationId == c.id && it.role == ProgressionRole.ALTERNATE }) && cat.routeAnchorFor(c.id, route) != null
             }).firstOrNull()?.let { return Sub(it, true) }
         }
         // a pull with no pull equipment: back work on the floor, labelled as back work and needing no acceptance
-        if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(pool)?.let { return Sub(it, true, floorBack = true) }
-        rank(pool.filter { slot.area in it.areas }).firstOrNull()?.let { return Sub(it, false) }
+        if (slot.intent == Pattern.PULL_HORIZONTAL || slot.intent == Pattern.PULL_VERTICAL) floorBackWork(allPool.filter { !belowFloor(it) })?.let { return Sub(it, true, floorBack = true) }
+        // 9.7 P2-03: hinge without a band after single-leg deadlift: sliding leg curls if usable.
+        if (slot.intent == Pattern.HINGE && route?.id == "rdl-hinge" && original.id.startsWith("nordic-")) {
+            val slideIds = listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg")
+            val byId = strengthPool.associateBy { it.id }
+            slideIds.mapNotNull { byId[it] }.lastOrNull()?.let { return Sub(it, true) }
+        }
+        // (2) Another not-mastered strength exercise of the same pattern at a sensible level (>= mastered rank, never mobility/Pilates/prehab, never already in the workout).
+        // 9.7 P2-04: when Core 1 Option A (anti-extension) needs a substitute, avoid stealing Option B (hanging-legraise / floor-legraise).
+        val coreBOther = if (slot.id == "core" && route?.id == "anti-extension") {
+            setOf("hanging-legraise", "floor-legraise")
+        } else emptySet()
+        fun avoidOtherCore(list: List<ExerciseVariation>) =
+            if (coreBOther.isEmpty()) list
+            else list.filter { v -> cat.logicalRoutesOf(v.id).intersect(coreBOther).isEmpty() }.ifEmpty { list }
+        val samePatternUnmastered = strengthPool.filter { notMastered(it) && slot.intent in it.patterns && slot.area in it.areas }
+        if (slot.area == Area.CORE && slot.intent == Pattern.CORE_ANTI_EXTENSION) {
+            val hollowFamily = samePatternUnmastered.filter { it.id.startsWith("hollow-") }
+            rankNotEasier(hollowFamily)?.let { return Sub(it, true) }
+        }
+        rankNotEasier(avoidOtherCore(samePatternUnmastered.filter { !belowFloor(it) }))?.let { return Sub(it, true) }
+        rankNotEasier(avoidOtherCore(samePatternUnmastered))?.let { return Sub(it, true) }
+        // (3) Only when no usable unmastered route step or same-pattern exercise at a sensible level exists: repeat the mastered step with a rising target.
+        masteredBefore?.let { return Sub(it, true) }
+        // (4) Anything else with MISSING_MOVEMENT note (prefer strength over mobility/stretch/Pilates flow).
+        rankNotEasier(pool.filter { slot.area in it.areas })?.let { return Sub(it, false) }
+        rankNotEasier(allPool.filter { slot.area in it.areas })?.let { return Sub(it, false) }
         return null
     }
 
@@ -517,14 +590,29 @@ private class Planner(input: PlanInput) {
             .sortedBy { it.id }
     }
 
-    /** One entry per (set, exercise, group) in the order of the chosen format (V19). */
-    private fun sequenceOf(n: Int, sets: Int, groups: List<Int?> = emptyList()): List<Triple<Int, Int, Int?>> = orderedEntries(draft.format, n, sets, groups)
+    /** True when [v] / [pol] may use a first-session finding set (excludes safety-capped, explosive, and negative work). */
+fun isFindingSetEligible(v: ExerciseVariation, pol: ProgressionPolicy): Boolean {
+    if (v.kind != Kind.REPS && v.kind != Kind.HOLD) return false
+    if (pol.maxRepsPerSet != null) return false
+    if (Pattern.PLYOMETRIC in v.patterns || Pattern.CONDITIONING in v.patterns) return false
+    if (pol.tierProfile == TierProfile.N || v.id.contains("-negative") || v.name.contains("negative", ignoreCase = true)) return false
+    return true
+}
+
+/** One entry per (set, exercise, group) in the order of the chosen format (V19). */
+    private fun sequenceOf(n: Int, sets: Int, groups: List<Int?> = emptyList(), pairSlots: List<PairSlot>? = null): List<Triple<Int, Int, Int?>> =
+        orderedEntries(draft.format, n, sets, groups, pairSlots)
 
     private fun rounds(sl: List<Chosen>, rounds: Int): List<TimelineBlock> {
         val out = mutableListOf<TimelineBlock>()
         // R8.1-T07 (F8): a stretch between sets appears at most MAX_STRETCH_USES times in a workout; hand picks are the person's own and are only counted
         val stretchUses = mutableMapOf<String, Int>()
-        val order = sequenceOf(sl.size, rounds, sl.map { it.slot.group })
+        val order = sequenceOf(
+            sl.size,
+            rounds,
+            sl.map { it.slot.group },
+            sl.map { PairSlot(it.slot.group, it.variation.primaryMuscles.toSet(), it.variation.patterns) },
+        )
         for ((pos, item) in order.withIndex()) {
             val (r, si, group) = item
             val c = sl[si]
@@ -543,7 +631,8 @@ private class Planner(input: PlanInput) {
                 val free = if (overrideHere) draft.freeTargets["$r:${c.slot.id}"] ?: draft.freeTargets[c.slot.id] else null
                 val progressed = input.progress.variations[v.id]
                 // W2: the automatically raised level-5 target at the top of a route (a hand-set one in the draft wins) and the lowered target after a session fell short.
-                val levelFive = (if (overrideHere) draft.levelFiveTargets["$r:${c.slot.id}"] ?: draft.levelFiveTargets[c.slot.id] else null) ?: progressed?.topTarget
+                val manualLevelFive = if (overrideHere) draft.levelFiveTargets["$r:${c.slot.id}"] ?: draft.levelFiveTargets[c.slot.id] else null
+                val levelFive = manualLevelFive ?: progressed?.topTarget
                 val reduced = progressed?.takeIf { it.reducedTargetTier == t.index }?.reducedTarget
                 val rng = draft.rule
                 val ruleTarget = if (rng.isRange) (if (isHold) Target(t.target.type, rng.holdFrom, rng.holdTo) else Target(t.target.type, c.slot.repFrom ?: rng.from, maxOf(c.slot.repTo ?: rng.to, c.slot.repFrom ?: rng.from))) else null
@@ -551,6 +640,7 @@ private class Planner(input: PlanInput) {
                 val slowStep = policy.pace == ProgressionPace.SLOW_STEP && !isHold
                 val working = if (slowStep && progressed != null && progressed.tier == t.index && c.inferredStartTier == null) progressed.workingTarget else null
                 val levelFiveEligible = free == null && ruleTarget == null && levelFive != null && t.index == 5
+                val autoTopTarget = if (levelFiveEligible) manualLevelFive == null else null
                 // L4 / 9.6 D2: SLOW_STEP exercises never use the inside-level ramp (they step +1 rep via workingTarget).
                 val ramp = if (!slowStep && free == null && ruleTarget == null && !levelFiveEligible && reduced == null && c.inferredStartTier == null && progressed?.tier == t.index &&
                     !(progressed.missedTarget != null && progressed.missedTargetTier == t.index))   // 9.4 F2: after a first miss the target is the level's own again, no ramp
@@ -558,14 +648,39 @@ private class Planner(input: PlanInput) {
                 val requested = when {
                     free != null -> Target(t.target.type, free.coerceIn(1, 999))
                     levelFiveEligible -> Target(t.target.type, maxOf(levelFive!!.coerceIn(1, 999), policy.tier(5).target.value))
-                    else -> ruleTarget ?: working?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: reduced?.let { t.target.copy(value = minOf(it, t.target.value)) } ?: ramp?.target ?: t.target
+                    else -> ruleTarget ?: working?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: reduced?.let { t.target.copy(value = it.coerceIn(1, 999)) } ?: ramp?.target ?: t.target
                 }
                 val target = cappedTarget(requested, policy)
-                val dur = if ((free != null || ruleTarget != null || levelFiveEligible || ramp != null) && isHold) maxOf(secs, (target.max ?: target.value) + 3) else secs
+                val hasPainHold = input.progress.holdFor(v.familyId) != null
+                val hasCompletedSession = input.progress.variations[v.id]?.lastTrainedDay != null
+                val hasPersonalRule = cat.personalTargets[v.id] != null
+                val hasHandPickedTarget = free != null || manualLevelFive != null ||
+                    (overrideHere && draft.tierOverrides[c.slot.id] != null)
+                val findingSet = r == rounds &&
+                    draft.rule.kind == RuleKind.APP_LEVELS &&
+                    !draft.timed &&
+                    !hasCompletedSession &&
+                    !hasPainHold &&
+                    !hasPersonalRule &&
+                    !hasHandPickedTarget &&
+                    !levelFiveEligible &&
+                    isFindingSetEligible(v, policy)
+                val baseDur = if ((free != null || ruleTarget != null || levelFiveEligible || ramp != null) && isHold) maxOf(secs, (target.max ?: target.value) + 3) else secs
+                val dur = if (!findingSet) baseDur else {
+                    val l5 = policy.tier(5)
+                    val l5Val = cappedTarget(l5.target, policy).value
+                    if (isHold) {
+                        maxOf(baseDur, minOf(60, maxOf(l5Val + 15, target.max ?: target.value)))
+                    } else {
+                        val l5Win = (l5.workWindowSeconds + 15) * (if (v.alternating) 2 else 1)
+                        maxOf(baseDur, l5Win)
+                    }
+                }
                 out += TimelineBlock(id, BlockType.WORK, dur, r, c.slot.id, v.id, side, target, if (levelFiveEligible) 5 else t.index,
                     mediaId = v.mediaId, earlyCompletionStretchId = t.earlyCompletionStretchId, loadGrams = c.loadGrams, freeTarget = free != null, groupIndex = group,
                     progressionRouteId = c.slot.progressionRouteId, inferredStartTier = c.inferredStartTier.takeIf { free == null && ruleTarget == null && !levelFiveEligible },
-                    levelFiveEligible = levelFiveEligible, targetRevision = cat.personalTargets[v.id]?.revision ?: 0, alternating = v.alternating, levelTarget = ramp?.levelTarget?.value, reentryFromTier = c.reentryFromTier)
+                    levelFiveEligible = levelFiveEligible, targetRevision = cat.personalTargets[v.id]?.revision ?: 0, alternating = v.alternating, levelTarget = ramp?.levelTarget?.value, reentryFromTier = c.reentryFromTier,
+                    autoTopTarget = autoTopTarget, findingSet = findingSet)
             }
             val isLast = pos == order.lastIndex
             fun extras() {
@@ -682,24 +797,78 @@ private class Planner(input: PlanInput) {
     private fun fmt(s: Int) = if (s % 60 == 0) "${s / 60} min" else "${s / 60} min ${s % 60} s"
 }
 
+/** Resolved slot descriptor for [assignPairs] (D1). */
+data class PairSlot(
+    val explicitGroup: Int? = null,
+    val primaryMuscles: Set<Muscle> = emptySet(),
+    val patterns: Set<Pattern> = emptySet(),
+)
+
+private fun sharesMuscles(a: PairSlot, b: PairSlot): Boolean =
+    if (a.primaryMuscles.isNotEmpty() && b.primaryMuscles.isNotEmpty())
+        a.primaryMuscles.any { it in b.primaryMuscles }
+    else
+        a.patterns.isNotEmpty() && b.patterns.isNotEmpty() && a.patterns.any { it in b.patterns }
+
+/**
+ * Pure pair assignment after slot resolution (D1):
+ * - Explicit groups with 2+ members (pairs or triplets like the RR core triplet) stay intact in order.
+ * - Exercises left alone (explicit group of size 1 after resolution, or no explicit group) are paired
+ *   with each other in order, avoiding the same primary muscles back to back when another partner exists.
+ * - At most one exercise is alone, only when the leftover count is odd, and it comes last.
+ * When no slot has an explicit group, slots pair sequentially in order (0,1), (2,3), ... (last).
+ */
+fun assignPairs(slots: List<PairSlot>): List<List<Int>> {
+    if (slots.isEmpty()) return emptyList()
+    if (slots.all { it.explicitGroup == null }) return slots.indices.chunked(2)
+    val byExplicit = LinkedHashMap<Int, MutableList<Int>>()
+    for ((idx, slot) in slots.withIndex()) {
+        val g = slot.explicitGroup ?: continue
+        byExplicit.getOrPut(g) { mutableListOf() }.add(idx)
+    }
+    val completeGroups = mutableListOf<List<Int>>()
+    val completeIndices = mutableSetOf<Int>()
+    for ((_, members) in byExplicit) {
+        if (members.size >= 2) {
+            completeGroups += members.toList()
+            completeIndices += members
+        }
+    }
+    val leftovers = slots.indices.filter { it !in completeIndices }.toMutableList()
+    val pairedLeftovers = mutableListOf<List<Int>>()
+    while (leftovers.size >= 2) {
+        val first = leftovers.removeAt(0)
+        val partnerPos = leftovers.indexOfFirst { !sharesMuscles(slots[first], slots[it]) }
+            .takeIf { it >= 0 } ?: 0
+        val second = leftovers.removeAt(partnerPos)
+        pairedLeftovers += listOf(first, second)
+    }
+    return buildList {
+        addAll(completeGroups)
+        addAll(pairedLeftovers)
+        if (leftovers.size == 1) add(listOf(leftovers.single()))
+    }
+}
+
 /**
  * One entry per (set, exercise index, group) in the order of [format]: circuit = round by round; straight sets = all sets of one exercise;
- * pairs = two exercises alternate for all their sets (a slot with an explicit group alternates inside its group; an odd last exercise stands alone). V19/V22.
+ * pairs = complete explicit groups stay, remaining exercises pair up avoiding same muscles back to back, at most one odd exercise last. V19/V22/9.7 D1.
  */
-fun orderedEntries(format: WorkoutFormat, n: Int, sets: Int, groups: List<Int?> = emptyList()): List<Triple<Int, Int, Int?>> = when (format) {
+fun orderedEntries(
+    format: WorkoutFormat,
+    n: Int,
+    sets: Int,
+    groups: List<Int?> = emptyList(),
+    pairSlots: List<PairSlot>? = null,
+): List<Triple<Int, Int, Int?>> = when (format) {
     WorkoutFormat.CIRCUIT -> (1..sets).flatMap { r -> (0 until n).map { Triple(r, it, null) } }
     WorkoutFormat.STRAIGHT -> (0 until n).flatMap { i -> (1..sets).map { r -> Triple(r, i, i + 1) } }
-    WorkoutFormat.PAIRS -> if (groups.any { it != null }) {
-        val keys = (0 until n).map { groups.getOrNull(it) ?: (1000 + it) }.distinct()
-        keys.flatMapIndexed { gi, key ->
-            val members = (0 until n).filter { (groups.getOrNull(it) ?: (1000 + it)) == key }
+    WorkoutFormat.PAIRS -> {
+        val slots = pairSlots ?: (0 until n).map { PairSlot(groups.getOrNull(it)) }
+        assignPairs(slots).flatMapIndexed { gi, members ->
             (1..sets).flatMap { r -> members.map { Triple(r, it, gi + 1) } }
         }
-    } else
-        (0 until n step 2).flatMap { a ->
-            val pair = if (a + 1 < n) listOf(a, a + 1) else listOf(a)
-            (1..sets).flatMap { r -> pair.map { Triple(r, it, a / 2 + 1) } }
-        }
+    }
 }
 
 /** R8.1-T06 (F7): is the break after the entry (set [r], exercise [si], [group]) a break between exercises (dropped by Flow) rather than between sets? */

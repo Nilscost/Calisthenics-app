@@ -50,6 +50,8 @@ data class PlanEdits(
     val overrideVariations: Map<String, String> = emptyMap(),
     /** The day (epoch day) a manual level / typed number was last set; 0 = none or unknown (an older draft). */
     val overrideEpochDay: Long = 0L,
+    /** 9.7 D7: explicit slot order chosen by dragging/reordering in Preview; empty = default order. Appended last with default. */
+    val order: List<String> = emptyList(),
 ) {
     fun isEmpty() = this == PlanEdits()
     fun hasAnyEdits() =
@@ -57,7 +59,8 @@ data class PlanEdits(
             stretchPicks.isNotEmpty() || extraStretches.isNotEmpty() || roundStretchPicks.isNotEmpty() ||
             freeTargets.isNotEmpty() || rule != null || cooldownMinutes != null || cooldownStretches != null ||
             cooldownRemoved.isNotEmpty() || cooldownAdded.isNotEmpty() || conditioningMinutes != null ||
-            conditioningRemoved.isNotEmpty() || warmupRemoved.isNotEmpty() || levelFiveTargets.isNotEmpty()
+            conditioningRemoved.isNotEmpty() || warmupRemoved.isNotEmpty() || levelFiveTargets.isNotEmpty() ||
+            order.isNotEmpty()
     fun hasLevelOverrides() = tierOverrides.isNotEmpty() || levelFiveTargets.isNotEmpty() || freeTargets.isNotEmpty()
 }
 
@@ -82,15 +85,43 @@ fun PlanEdits.swapCooldownStretch(current: List<String>, index: Int, pick: Strin
     return copy(cooldownStretches = list, cooldownAdded = cooldownAdded.filter { it != old && it != pick }, cooldownRemoved = cooldownRemoved - pick)
 }
 
-/** The routine with the removed slots taken out and the added ones inserted after the slot they were added under. */
+/** Reorders [current] by moving the item at [from] to [to]. */
+fun reorderIds(current: List<String>, from: Int, to: Int): List<String> {
+    if (from !in current.indices || to !in current.indices || from == to) return current
+    return current.toMutableList().apply { add(to, removeAt(from)) }
+}
+
+/** The routine with the removed slots taken out, any explicit [PlanEdits.order] applied, and the added ones inserted. */
 fun applyEdits(routine: Routine, e: PlanEdits): Routine {
-    if (e.removed.isEmpty() && e.added.isEmpty()) return routine
-    val kept = routine.slots.filter { it.id !in e.removed }.toMutableList()
-    for (a in e.added) {
-        val at = a.afterSlotId?.let { id -> kept.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1) ?: if (a.afterSlotId == null) 0 else kept.size
-        kept.add(at.coerceIn(0, kept.size), a.slot)
+    if (e.removed.isEmpty() && e.added.isEmpty() && e.order.isEmpty()) return routine
+    val filtered = routine.slots.filter { it.id !in e.removed }.toMutableList()
+    if (e.order.isEmpty()) {
+        for (a in e.added) {
+            val at = a.afterSlotId?.let { id -> filtered.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
+                ?: if (a.afterSlotId == null) 0 else filtered.size
+            filtered.add(at.coerceIn(0, filtered.size), a.slot)
+        }
+        return routine.copy(slots = filtered)
     }
-    return routine.copy(slots = kept)
+    val orderedIds = e.order.toSet()
+    val (addedInOrder, addedAfterOrder) = e.added.partition { it.slot.id in orderedIds }
+    for (a in addedInOrder) {
+        val at = a.afterSlotId?.let { id -> filtered.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
+            ?: if (a.afterSlotId == null) 0 else filtered.size
+        filtered.add(at.coerceIn(0, filtered.size), a.slot)
+    }
+    val pos = e.order.withIndex().associate { (i, id) -> id to i }
+    // When the person explicitly reorders slots, clear explicit pair groups so PAIRS partners follow the new order (9.7 D7).
+    val ordered = filtered.withIndex()
+        .sortedWith(compareBy({ pos[it.value.id] ?: Int.MAX_VALUE }, { it.index }))
+        .map { it.value.copy(group = null) }
+        .toMutableList()
+    for (a in addedAfterOrder) {
+        val at = a.afterSlotId?.let { id -> ordered.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }?.plus(1)
+            ?: if (a.afterSlotId == null) 0 else ordered.size
+        ordered.add(at.coerceIn(0, ordered.size), a.slot.copy(group = null))
+    }
+    return routine.copy(slots = ordered)
 }
 
 /** A slot for an exercise added today. The id is stable per exercise so the same exercise cannot be added twice by accident. */

@@ -46,7 +46,7 @@ class Release96T04CatalogFixesTest {
         assertTrue(catalog.policyForVariation("hanging-knee-raise")!!.prerequisiteRule.allOf.isEmpty())
         assertEquals(setOf("dip-support"), eqIds("knee-raise-supported"))
         val wiper = hlr.members.single { it.variationId == "hanging-windshield-wiper" }
-        assertEquals("toes-to-bar", wiper.atVariationId)
+        assertEquals(app.calisthenics.domain.model.ProgressionRole.MAIN, wiper.role)   // 9.8: a main step after toes-to-bar
         assertTrue("high-bar" in eqIds("hanging-windshield-wiper"))
     }
 
@@ -69,8 +69,8 @@ class Release96T04CatalogFixesTest {
 
         // RDL hinge continues into nordic
         val rdl = catalog.routeById("rdl-hinge")!!
-        assertEquals(listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"), rdl.mainPath)
-        assertEquals(listOf(5, 6, 8, 10, 12), tiers("single-leg-deadlift"))
+        assertEquals(listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl", "harop-curl"), rdl.mainPath)
+        assertEquals(listOf(10, 12, 15, 18, 20), tiers("single-leg-deadlift")) // 9.7 D6
 
         // Dip: bench dips moved to LIBRARY, dip-feet-supported promoted to ALTERNATE
         val dip = catalog.routeById("dip")!!
@@ -79,9 +79,9 @@ class Release96T04CatalogFixesTest {
         assertEquals(ProgressionRole.ALTERNATE, dip.members.single { it.variationId == "dip-feet-supported" }.role)
         assertEquals(listOf(2, 3, 5, 6, 8), tiers("dip-straight-bar"))
 
-        // Pushup-incline no wall; squat-assisted [8..18]
+        // Pushup-incline no wall; squat-assisted [12..30] (9.7 D6)
         assertFalse("wall" in caps("pushup-incline"))
-        assertEquals(listOf(8, 10, 12, 15, 18), tiers("squat-assisted"))
+        assertEquals(listOf(12, 15, 20, 25, 30), tiers("squat-assisted"))
 
         // Extension: superman-hold arms by sides (distinct from arch-hold-y)
         assertTrue(catalog.variation("superman-hold")!!.instructions.joinToString(" ").contains("sides", ignoreCase = true))

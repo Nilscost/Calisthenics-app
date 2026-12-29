@@ -53,6 +53,17 @@ object HistoryEngine {
         }
         return state.copy(feedback = out) to revision
     }
+
+    /** 9.7 D8: removes a session, its blocks, its feedback, and its plan if no remaining session references it. */
+    fun delete(state: HistoryState, sessionId: String): HistoryState {
+        val target = state.sessions.firstOrNull { it.sessionId == sessionId } ?: return state
+        val remainingSessions = state.sessions.filter { it.sessionId != sessionId }
+        val remainingBlocks = state.blocks.filter { it.sessionId != sessionId }
+        val remainingFeedback = state.feedback.filter { it.sessionId != sessionId }
+        val planStillUsed = remainingSessions.any { it.planId == target.planId }
+        val remainingPlans = if (planStillUsed) state.plans else state.plans.filter { it.planId != target.planId }
+        return state.copy(plans = remainingPlans, sessions = remainingSessions, blocks = remainingBlocks, feedback = remainingFeedback)
+    }
 }
 
 /** Repository shared by in-memory tests and the transactional browser persistence adapter. */
@@ -71,6 +82,7 @@ abstract class StateHistoryRepository : HistoryRepository {
     override suspend fun saveFinishedSession(plan: PlanRecord, session: SessionRow, blocks: List<BlockRow>, feedback: List<FeedbackRow>) = updateState { HistoryEngine.save(it, plan, session, blocks, feedback) to Unit }
     override suspend fun restoreMerge(plans: List<PlanRecord>, sessions: List<SessionRow>, blocks: List<BlockRow>, feedback: List<FeedbackRow>, events: List<EventRow>) = updateState { HistoryEngine.restore(it, plans, sessions, blocks, feedback, events) }
     override suspend fun reviseRounds(sessionId: String, variationId: String, rounds: List<RoundRevision>, now: Long) = updateState { HistoryEngine.revise(it, sessionId, variationId, rounds, now) }
+    override suspend fun deleteSession(sessionId: String) = updateState { HistoryEngine.delete(it, sessionId) to Unit }
     override suspend fun reviseFeedback(sessionId: String, variationId: String, rating: String, discomfort: Boolean, assumedMet: Boolean, now: Long, actualReps: Int?, blockId: String?, actualHoldSeconds: Int?) = updateState { state ->
         require(state.sessions.any { it.sessionId == sessionId }) { "missing session" }
         val next = (state.feedback.filter { it.sessionId == sessionId && it.variationId == variationId }.maxOfOrNull { it.revision } ?: 0) + 1

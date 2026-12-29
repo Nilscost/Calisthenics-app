@@ -27,4 +27,5 @@ class RoomHistoryRepository(private val dao: HistoryDao) : HistoryRepository {
     override suspend fun reviseFeedback(sessionId: String, variationId: String, rating: String, discomfort: Boolean, assumedMet: Boolean, now: Long, actualReps: Int?, blockId: String?, actualHoldSeconds: Int?) = dao.reviseFeedback(sessionId, variationId, rating, discomfort, assumedMet, now, actualReps, blockId, actualHoldSeconds)
     override suspend fun reviseRounds(sessionId: String, variationId: String, rounds: List<RoundRevision>, now: Long) = dao.reviseRounds(sessionId, variationId, rounds.map { io.github.gonbei774.calisthenicsmemory.data.RoundRevision(it.blockId, it.reps, it.rating, it.discomfort, it.isHold) }, now)
     override suspend fun restoreMerge(plans: List<PlanRecord>, sessions: List<SessionRow>, blocks: List<BlockRow>, feedback: List<FeedbackRow>, events: List<EventRow>) = dao.restoreMerge(plans.map { it.entity() }, sessions.map { it.entity() }, blocks.map { it.entity() }, feedback.map { it.entity() }, events.map { it.entity() })
+    override suspend fun deleteSession(sessionId: String) = dao.deleteSession(sessionId)
 }

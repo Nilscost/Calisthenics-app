@@ -109,6 +109,7 @@ fun buildProgramPlan(
                 mediaId = exercise.mediaId.takeUnless { exercise.demonstrationHold },
                 freeTarget = item.appLevel == null && flow,
                 levelFiveEligible = extensionEligible,
+                autoTopTarget = if (extensionEligible) false else null,
                 targetRevision = catalog.personalTargets[exercise.id]?.revision ?: 0,
                 note = listOfNotNull(item.notes.takeIf { it.isNotBlank() },
                     if (exercise.demonstrationHold) "Demonstration video is unavailable; follow the written instructions: ${exercise.instructions.joinToString(" ")}" else null)

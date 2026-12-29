@@ -133,6 +133,22 @@ class EndScreenTest {
         rule.onNodeWithTag("end_progress_$b").assertDoesNotExist()
     }
 
+    @Test fun aNextExerciseThatNeedsEquipmentSaysWhatIsMissing() {
+        SessionBus.saved = true
+        val a = vids[0]; val n = "rollout-knees"
+        val card = ExerciseProgress(a, true, tier = 5, stars = 5, starsBefore = 4, mastered = true, masteredAlready = true, nextVariationId = n)
+        show(finished(), EndProgress(SessionProgressSummary(listOf(card), emptyList()), SessionBus.names, needs = mapOf(n to "an ab wheel or rings")))
+        rule.onNodeWithTag("end_next_$a").assertTextContains("Needs an ab wheel or rings", substring = true)
+        rule.onNodeWithTag("end_next_$a").assert(hasText("Level 1", substring = true).not())
+    }
+
+    @Test fun aNextExerciseThatNeedsNothingHasNoEquipmentLine() {
+        SessionBus.saved = true
+        val a = vids[0]
+        show(finished(), progressWith(ExerciseProgress(a, true, tier = 5, stars = 5, starsBefore = 4, mastered = true, masteredAlready = true, nextVariationId = "body-saw")))
+        rule.onNodeWithTag("end_next_$a").assert(hasText("Needs", substring = true).not())
+    }
+
     @Test fun aLevelUpAloneHasNoUnlockedSection() {
         SessionBus.saved = true
         val a = vids[0]

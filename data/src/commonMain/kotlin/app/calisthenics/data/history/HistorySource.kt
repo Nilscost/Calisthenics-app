@@ -20,6 +20,8 @@ interface HistorySource {
     suspend fun revise(sessionId: String, variationId: String, rating: Rating, discomfort: Boolean, reps: Int?)
     /** V04a: corrects the rounds of one exercise (each round a new revision with its block id); the history stays append-only. */
     suspend fun reviseRounds(sessionId: String, variationId: String, rounds: List<RoundCorrection>)
+    /** 9.7 D8: deletes a session, its blocks, its feedback, and its unreferenced plan snapshot. */
+    suspend fun deleteSession(sessionId: String)
 }
 
 /** One corrected round: [reps] = reps, or seconds when [isHold]; [rating] already includes too hard / too easy / below target. */
@@ -54,5 +56,9 @@ class RepositoryHistorySource(private val repository: app.calisthenics.data.hist
 
     override suspend fun reviseRounds(sessionId: String, variationId: String, rounds: List<RoundCorrection>) {
         dao().reviseRounds(sessionId, variationId, rounds.map { app.calisthenics.data.history.RoundRevision(it.blockId, it.reps, it.rating.name, it.discomfort, it.isHold) }, now())
+    }
+
+    override suspend fun deleteSession(sessionId: String) {
+        dao().deleteSession(sessionId)
     }
 }

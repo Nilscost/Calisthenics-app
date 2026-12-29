@@ -35,6 +35,11 @@ class FakeHistory(var list: List<StoredSession>) : HistorySource {
     override suspend fun revise(sessionId: String, variationId: String, rating: Rating, discomfort: Boolean, reps: Int?) { revisions += listOf(sessionId, variationId, rating, discomfort, reps) }
     val roundRevisions = mutableListOf<Pair<String, List<RoundCorrection>>>()
     override suspend fun reviseRounds(sessionId: String, variationId: String, rounds: List<RoundCorrection>) { roundRevisions += variationId to rounds }
+    val deleted = mutableListOf<String>()
+    override suspend fun deleteSession(sessionId: String) {
+        deleted += sessionId
+        list = list.filterNot { it.record.sessionId == sessionId }
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -53,6 +58,29 @@ class HistorySettingsTest {
         plan, emptyMap())
 
     @Before fun clean() { for (n in listOf("profiles", "planner_prefs", "train", "goal", "mode", "theme_preferences")) ctx.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit() }
+
+    @Test fun cleanUpShortWorkoutsNeverIncludesFiveMinutesOrMore() {
+        val short = StoredSession(
+            SessionRecord("short-1", "p1", ms(today), ms(today) + 4 * 60_000L + 59_000L, "PARTIAL_FINISHED", emptyList()),
+            plan, emptyMap(),
+        )
+        val exactFive = StoredSession(
+            SessionRecord("five-1", "p1", ms(today), ms(today) + 5 * 60_000L, "PARTIAL_FINISHED", emptyList()),
+            plan, emptyMap(),
+        )
+        val long = session("long-1", today, 8, 8, 8)
+        val src = FakeHistory(listOf(short, exactFive, long))
+        showHistory(src)
+        rule.waitForIdle()
+        rule.onNodeWithTag("history_cleanup_banner").assertExists()
+        rule.onNodeWithTag("history_cleanup_review").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cleanup_row_short-1").assertExists()
+        rule.onNodeWithTag("cleanup_row_five-1").assertDoesNotExist()
+        rule.onNodeWithTag("cleanup_row_long-1").assertDoesNotExist()
+        rule.onNodeWithTag("cleanup_check_short-1").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("history_cleanup_confirm").performClick(); rule.waitForIdle()
+        assertEquals(listOf("short-1"), src.deleted)
+    }
 
     private fun showHistory(src: HistorySource, open: (String) -> Unit = {}) = rule.setContent {
         CalisthenicsMemoryTheme(darkTheme = false) { HistoryScreen(source = src, today = today, onOpen = open) }

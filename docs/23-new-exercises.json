@@ -9480,12 +9480,14 @@
        "equipmentId": "sliders"
       }
      ]
-    }
+    },
+    {}
    ],
    "instructions": [
     "Get into a forearm plank with the feet on sliders or a towel on a smooth floor.",
     "Push the body back a short way from the shoulders, then pull it forward again.",
-    "Keep the hips level throughout."
+    "Keep the hips level throughout.",
+    "No sliders? Wear socks, or put a small towel under your feet on a smooth floor."
    ],
    "formCues": [
     "Move from the shoulders",
@@ -9519,6 +9521,58 @@
    "sourceIds": [
     "web-carried-forward"
    ]
+  },
+  {
+   "id": "plank-walkout-knees",
+   "name": "Kneeling Plank Walkout",
+   "familyId": "plank",
+   "insertAfter": "body-saw",
+   "difficultyRank": 27,
+   "patterns": [
+    "CORE_ANTI_EXTENSION"
+   ],
+   "areas": [
+    "CORE"
+   ],
+   "kind": "REPS",
+   "unilateral": false,
+   "position": "kneeling",
+   "equipment": [
+    {}
+   ],
+   "instructions": [
+    "Kneel on a mat with the hands on the floor under the shoulders and the body straight from knees to head.",
+    "Walk the hands forward in small steps, past the shoulders, until you can only just keep the back flat.",
+    "Pause for a second, then walk the hands back. That is one rep."
+   ],
+   "formCues": [
+    "Ribs down, glutes tight",
+    "Hips move with the body",
+    "Small hand steps"
+   ],
+   "cautions": [
+    "Stop the set on sharp or joint pain; do not push through it.",
+    "Lower-back strain if the hips sag: walk out less far."
+   ],
+   "primaryMuscles": [
+    "ABS"
+   ],
+   "secondaryMuscles": [
+    "LATS",
+    "FRONT_DELTS"
+   ],
+   "sourceRefs": [
+    "BWF"
+   ],
+   "sourceIds": [
+    "r/bodyweightfitness wiki, live check 2026-10-09"
+   ],
+   "clipKind": "rep",
+   "poseGroup": "core_floor",
+   "props": [],
+   "renderBatch": 3,
+   "gapTier": "C-extra",
+   "reviewState": "DRAFT"
   },
   {
    "id": "l-sit-compression-lift",
@@ -9630,7 +9684,7 @@
   },
   {
    "id": "rollout-knees",
-   "name": "Kneeling Ab-Wheel Rollout",
+   "name": "Kneeling Rollout (wheel or towel)",
    "familyId": "rollout",
    "insertAfter": "plank-long-lever",
    "difficultyRank": 30,
@@ -9657,12 +9711,14 @@
        "equipmentId": "rings"
       }
      ]
-    }
+    },
+    {}
    ],
    "instructions": [
     "Kneel on a mat with the hands on the ab wheel under the shoulders.",
     "Roll forward slowly, keeping the hips in line and the lower back from sagging.",
-    "Pull back to the start with the abs."
+    "Pull back to the start with the abs.",
+    "No wheel? Kneel on a mat on a smooth floor and slide a folded towel forward under both hands instead."
    ],
    "formCues": [
     "Ribs down",
@@ -9700,6 +9756,58 @@
     "overcoming-gravity-2-low",
     "bodyweight-bible-harder"
    ]
+  },
+  {
+   "id": "plank-walkout",
+   "name": "Long Plank Walkout",
+   "familyId": "plank",
+   "insertAfter": "rollout-knees",
+   "difficultyRank": 36,
+   "patterns": [
+    "CORE_ANTI_EXTENSION"
+   ],
+   "areas": [
+    "CORE"
+   ],
+   "kind": "REPS",
+   "unilateral": false,
+   "position": "floor",
+   "equipment": [
+    {}
+   ],
+   "instructions": [
+    "Start in a straight-arm plank with the feet hip-width apart.",
+    "Walk the hands forward in small steps, well past the shoulders, without letting the hips drop.",
+    "Pause for a second at the longest position you control, then walk the hands back. That is one rep."
+   ],
+   "formCues": [
+    "Ribs down, glutes tight",
+    "Hips level, no twisting",
+    "Small hand steps"
+   ],
+   "cautions": [
+    "Stop the set on sharp or joint pain; do not push through it.",
+    "Lower-back strain if the hips sag: walk out less far."
+   ],
+   "primaryMuscles": [
+    "ABS"
+   ],
+   "secondaryMuscles": [
+    "LATS",
+    "FRONT_DELTS"
+   ],
+   "sourceRefs": [
+    "BWF"
+   ],
+   "sourceIds": [
+    "r/bodyweightfitness wiki, live check 2026-10-09"
+   ],
+   "clipKind": "rep",
+   "poseGroup": "core_floor",
+   "props": [],
+   "renderBatch": 3,
+   "gapTier": "C-extra",
+   "reviewState": "DRAFT"
   },
   {
    "id": "rollout-ramp",
@@ -25538,9 +25646,11 @@
    "plank-contralateral",
    "plank-arm-leg-reach",
    "body-saw",
+   "plank-walkout-knees",
    "l-sit-compression-lift",
    "l-sit-straddle",
    "rollout-knees",
+   "plank-walkout",
    "rollout-ramp",
    "rollout-negative",
    "rollout-standing",

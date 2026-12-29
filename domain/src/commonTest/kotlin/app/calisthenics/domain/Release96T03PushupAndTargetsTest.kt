@@ -17,7 +17,7 @@ class Release96T03PushupAndTargetsTest {
         val archerIdx = path.indexOf("pushup-archer")
         assertTrue(archerIdx >= 0)
         assertEquals(
-            listOf("pushup-archer", "pushup-one-arm-elevated", "pushup-half-one-arm", "pushup-one-arm-negative", "pushup-one-arm"),
+            listOf("pushup-archer", "pushup-one-arm-elevated", "pushup-half-one-arm", "pushup-one-arm-negative", "pushup-one-arm", "pushup-one-arm-straight-body"),
             path.subList(archerIdx, path.size),
         )
         assertEquals(listOf(3, 4, 5, 6, 8), tiers("pushup-one-arm-elevated"))

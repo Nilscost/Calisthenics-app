@@ -202,15 +202,16 @@ class Release96T06ProgressionRulesTest {
         assertFalse(evMiss.shortfallSmallMiss)
 
         val afterMiss = engine.replay(listOf(evMiss), actions)
+        // 9.7 D5: pullup-full L4 (8) big miss avg=6 -> moves to level 3 (workingTarget 6), stars kept
+        assertEquals(3, afterMiss.tierFor("pullup-full"))
         assertEquals(6, afterMiss.variations.getValue("pullup-full").workingTarget)
         assertEquals(6, planFor("pullup-full", afterMiss, 3).blocks.first { it.type == BlockType.WORK }.target!!.value)
 
-        // End-screen card says NextTime(6, THEN_BACK, backTo = 7) — never backTo = 8!
         val summary = summarizeSessionProgress(catalog, before, afterMiss, listOf("pullup-full"))
-        val nt = summary.exercises.single().nextTime!!
-        assertEquals(6, nt.value)
-        assertEquals(NextTimeKind.THEN_BACK, nt.kind)
-        assertEquals(7, nt.backTo)
+        val ep = summary.exercises.single()
+        assertTrue(ep.movedToLowerLevel)
+        assertEquals(6, ep.nextTime!!.value)
+        assertEquals(NextTimeKind.NORMAL, ep.nextTime!!.kind)
 
         // Rebuild requires 2 clean sessions at 6 before stepping to 7
         val ev1 = session(3, planFor("pullup-full", afterMiss, 3), "pullup-full", listOf(6, 6, 6))
@@ -233,31 +234,38 @@ class Release96T06ProgressionRulesTest {
         assertNull(snap().variations.getValue("pushup-standard").reducedTarget)
         assertEquals(8, snap().variations.getValue("pushup-standard").missedTarget)
         evs += session(3, planFor("pushup-standard", snap(), 3), "pushup-standard", listOf(8, 8, 7))
+        // 9.7 D5: 2nd small miss drops pushup-standard (4/6/8/10/12) from L3 (8) to L2 (7)
+        assertEquals(2, snap().tierFor("pushup-standard"))
         assertEquals(7, snap().variations.getValue("pushup-standard").reducedTarget)
 
-        // Rebuild on STANDARD requires 2 clean sessions at 7 before returning to 8
+        // Rebuild on STANDARD requires 2 clean sessions at 7 before advancing to L3 (8)
         evs += session(5, planFor("pushup-standard", snap(), 5), "pushup-standard", listOf(7, 7, 7))
         assertEquals(7, snap().variations.getValue("pushup-standard").reducedTarget)
         evs += session(7, planFor("pushup-standard", snap(), 7), "pushup-standard", listOf(7, 7, 7))
+        assertEquals(3, snap().tierFor("pushup-standard"))
         assertNull(snap().variations.getValue("pushup-standard").reducedTarget)
 
-        // Unilateral SPLIT exercise uses weaker side's mean (Left 8,8,8 / Right 8,6,4 -> 6)
-        val splitAct = listOf(UserAction.SelfAssessment(0, "split-squat", 3)) // L3 = 8 per side
+        // Unilateral SPLIT exercise uses weaker side's mean (9.7 D6: split-squat L3 = 15 per side; Left 15,15,15 / Right 15,12,9 -> 12 = L2)
+        val splitAct = listOf(UserAction.SelfAssessment(0, "split-squat", 3)) // L3 = 15 per side
         val splitPlan = planFor("split-squat", engine.replay(emptyList(), splitAct), 1)
         val splitWork = splitPlan.blocks.filter { it.type == BlockType.WORK && it.variationId == "split-squat" }
-        // 3 rounds x (L, R) = 6 blocks: L=8, R=8, L=8, R=6, L=8, R=4
-        val splitVals = listOf(8, 8, 8, 6, 8, 4)
+        // 3 rounds x (L, R) = 6 blocks: L=15, R=15, L=15, R=12, L=15, R=9
+        val splitVals = listOf(15, 15, 15, 12, 15, 9)
         assertEquals(6, splitWork.size)
         val splitEv = session(1, splitPlan, "split-squat", splitVals)
-        assertEquals(6, splitEv.shortfallAvg)
-        assertEquals(6, engine.replay(listOf(splitEv), splitAct).variations.getValue("split-squat").reducedTarget)
+        assertEquals(12, splitEv.shortfallAvg)
+        val splitAfter = engine.replay(listOf(splitEv), splitAct).variations.getValue("split-squat")
+        assertEquals(2, splitAfter.tier)
+        assertNull(splitAfter.reducedTarget)
 
         // Hold rounding down to multiple of 5 s: plank L3 = 30 s, logged 30, 22, 15 -> mean 22.3 -> 20 s
         val plankAct = listOf(UserAction.SelfAssessment(0, "plank", 3))
         val plankPlan = planFor("plank", engine.replay(emptyList(), plankAct), 1)
         val plankEv = session(1, plankPlan, "plank", listOf(30, 22, 15))
         assertEquals(20, plankEv.shortfallAvg)
-        assertEquals(20, engine.replay(listOf(plankEv), plankAct).variations.getValue("plank").reducedTarget)
+        val plankAfter = engine.replay(listOf(plankEv), plankAct).variations.getValue("plank")
+        assertEquals(2, plankAfter.tier)
+        assertNull(plankAfter.reducedTarget)
     }
 
     @Test
@@ -287,15 +295,17 @@ class Release96T06ProgressionRulesTest {
         )
         val clean = SessionEvidence(
             sessionId = "a-second", variationId = "pushup-standard", familyId = "pushup", day = 10,
-            prescribedTier = 3, completedWorkBlocks = 3, skippedOrPartial = false, anyBelow = false,
+            prescribedTier = 2, completedWorkBlocks = 3, skippedOrPartial = false, anyBelow = false,
             discomfort = false, discomfortReportedDay = null, easierOverride = false, assumedBlocks = 0,
             confirmedBlocks = 3, minQualifyingBlocks = 2, recordedAtEpochMs = 2_000L,
-            reducedPrescription = true, prescribedTargetValue = 6,
+            reducedPrescription = false, prescribedTargetValue = 6,
         )
         val snap = engine.replay(listOf(clean, miss), act)
         val p = snap.variations.getValue("pushup-standard")
-        assertEquals(6, p.reducedTarget)
-        assertEquals(1, p.rebuildCleanCount)
+        // 9.7 D5: miss avg=6 drops pushup-standard L3->L2 (target 6, reducedTarget=null); then clean session at L2 starts streak [10]
+        assertEquals(2, p.tier)
+        assertNull(p.reducedTarget)
+        assertEquals(listOf(10), p.streakDays)
     }
 
     @Test

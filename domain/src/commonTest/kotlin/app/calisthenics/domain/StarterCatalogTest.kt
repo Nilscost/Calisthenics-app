@@ -61,9 +61,9 @@ class StarterCatalogTest {
         val stretches = catalog.variations.filter { it.kind == Kind.STRETCH || it.kind == Kind.MOBILITY }
         assertEquals(119, legacyVariations.count { it.kind == Kind.REPS || it.kind == Kind.HOLD })
         assertEquals(35, legacyVariations.count { it.kind == Kind.STRETCH || it.kind == Kind.MOBILITY })
-        assertEquals(379, r8Ids.size)
-        assertEquals(475, strength.size)
-        assertEquals(356, strength.count { it.id in r8Ids })
+        assertEquals(381, r8Ids.size)
+        assertEquals(477, strength.size)
+        assertEquals(358, strength.count { it.id in r8Ids })
         assertEquals(44, stretches.count { it.kind == Kind.STRETCH })
         val areas = legacyVariations.filter { it.kind == Kind.REPS || it.kind == Kind.HOLD }.flatMap { it.areas }.toSet()
         assertEquals(setOf(Area.UPPER_BODY, Area.LOWER_BODY, Area.CORE), areas)
@@ -123,11 +123,11 @@ class StarterCatalogTest {
         assertRouteMember("row", "row-band", ProgressionRole.ALTERNATE, "inverted-row-bent-knees")
         assertRoutePath("one-arm-row", listOf("archer-row", "row-one-arm-straddle", "row-one-arm"))
         assertRoutePath("extension", listOf("superman-hold", "arch-hold-y", "arch-rocks"))
-        assertRoutePath("side-plank", listOf("side-plank-knee", "side-plank", "copenhagen-side-plank-short", "copenhagen-side-plank"))
+        assertRoutePath("side-plank", listOf("side-plank-knee", "side-plank", "copenhagen-side-plank-short", "copenhagen-side-plank", "copenhagen-adduction"))
         assertRouteMember("side-plank", "side-plank-hip-raise", ProgressionRole.ALTERNATE, "side-plank")
         assertContractExtensions("copenhagen-side-plank", emptyList())
-        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"))
-        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "rollout-knees", "rollout-ramp", "rollout-negative", "rollout-standing"))
+        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl", "harop-curl"))
+        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "plank-walkout-knees", "rollout-knees", "plank-walkout", "rollout-ramp", "rollout-negative", "rollout-standing"))
         assertRouteGate("dead-bug-single-leg", "dead-bug-90-90", 3)
         assertRouteGate("dead-bug", "dead-bug-single-leg", 3)
         for (id in listOf("inverted-row-bent-knees", "inverted-row", "inverted-row-feet-elevated", "archer-row"))
@@ -160,7 +160,7 @@ class StarterCatalogTest {
     @Test fun hardSkillChainsExistInOrder() {
         assertRoutePath("hspu", listOf("pike-pushup", "pike-pushup-elevated", "wall-handstand-hold", "hspu-wall-negative", "hspu-wall", "hspu-wall-deficit", "hspu-free-head", "hspu-free"))
         assertRoutePath("muscle-up", listOf("pullup-chest-to-bar", "pullup-sternum", "muscle-up-negative", "muscle-up-bar"))
-        assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol"))
+        assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol", "squat-shrimp-deficit"))
         assertRoutePath("lsit", listOf("l-sit-foot-supported", "l-sit-one-foot", "l-sit-tuck", "l-sit-advanced-tuck", "l-sit-one-leg", "l-sit-floor", "l-sit-straddle", "v-sit-floor"))
         assertRoutePath("planche", listOf("planche-frog-stand", "planche-lean", "planche-tuck", "planche-adv-tuck", "planche-straddle", "planche-full"))
         assertRoutePath("front-lever", listOf("front-lever-tuck", "front-lever-adv-tuck", "front-lever-one-leg", "front-lever-straddle", "front-lever"))
@@ -186,11 +186,11 @@ class StarterCatalogTest {
     }
 
     @Test fun rrChainsAreConnected() {   // V21b: the r/bodyweightfitness paths from docs/research/rr-live-check.md
-        assertRoutePath("dip", listOf("dip-support-hold", "dip-negative", "dip-parallel", "dip-straight-bar"))
+        assertRoutePath("dip", listOf("dip-support-hold", "dip-negative", "dip-parallel", "dip-straight-bar", "dip-l-sit", "dip-forward-lean"))
         assertEquals(listOf("dip-straight-bar"), catalog.policyForVariation("dip-parallel")!!.nextVariationIds.take(1))
-        assertRouteMember("library", "dip-l-sit", ProgressionRole.LIBRARY)
+        assertRouteGate("dip-forward-lean", "dip-l-sit", 3)   // 9.8: both are main steps now (they were library only)
         assertRouteMember("muscle-up", "dip-russian", ProgressionRole.SUPPORT, "pullup-sternum")
-        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"))
+        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl", "harop-curl"))
         assertRoutePath("nordic", listOf("nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("slide-hamstring", listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg"))
         assertTrue(catalog.policyForVariation("single-leg-deadlift")!!.nextVariationIds.contains("nordic-negative-banded"))
@@ -225,7 +225,7 @@ class StarterCatalogTest {
         for (id in listOf("scapular-pull", "arch-hang", "pullup-negative")) assertEquals(id, setOf("pullup-bar"), catalog.variation(id)!!.equipmentAlternatives.flatMap { it.needs }.map { it.equipmentId }.toSet())
         assertRoutePath("lsit", listOf("l-sit-foot-supported", "l-sit-one-foot", "l-sit-tuck", "l-sit-advanced-tuck", "l-sit-one-leg", "l-sit-floor", "l-sit-straddle", "v-sit-floor"))
         assertRouteGate("l-sit-floor", "l-sit-one-leg", 4)
-        assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol"))
+        assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol", "squat-shrimp-deficit"))
         assertRoutePath("shrimp-squat", listOf("squat-shrimp", "squat-shrimp-intermediate", "squat-shrimp-advanced"))
         assertRoutePath("back-bridge", listOf("bridge-table", "bridge-incline", "bridge-head", "bridge-half", "bridge-back", "bridge-wall-walkdown", "bridge-wall-walkup", "bridge-closing", "bridge-stand-to-stand"))
         assertRouteGate("bridge-wall-walkdown", "bridge-back", 3)
@@ -235,7 +235,7 @@ class StarterCatalogTest {
         // 9.6 T04: ring-l-sit re-anchored at l-sit-floor (comparable to floor L-sit, not V-sit)
         assertRouteMember("lsit", "ring-l-sit", ProgressionRole.ALTERNATE, "l-sit-floor")
         assertEquals(catalog.variation("l-sit-floor")!!.difficultyRank, catalog.variation("ring-l-sit")!!.difficultyRank)
-        assertRouteMember("pushup", "pushup-one-arm-straight-body", ProgressionRole.LIBRARY)
+        assertRouteMember("pushup", "pushup-one-arm-straight-body", ProgressionRole.MAIN)
         assertRoutePath("flag", listOf("flag-clutch-hang", "flag-clutch-diagonal-tuck", "flag-clutch-diagonal", "flag-clutch-horizontal-tuck", "flag-clutch-horizontal-split", "flag-clutch-bent-leg", "flag-clutch"))
         assertRouteMember("flag", "flag-clutch-horizontal-split", ProgressionRole.MAIN)
         assertRouteGate("flag-clutch-horizontal-split", "flag-clutch-horizontal-tuck", 3)
@@ -250,7 +250,7 @@ class StarterCatalogTest {
     }
 
     @Test fun l02PushUpChainFollowsTheLoadCurve() {   // Ebben 2011: wall < high incline < knee / low incline < full < diamond / 30 cm decline < archer < incline one-arm < half one-arm < one-arm
-        assertRoutePath("pushup", listOf("pushup-wall", "pushup-incline-high", "pushup-incline", "pushup-standard", "pushup-feet-elevated", "pushup-archer", "pushup-one-arm-elevated", "pushup-half-one-arm", "pushup-one-arm-negative", "pushup-one-arm"))
+        assertRoutePath("pushup", listOf("pushup-wall", "pushup-incline-high", "pushup-incline", "pushup-standard", "pushup-feet-elevated", "pushup-archer", "pushup-one-arm-elevated", "pushup-half-one-arm", "pushup-one-arm-negative", "pushup-one-arm", "pushup-one-arm-straight-body"))
         assertRouteMember("pushup", "pushup-knee", ProgressionRole.ALTERNATE, "pushup-incline")
         assertRouteMember("pushup", "pushup-diamond", ProgressionRole.ALTERNATE, "pushup-feet-elevated")
         assertContractExtensions("pushup-standard", listOf("pushup-diamond", "pushup-feet-elevated"))
@@ -298,7 +298,7 @@ class StarterCatalogTest {
     }
 
     @Test fun l05SingleLegSquatRestructure() {
-        assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol"))
+        assertRoutePath("squat", listOf("squat-assisted", "squat-air", "split-squat", "split-squat-bulgarian", "squat-pistol-assisted", "squat-pistol-box", "squat-pistol", "squat-shrimp-deficit"))
         assertRoutePath("shrimp-squat", listOf("squat-shrimp", "squat-shrimp-intermediate", "squat-shrimp-advanced"))
         assertRouteMember("squat", "squat-pistol-counterbalance", ProgressionRole.ALTERNATE, "squat-pistol-box")
         assertRouteGate("squat-pistol-box", "squat-pistol-assisted", 3)
@@ -316,14 +316,14 @@ class StarterCatalogTest {
     @Test fun l06HingeHasFourPathsWithSafeNordicDefaults() {
         fun tiers(id: String) = catalog.policyForVariation(id)!!.tiers.map { it.target.value }
         // 9.6 T04: rdl-hinge continues into nordic
-        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl"))
+        assertRoutePath("rdl-hinge", listOf("rdl-bodyweight", "single-leg-deadlift", "nordic-negative-banded", "nordic-banded", "nordic-curl", "harop-curl"))
         assertRoutePath("nordic", listOf("nordic-negative-banded", "nordic-banded", "nordic-curl"))
         assertRoutePath("slide-hamstring", listOf("slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg"))
         assertRouteGate("nordic-negative-banded", "single-leg-deadlift", 3)
         assertEquals("bridge", catalog.variation("glute-bridge")!!.familyId); assertEquals("slide", catalog.variation("slide-hamstring")!!.familyId); assertEquals("nordic", catalog.variation("nordic-curl")!!.familyId)
         assertTrue(catalog.variation("reverse-hyperextension")!!.instructions.any { "table" in it && "bed" in it })
         // Nordic: band from the bar for the banded steps, a couch warning on every Nordic step, low volume (the top tier never above 6 reps)
-        for (id in listOf("nordic-negative-banded", "nordic-banded", "nordic-curl")) {
+        for (id in listOf("nordic-negative-banded", "nordic-banded", "nordic-curl", "harop-curl")) {
             val v = catalog.variation(id)!!
             assertTrue(id, v.instructions.any { "Couch anchor" in it }); assertTrue(id, tiers(id).max() <= 6)
         }
@@ -346,7 +346,7 @@ class StarterCatalogTest {
     }
 
     @Test fun l08CorePlanes() {
-        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "rollout-knees", "rollout-ramp", "rollout-negative", "rollout-standing"))
+        assertRoutePath("anti-extension", listOf("dead-bug-90-90", "dead-bug-single-leg", "dead-bug", "plank", "plank-long-lever", "body-saw", "plank-walkout-knees", "rollout-knees", "plank-walkout", "rollout-ramp", "rollout-negative", "rollout-standing"))
         assertRouteGate("plank", "dead-bug", 3)
         assertRoutePath("hollow", listOf("hollow-tuck", "hollow-one-leg", "hollow-hold", "hollow-rocks"))
         assertRoutePath("pallof-hold", listOf("pallof-hold")); assertRoutePath("pallof-press", listOf("pallof-press"))
@@ -377,7 +377,7 @@ class StarterCatalogTest {
     }
 
     @Test fun l09BackBridgeLadder() {
-        assertRoutePath("hip-bridge", listOf("glute-bridge", "bridge-single-leg"))
+        assertRoutePath("hip-bridge", listOf("glute-bridge", "bridge-single-leg", "hip-thrust-single-leg", "slide-negative", "slide-hamstring", "slide-negative-single", "slide-single-leg"))
         assertRoutePath("hip-thrust", listOf("hip-thrust", "hip-thrust-single-leg"))
         assertRoutePath("back-bridge", listOf("bridge-table", "bridge-incline", "bridge-head", "bridge-half", "bridge-back", "bridge-wall-walkdown", "bridge-wall-walkup", "bridge-closing", "bridge-stand-to-stand"))
         assertRouteGate("bridge-single-leg", "glute-bridge", 4)

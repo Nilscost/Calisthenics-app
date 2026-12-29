@@ -31,7 +31,7 @@ class R8CatalogGeneratorTest(unittest.TestCase):
 
     def test_content_source_and_runtime_asset_are_identical(self):
         self.assertEqual(self.content_catalog, self.catalog)
-        self.assertEqual(len(self.contract["exercises"]), 379)
+        self.assertEqual(len(self.contract["exercises"]), 381)
         self.assertTrue((ROOT / "content/starter/catalog_meta.json").is_file())
         self.assertEqual(self.meta, json.loads((ROOT / "content/starter/catalog_meta.json").read_text()))
 
@@ -177,7 +177,7 @@ class R8CatalogGeneratorTest(unittest.TestCase):
         self.assertEqual(["pushup-diamond"], self.catalog["exerciseGroups"][0]["alternativeVariationIds"])
         policies = {p["variationId"]: p for p in self.catalog["policies"]}
         self.assertEqual("pushup-feet-elevated", policies["pushup-standard"]["mainSuccessorId"])
-        self.assertEqual(533, len(self.catalog["variations"]))
+        self.assertEqual(535, len(self.catalog["variations"]))
         self.assertEqual(53, len(self.catalog["progressionRoutes"]))
         self.assertTrue(all("progressionGroup" in v and "demonstrationHold" in v for v in self.catalog["variations"]))
         role_members = [m for route in self.catalog["progressionRoutes"] for m in route["members"]]

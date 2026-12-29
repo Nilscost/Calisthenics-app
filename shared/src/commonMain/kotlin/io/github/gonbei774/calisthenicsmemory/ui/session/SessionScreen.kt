@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.gonbei774.calisthenicsmemory.platform.exposeTestTagsAsResourceId
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -156,7 +157,7 @@ private class LoggerState(val ctx: PlatformContext, val work: TimelineBlock, sav
 private fun rememberLogger(st: SessionState, work: TimelineBlock?): LoggerState? {
     val ctx = currentPlatformContext()
     if (work == null) return null
-    val state = remember(work.id) { LoggerState(ctx, work, st.logged[work.id], carriedReps(st.plan, st.logged, work)) }
+    val state = remember(work.id) { LoggerState(ctx, work, st.logged[work.id], if (work.findingSet) null else carriedReps(st.plan, st.logged, work)) }
     LaunchedEffect(work.id) { state.pushCarried() }
     return state
 }
@@ -165,9 +166,25 @@ private fun blockLabel(b: TimelineBlock): StringResource = when (b.type) {
     BlockType.WORK -> if (b.target?.type == TargetType.HOLD_SECONDS) Res.string.block_hold else Res.string.block_work
     BlockType.STRETCH -> Res.string.block_stretch // with stretch on nothing is called "Rest" (CueText rule)
     BlockType.PASSIVE_RECOVERY -> Res.string.block_rest
-    BlockType.TRANSITION -> Res.string.block_get_ready
+    BlockType.TRANSITION -> Res.string.block_prepare
     BlockType.WARMUP -> Res.string.block_warmup
     BlockType.COOLDOWN -> Res.string.block_cooldown
+}
+
+/**
+ * Returns the variation ID whose demonstration clip should show in the live session clip area.
+ * `TRANSITION` and `PASSIVE_RECOVERY` preview the next `WORK` block with a variation ID (falling back to the block's own
+ * `variationId` when none follows); `STRETCH` and all other blocks keep their own `variationId`.
+ */
+fun sessionDemoVariationId(plan: app.calisthenics.domain.model.WorkoutPlan, blockIndex: Int): String? {
+    val b = plan.blocks.getOrNull(blockIndex) ?: return null
+    fun nextWorkVariationId() =
+        plan.blocks.drop(blockIndex + 1).firstOrNull { it.type == BlockType.WORK && it.variationId != null }?.variationId
+    return when (b.type) {
+        BlockType.TRANSITION -> b.variationId ?: nextWorkVariationId()
+        BlockType.PASSIVE_RECOVERY -> nextWorkVariationId() ?: b.variationId
+        else -> b.variationId
+    }
 }
 
 /**
@@ -194,10 +211,28 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
         if (b.type != BlockType.TRANSITION) b else b.takeIf { it.variationId != null }
             ?: st.plan.blocks.drop(st.blockIndex + 1).firstOrNull { it.type == BlockType.WORK && it.variationId != null }
     }
-    val demoVariationId = if (b.type == BlockType.TRANSITION) upcomingBlock?.variationId else b.variationId
+    val demoVariationId = remember(st.plan, st.blockIndex) { sessionDemoVariationId(st.plan, st.blockIndex) }
     val demonstration = remember(demoVariationId, catalog) { demoVariationId?.let { catalog.variation(it) } }
     val clip = remember(demoVariationId, catalogOverride) {
         demoVariationId?.let { id -> if (heldIds == null) DemoClips.file(ctx, id) else DemoClips.file(ctx, id, heldIds) }
+    }
+    val showVeil = b.type == BlockType.PASSIVE_RECOVERY || b.type == BlockType.TRANSITION
+    val nextWorkBlock = remember(st.plan, st.blockIndex, b, upcomingBlock) {
+        if (b.type == BlockType.TRANSITION) upcomingBlock?.takeIf { it.variationId != null }
+        else if (b.type == BlockType.PASSIVE_RECOVERY) st.plan.blocks.drop(st.blockIndex + 1).firstOrNull { it.type == BlockType.WORK && it.variationId != null }
+        else null
+    }
+    val nextOverlayText = nextWorkBlock?.let { nb ->
+        val raw = names[nb.variationId] ?: nb.variationId.orEmpty()
+        if (raw.isEmpty()) null else {
+            val base = sessionDisplayName(raw, nb.side)
+            val withSide = when (nb.side) {
+                Side.LEFT -> "$base — ${stringResource(Res.string.side_left)}"
+                Side.RIGHT -> "$base — ${stringResource(Res.string.side_right)}"
+                else -> base
+            }
+            stringResource(Res.string.session_next, withSide)
+        }
     }
     val sessionScheme = MaterialTheme.colorScheme
     val sessionAccent = AppAccentTheme.colors
@@ -208,7 +243,7 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
         MaterialTheme(colorScheme = appColorScheme(false), typography = AppTypography, shapes = AppShapes) {
             CompositionLocalProvider(LocalAppAccent provides LightAccent) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { Box(Modifier.weight(1f).fillMaxWidth().background(Color.White)) {
-                    ClipArea(clip, demonstration)
+                    ClipArea(clip, demonstration, showVeil = showVeil, nextOverlayText = if (showVeil) nextOverlayText else null)
                     SessionHeader(st, b, title, names, demonstration, onEnd = { confirmEnd = true })
                 } }
             }
@@ -218,13 +253,23 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
         MaterialTheme(colorScheme = sessionScheme, typography = AppTypography, shapes = AppShapes) {
             CompositionLocalProvider(LocalAppAccent provides sessionAccent) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))) {
-                    Column(Modifier.navigationBarsPadding().padding(horizontal = Spacing.l).padding(top = Spacing.m, bottom = Spacing.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        // the block caption is readable (titleMedium, full contrast) and a stretch block names its stretch
-                        val caption = (if (b.type == BlockType.TRANSITION) stringResource(Res.string.feedback_prepare_upcoming) else stringResource(blockLabel(b))).uppercase() + if (b.type == BlockType.STRETCH) (names[b.variationId]?.let { " · $it" } ?: "") else ""
-                        Text(caption, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center, modifier = Modifier.testTag("session_caption"))
+                    Column(Modifier.navigationBarsPadding().padding(horizontal = Spacing.l).padding(top = Spacing.s, bottom = Spacing.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        // T4: prominent phase word in condensed bold accent blue above the timer; stretch keeps its name behind it (smaller if long).
+                        val caption = stringResource(blockLabel(b)).uppercase() + if (b.type == BlockType.STRETCH) (names[b.variationId]?.let { " · $it" } ?: "") else ""
+                        val captionSize = if (b.type == BlockType.STRETCH && caption.length > 20) 20.sp else 30.sp
+                        val captionLine = if (b.type == BlockType.STRETCH && caption.length > 20) 22.sp else 32.sp
+                        Text(
+                            caption,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = captionSize, lineHeight = captionLine, fontWeight = FontWeight.Bold),
+                            color = AppAccentTheme.colors.accent,
+                            textAlign = TextAlign.Center,
+                            maxLines = if (b.type == BlockType.STRETCH) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("session_caption"),
+                        )
                         val timeDescription = stringResource(Res.string.session_time_description, title, remSec / 60, remSec % 60)
                         Text(
-                            formatClock(remSec), style = MaterialTheme.typography.displayLarge.copy(fontSize = 60.sp), color = AppAccentTheme.colors.accent, maxLines = 1,
+                            formatClock(remSec), style = MaterialTheme.typography.displayLarge.copy(fontSize = 60.sp, lineHeight = 62.sp), color = AppAccentTheme.colors.accent, maxLines = 1,
                             modifier = Modifier.semantics { contentDescription = timeDescription }.testTag("session_time"),
                         )
                         LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = AppAccentTheme.colors.accent, trackColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -238,48 +283,82 @@ fun LiveScreen(st: SessionState, nowTick: Long, modifier: Modifier, catalogOverr
     }
 
     if (confirmEnd) {
-        val hasCompletedWork = st.plan.blocks.any { it.type == BlockType.WORK && st.executions[it.id] == Execution.COMPLETED }
+        // 9.7 D8: ending early always asks "Save this workout?" with Save / Discard / Keep training.
         AlertDialog(
             modifier = Modifier.exposeTestTagsAsResourceId(),
             onDismissRequest = { confirmEnd = false },
-            title = { Text(stringResource(if (hasCompletedWork) Res.string.session_end_title else Res.string.session_discard_title)) },
-            text = { Text(stringResource(if (hasCompletedWork) Res.string.session_end_text else Res.string.session_discard_text)) },
+            title = { Text(stringResource(Res.string.session_save_ask_title)) },
+            text = { Text(stringResource(Res.string.session_save_ask_text)) },
             confirmButton = {
-                if (hasCompletedWork) {
+                Column(horizontalAlignment = Alignment.End) {
                     AppTextButton(onClick = { confirmEnd = false; sessionCommand(ctx, SessionCommand.FINISH) }, modifier = Modifier.testTag("session_end_confirm")) {
-                        Text(stringResource(Res.string.session_end))
+                        Text(stringResource(Res.string.session_save_button))
                     }
-                } else {
                     AppTextButton(onClick = { confirmEnd = false; sessionCommand(ctx, SessionCommand.DISCARD); onExit() }, modifier = Modifier.testTag("session_discard_confirm")) {
                         Text(stringResource(Res.string.session_discard))
                     }
                 }
             },
-            dismissButton = { AppTextButton(onClick = { confirmEnd = false }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                AppTextButton(onClick = { confirmEnd = false }, modifier = Modifier.testTag("session_keep_training")) {
+                    Text(stringResource(Res.string.session_keep_training))
+                }
+            },
         )
     }
 }
 
 /** The demonstration clip, or its written fallback while a clip is held for review, or the thumbnail with the first cues. */
 @Composable
-private fun BoxScope.ClipArea(clip: DemoClip?, demonstration: ExerciseVariation?) {
-    if (clip != null) Box(Modifier.fillMaxSize().padding(top = 132.dp), contentAlignment = Alignment.Center) { DemoPlayer(clip, controls = false, fit = true) }
-    else if (demonstration?.demonstrationHold == true) HeldDemoInstructions(
-        demonstration,
-        Modifier.align(Alignment.Center).padding(horizontal = Spacing.l).padding(top = 132.dp),
-    )
-    else if (demonstration != null) Column(Modifier.align(Alignment.Center).padding(horizontal = Spacing.l).padding(top = 132.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        ExerciseThumb(demonstration.id, demonstration.name, 180.dp)
-        Text(demonstration.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        demonstration.instructions.take(2).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
+private fun BoxScope.ClipArea(clip: DemoClip?, demonstration: ExerciseVariation?, showVeil: Boolean = false, nextOverlayText: String? = null) {
+    val veilAmount = if (showVeil) 0.65f else 0f
+    val topPad = if (showVeil) 92.dp else 132.dp
+    Box(Modifier.fillMaxSize().padding(top = topPad), contentAlignment = Alignment.Center) {
+        if (clip != null) Box(
+            Modifier.fillMaxSize().let { m -> if (demonstration != null) m.testTag("session_demo_${demonstration.id}") else m },
+            contentAlignment = Alignment.Center,
+        ) { DemoPlayer(clip, controls = false, fit = true, veil = veilAmount) }
+        else if (demonstration?.demonstrationHold == true) HeldDemoInstructions(
+            demonstration,
+            Modifier.padding(horizontal = Spacing.l),
+        )
+        else if (demonstration != null) Column(Modifier.padding(horizontal = Spacing.l), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            ExerciseThumb(demonstration.id, demonstration.name, 180.dp)
+            Text(demonstration.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            demonstration.instructions.take(2).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
+        }
+        if (showVeil) {
+            // Visual white veil is rendered by DemoPlayer (Android overlay Box / web video opacity on white backing).
+            // For non-clip fallbacks, fade directly with a white tint; tag stays present in rest and prepare.
+            Box(
+                Modifier.fillMaxSize()
+                    .then(if (clip == null) Modifier.background(Color.White.copy(alpha = veilAmount)) else Modifier)
+                    .testTag("session_clip_veil"),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!nextOverlayText.isNullOrBlank()) {
+                    Text(
+                        nextOverlayText,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold),
+                        color = Color(0xFF141414),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = Spacing.l).testTag("session_next_overlay"),
+                    )
+                }
+            }
+        }
     }
 }
 
-/** The transparent header over the clip: round, clock, menu, the block title, the red cautions and what comes next. */
+/** The transparent header over the clip: round, clock, menu, the block title (work only), the red cautions and what comes next (hidden in rest/prepare). */
 @Composable
 private fun SessionHeader(st: SessionState, b: TimelineBlock, title: String, names: Map<String, String>, demonstration: ExerciseVariation?, onEnd: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val elapsed = (st.activeElapsedMs / 1000).toInt()
+    val hideTitle = b.type == BlockType.PASSIVE_RECOVERY || b.type == BlockType.STRETCH || b.type == BlockType.TRANSITION
+    val hideNext = b.type == BlockType.PASSIVE_RECOVERY || b.type == BlockType.TRANSITION
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.l, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -305,13 +384,13 @@ private fun SessionHeader(st: SessionState, b: TimelineBlock, title: String, nam
                 }
             }
         }
-        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.testTag("session_title"))
+        if (!hideTitle) Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.testTag("session_title"))
         // the light-red "pay attention to" points of Jefferson curl and German hang, on the workout screen too
         val strongCautions = demonstration?.takeIf { it.cautionStrong }?.cautions.orEmpty()
-        if (strongCautions.isNotEmpty() && b.type != BlockType.TRANSITION) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CautionRedLightSurface).border(1.dp, CautionRedLightBorder, RoundedCornerShape(10.dp)).padding(Spacing.s).testTag("session_caution_red")) {
+        if (strongCautions.isNotEmpty() && b.type != BlockType.TRANSITION && b.type != BlockType.PASSIVE_RECOVERY) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CautionRedLightSurface).border(1.dp, CautionRedLightBorder, RoundedCornerShape(10.dp)).padding(Spacing.s).testTag("session_caution_red")) {
             strongCautions.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = CautionRedLightText) }
         }
-        CueText.nextLabel(st.plan, b.id, names)?.takeIf { it != title }?.let { Text(stringResource(Res.string.session_next, it), Modifier.testTag("session_next"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (!hideNext) CueText.nextLabel(st.plan, b.id, names)?.takeIf { it != title }?.let { Text(stringResource(Res.string.session_next, it), Modifier.testTag("session_next"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -340,12 +419,26 @@ private fun SessionInfo(
         // the rep work block: name, target, then the number to log
         Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.testTag("session_target"))
+        if (repWork.findingSet) FindingNote(repWork)
         RepLogger(logger, repWork, showName = false)
     } else {
         if ((b.type == BlockType.WORK || b.note != null) && name.isNotEmpty()) Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.testTag("session_target"))
+        if (b.findingSet) FindingNote(b)
         b.note?.let { SessionNote(it) }
     }
+}
+
+@Composable
+private fun FindingNote(block: TimelineBlock) {
+    val isHold = block.target?.type == TargetType.HOLD_SECONDS
+    Text(
+        stringResource(if (isHold) Res.string.session_finding_hold else Res.string.session_finding_reps),
+        style = MaterialTheme.typography.bodyMedium,
+        color = AppAccentTheme.colors.text,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag("session_finding_note"),
+    )
 }
 
 @Composable

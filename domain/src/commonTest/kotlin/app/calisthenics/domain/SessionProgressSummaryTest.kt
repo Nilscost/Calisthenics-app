@@ -145,11 +145,10 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun aShortfallGivesTheLowestSetAsNextTargetAndKeepsTheLevel() {
-        // 9.4 F2: at most half of the level's 8 reps: the lowest set at once (a smaller miss holds the target first)
+        // 9.7 D5: big miss (4 vs L3=8 on 4/6/8/10/12) moves to level 1 (target 4) with stars kept
         val s = summary(std, 3, listOf(0, 4)) { if (it == 4) ev(it, std, 3, below = true, shortfall = 4) else ev(it, std, 3) }
         val e = s.exercises.single()
-        assertEquals(4, e.nextTarget); assertFalse(e.nextTargetIsHold)
-        assertTrue(e.levelKept); assertNull(e.leveledUpTo); assertEquals(3, e.tier)
+        assertEquals(1, e.tier); assertTrue(e.movedToLowerLevel); assertFalse(e.levelKept); assertNull(e.leveledUpTo)
     }
 
     @Test fun belowTargetWithoutALoweredTargetStillSaysLevelKept() {
@@ -214,9 +213,11 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun aLoweredTargetSaysThenBackToTheLevelTarget() {
-        // 9.6 D3: larger miss sets next target to avg (2) and card says "2 reps · 2 good sessions, then 3" (backTo = 3, never 5).
+        // 9.7 D5: larger miss moves pullup-full from L3 (5) to L1 (2) with workingTarget = 2, no overlap
         val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 5 to 3), miss = mapOf(5 to 2))
-        assertEquals(NextTime(2, false, NextTimeKind.THEN_BACK, 3), e.nextTime)
+        assertEquals(1, e.tier)
+        assertTrue(e.movedToLowerLevel)
+        assertEquals(NextTime(2, false, NextTimeKind.NORMAL), e.nextTime)
     }
 
     @Test fun theNextTimeNumberIsTheRampTheDotsAreCountedAtTheLevelTarget() {
@@ -228,10 +229,11 @@ class SessionProgressSummaryTest {
     }
 
     @Test fun zeroGoodSessionsAfterTwoMissesLowersTheTargetByOneAndShowsNoRamp() {
-        // 9.6 D3: two small misses (4 at 5) lower workingTarget to 4; card says "4 reps · 2 good sessions, then 5".
+        // 9.7 D5: two small misses (4 at 5) move pullup-full from L3 (5) to L2 (4), workingTarget = 4, no overlap
         val e = summaryOf("pullup-full", "pullup", 3, listOf(0 to 3, 5 to 3), miss = mapOf(0 to 4, 5 to 4))
+        assertEquals(2, e.tier)
         assertEquals(0, e.progress!!.have)
-        assertEquals(NextTime(4, false, NextTimeKind.THEN_BACK, 5), e.nextTime)
+        assertEquals(NextTime(4, false, NextTimeKind.NORMAL), e.nextTime)
     }
 
     @Test fun anArcherLevelUpByStreakKeepsTheFinishedLineAndIsAnUnlock() {
